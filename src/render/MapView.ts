@@ -1,0 +1,343 @@
+import { fluids, type Stains } from "../world/Fluids.ts";
+import type { Tile } from "../world/Tile.ts";
+import type { Fuse } from "../game/Explosions.ts";
+import { inView, halfWidth, halfHeight } from "../world/Viewport.ts";
+import { font } from "./font.ts";
+import type { Game } from "../game/Game.ts";
+
+import { ray, same, type Point } from "../world/geometry.ts";
+import { Drawing, Black, Bright, Gold, Cyan, Green, Red } from "./Drawing.ts";
+
+const faded = {
+  pool: "#282828",
+  center: "#515151",
+  drop: "#444444",
+  speck: "#393939",
+};
+const decks = ["#030403", "#040705", "#07100a", "#0c1a10", "#152718"];
+const floor = ["#383838", "#48504b", "#627864", "#8caa93", "#c3e6ca"];
+const glow = ["", "#232319", "#403820", "#69572a", "#a38240"];
+const wall = ["#626462", "#748379", "#89a898", "#afcdbd", "#dbf6e6"];
+
+function aimColor(accuracy: number) {
+  if (accuracy >= 85) return "#599cff";
+  if (accuracy >= 60) return Green;
+  if (accuracy >= 35) return "#ffde54";
+  return Red;
+}
+
+export class MapView extends Drawing {
+  private origin = { x: 0, y: 0 };
+
+  private screen(p: Point) {
+    return {
+      x: p.x - this.origin.x + halfWidth,
+      y: p.y - this.origin.y + halfHeight,
+    };
+  }
+
+  private inside(p: Point) {
+    return inView(this.origin, p);
+  }
+
+  draw(game: Game) {
+    const edit = game.system.open ? game.system.debug.cursor : undefined;
+    const player = game.player.position;
+    this.origin = edit
+      ? {
+          x: Math.min(
+            edit.x + halfWidth - 2,
+            Math.max(player.x, edit.x - halfWidth + 2),
+          ),
+          y: Math.min(
+            edit.y + halfHeight - 2,
+            Math.max(player.y, edit.y - halfHeight + 2),
+          ),
+        }
+      : player;
+    const sight = game.sight;
+    game.refreshSight();
+    this.rect(
+      8,
+      10,
+      (2 * halfWidth + 1) * 8,
+      (2 * halfHeight + 1) * 10,
+      "#000000",
+    );
+
+    for (let y = 0; y <= 2 * halfHeight; y++) {
+      for (let x = 0; x <= 2 * halfWidth; x++) {
+        const p = {
+          x: this.origin.x + x - halfWidth,
+          y: this.origin.y + y - halfHeight,
+        };
+        if (!game.hall.contains(p)) continue;
+
+        const tile = game.hall.at(p);
+        const symbol = edit ? sight.symbol(tile) : sight.remembered(p);
+        if (!symbol) continue;
+
+        const visible = !!edit || sight.sees(p);
+        const level = edit ? Math.max(2, sight.level(p)) : sight.level(p);
+        const flash = visible && sight.highlight(p);
+        const deck = flash ? glow[flash] : visible ? decks[level] : "#070707";
+        const px = (x + 1) * 8,
+          py = (y + 1) * 10;
+
+        if (symbol === ".") {
+          this.rect(px, py, 8, 10, deck);
+          this.rect(
+            px + 3,
+            py + 4,
+            1,
+            1,
+            flash ? "#fff5cf" : visible ? floor[level] : "#343434",
+          );
+          const stains = visible ? tile.stains : sight.rememberedStains(p);
+          if (stains) this.stain(px, py, tile, stains, visible);
+          continue;
+        }
+
+        if (symbol === "X") {
+          this.rect(px, py, 7, 9, visible ? wall[level] : "#484848");
+          this.rect(
+            px + 1,
+            py + 1,
+            5,
+            7,
+            flash ? glow[flash] : visible ? "#263a36" : "#202020",
+          );
+          continue;
+        }
+
+        const colors: Record<string, string> = {
+          "+": Gold,
+          O: "#ff9461",
+          "=": Cyan,
+          ">": Cyan,
+          L: "#fff59c",
+          F: "#a4f3ff",
+          "!": "#ff6e44",
+        };
+        this.glyph(
+          { x, y },
+          symbol,
+          visible ? (colors[symbol] ?? wall[level]) : "#595959",
+          deck,
+        );
+      }
+    }
+
+    const draw = (p: Point, symbol: string, color: string) => {
+      if (this.inside(p) && (edit || sight.sees(p)))
+        this.glyph(this.screen(p), symbol, color);
+    };
+    const overlay = (p: Point, symbol: string, color: string) => {
+      if (!this.inside(p) || (!edit && !sight.sees(p))) return;
+      const { x, y } = this.screen(p);
+      this.text(symbol, x + 1, y + 1, color);
+    };
+    for (const drop of game.items) overlay(drop, drop.item.symbol, Gold);
+    if (game.inventory.ground) overlay(game.inventory.ground, "R", Cyan);
+    if (!edit)
+      for (const [enemy, point] of game.lastSeen) {
+        if (this.inside(point) && !sight.sees(point))
+          this.glyph(this.screen(point), enemy.glyph, "#878787", "#070707");
+      }
+    for (const enemy of game.enemies) draw(enemy.position, enemy.glyph, Red);
+
+    if (edit) {
+      if (this.inside(player))
+        this.glyph(this.screen(player), "@", Black, Bright);
+      const p = this.screen(edit);
+      this.ink.strokeStyle = Gold;
+      this.ink.strokeRect((p.x + 1) * 8 - 1, (p.y + 1) * 10 - 1, 10, 12);
+      return;
+    }
+    const target = game.player.target;
+    if (target) {
+      const cover = game.player.cover;
+      const path = ray(this.origin, target);
+      for (const [i, p] of path.entries()) {
+        if (!this.inside(p)) break;
+        if (
+          sight.sees(p) &&
+          (game.hall.at(p).solid ||
+            game.enemies.some((e) => same(e.position, p)))
+        )
+          break;
+        const fraction = (i + 1) / path.length;
+        const x = halfWidth + (target.x - this.origin.x) * fraction;
+        const y = halfHeight + (target.y - this.origin.y) * fraction;
+        const accuracy = game.player.accuracyAt(p, cover);
+        this.rect(
+          Math.round(x * 8 + 11),
+          Math.round(y * 10 + 14),
+          2,
+          2,
+          aimColor(accuracy),
+        );
+      }
+    }
+
+    if (game.flash) for (const p of game.trace) draw(p, "*", Gold);
+    for (const flight of game.flights) {
+      const frame = flight.frame(game.tick);
+      if (!frame) continue;
+      if (!flight.launcherOrigin)
+        for (const { tile, position } of flight.trail()) {
+          if (!this.inside(tile) || !sight.sees(tile)) continue;
+          const dot = this.screen(position);
+          this.rect(
+            Math.round(dot.x * 8 + 11),
+            Math.round(dot.y * 10 + 14),
+            2,
+            2,
+            "#98b8c9",
+          );
+        }
+      if (!this.inside(frame.point) || !sight.sees(frame.point)) continue;
+      const p = this.screen(flight.visualPosition() ?? frame.point);
+      const x = Math.round(p.x * 8 + 11),
+        y = Math.round(p.y * 10 + 14);
+      if (flight.launcherOrigin) {
+        this.grenade(x, y, 2, frame.impact ? Red : Gold);
+        continue;
+      }
+
+      this.rect(x - 2, y - 2, 6, 6, Black);
+      this.rect(x - 1, y - 1, 4, 4, "#ffffff");
+      if (!frame.impact) continue;
+      this.rect(x - 4, y, 2, 2, "#ffffff");
+      this.rect(x + 4, y, 2, 2, "#ffffff");
+      this.rect(x, y - 4, 2, 2, "#ffffff");
+      this.rect(x, y + 4, 2, 2, "#ffffff");
+    }
+
+    for (const fuse of game.explosions.fuses) this.drawFuse(game, fuse);
+    for (const burst of game.explosions.bursts) {
+      for (const point of burst.area)
+        draw(point, "*", game.tick % 2 ? Gold : Red);
+    }
+
+    this.glyph({ x: halfWidth, y: halfHeight }, "@", Black, Bright);
+    if (!target || !this.inside(target)) return;
+
+    const cursor = this.screen(target);
+    this.ink.strokeStyle = Cyan;
+    this.ink.strokeRect(
+      (cursor.x + 1) * 8 - 0.5,
+      (cursor.y + 1) * 10 - 0.5,
+      9,
+      11,
+    );
+  }
+
+  private stain(
+    x: number,
+    y: number,
+    tile: Tile,
+    stains: Stains,
+    visible: boolean,
+  ) {
+    const flip = (tile.x + tile.y) % 2 === 0 ? 1 : -1;
+    let i = 0;
+    for (const [fluid, amount] of stains) {
+      const color = visible ? fluids[fluid] : faded;
+      const size = Math.min(3, 1 + Math.floor(amount / 6));
+      // give each fluid a slice of the tile where trails cross
+      const left = Math.floor((i * 8) / stains.size);
+      const right = Math.floor((++i * 8) / stains.size);
+      const center = Math.floor((left + right - 1) / 2);
+      const start = Math.max(left, center - size);
+      const end = Math.min(right, center + size + 1);
+      this.rect(x + start, y + 4 - size, end - start, size * 2 + 1, color.pool);
+      this.rect(x + center, y + 4, 2, 2, color.center);
+      this.rect(
+        x + center + flip * Math.min(3, center - left),
+        y + 2,
+        1,
+        2,
+        color.drop,
+      );
+      this.rect(
+        x + center - flip * Math.min(2, center - left),
+        y + 7,
+        1,
+        1,
+        color.speck,
+      );
+    }
+  }
+
+  private grenade(x: number, y: number, lift: number, color: string) {
+    this.rect(x - 1, y + 2, 4, 1, "#475244");
+    this.rect(x - 1, y - lift, 4, 2, color);
+    this.rect(x, y - lift - 1, 2, 4, color);
+    this.rect(x, y - lift, 1, 1, "#ffffff");
+  }
+
+  private drawFuse(game: Game, fuse: Fuse) {
+    const age = game.tick - fuse.landing;
+    if (age < 0) {
+      const progress = (game.tick - fuse.start) / (fuse.landing - fuse.start);
+      const step = progress * (fuse.path.length - 1);
+      const from = fuse.path[Math.floor(step)];
+      const to = fuse.path[Math.ceil(step)];
+      const fraction = step - Math.floor(step);
+      const point = {
+        x: from.x + (to.x - from.x) * fraction,
+        y: from.y + (to.y - from.y) * fraction,
+      };
+      const tile = fuse.path[Math.round(step)];
+      if (!this.inside(tile) || !game.sight.sees(tile)) return;
+
+      const screen = this.screen(point);
+      const lift = Math.round(12 * Math.sin(Math.PI * progress));
+      this.grenade(
+        Math.round(screen.x * 8 + 11),
+        Math.round(screen.y * 10 + 14),
+        lift,
+        Gold,
+      );
+      return;
+    }
+
+    if (!this.inside(fuse.position) || !game.sight.sees(fuse.position)) return;
+    const p = this.screen(fuse.position);
+    const x = p.x * 8 + 11,
+      y = p.y * 10 + 14;
+    if (age < 4) {
+      this.grenade(x, y, [0, 3, 1, 0][age], Gold);
+      const radius = age + 2;
+      this.rect(x - radius, y, 1, 1, "#ffffff");
+      this.rect(x + radius, y, 1, 1, "#ffffff");
+      return;
+    }
+
+    this.glyph(p, "G", game.tick % 6 < 3 ? Red : Gold);
+  }
+
+  private glyph(p: Point, symbol: string, color: string, background = Black) {
+    this.rect((p.x + 1) * 8, (p.y + 1) * 10, 8, 10, background);
+    this.text(symbol, p.x + 1, p.y + 1, color);
+  }
+
+  private text(value: string, column: number, row: number, color: string) {
+    this.ink.fillStyle = color;
+
+    for (const char of value) {
+      const x = column++ * 8 + 1;
+      if (char === " ") continue;
+
+      const width = char === "#" || char === "@" ? 1 : 2;
+      const glyph = font[char] ?? font["?"];
+      for (let y = 0; y < glyph.length; y++) {
+        for (let bit = 0; bit < 5; bit++) {
+          if (glyph[y] & (16 >> bit))
+            this.ink.fillRect(x + bit, row * 10 + 1 + y, width, 1);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,156 @@
+import {
+  cell,
+  grenade,
+  looseAmmo,
+  patch,
+  rifleMagazine,
+  shells,
+  type Item,
+} from "../inventory/Item.ts";
+import { direction } from "../input/bindings.ts";
+import { objects, type ObjectId } from "../world/Objects.ts";
+import { same, type Point } from "../world/geometry.ts";
+import { Dummy } from "./Dummy.ts";
+import { Sentry } from "./Sentry.ts";
+import { Weapon } from "./Weapon.ts";
+import { weapons } from "./weaponCatalog.ts";
+import type { Game } from "./Game.ts";
+
+const drops: [string, (game: Game) => Item][] = [
+  ...Object.values(weapons).map(
+    (def) =>
+      [def.name, (g: Game) => new Weapon(def, g.inventory.body)] as [
+        string,
+        (game: Game) => Item,
+      ],
+  ),
+  ["Pulse cell", cell],
+  ["30-round magazine", () => rifleMagazine(30)],
+  ["50-round magazine", () => rifleMagazine(50)],
+  ["Loose rounds x30", () => looseAmmo(30)],
+  ["Shells x10", () => shells(10)],
+  ["Hand grenade", () => grenade()],
+  ["Rifle grenade", () => grenade(true)],
+  ["Seal patch", patch],
+  [
+    "Relay battery",
+    () => ({
+      kind: "cargo",
+      name: "Relay battery",
+      symbol: "B",
+      grams: 7200,
+      volume: 3700,
+    }),
+  ],
+  [
+    "Field kit",
+    () => ({
+      kind: "cargo",
+      name: "Field kit",
+      symbol: "K",
+      grams: 2500,
+      volume: 6000,
+    }),
+  ],
+];
+const props = (Object.keys(objects) as ObjectId[]).filter((id) => id !== "X");
+const actors = ["Dummy", "Sentry", "Energy sentry"];
+export class DebugMenu {
+  readonly tabs = ["ITEMS", "OBJECTS", "ENEMIES"];
+  tab = 0;
+  index = 0;
+  cursor?: Point;
+  private lastCursor?: Point;
+  message = "";
+
+  get rows() {
+    if (this.tab === 0) return drops.map(([name]) => name);
+    if (this.tab === 1)
+      return [...props.map((id) => objects[id].name), "Remove object"];
+    return [...actors, "Remove enemy"];
+  }
+
+  input(game: Game, key: string) {
+    if (this.cursor) return this.edit(game, key, this.cursor);
+    const d = direction(key);
+    const change = key === "Tab" ? 1 : d?.[0];
+    if (change) {
+      this.tab = (this.tab + change + this.tabs.length) % this.tabs.length;
+      this.index = 0;
+      this.message = "";
+      return;
+    }
+    if (d) {
+      this.index = (this.index + d[1] + this.rows.length) % this.rows.length;
+      return;
+    }
+    if (key !== "Enter") return;
+    if (this.tab !== 0) {
+      this.cursor = { ...(this.lastCursor ?? game.player.position) };
+      this.message = "";
+      return;
+    }
+    const [name, create] = drops[this.index];
+    game.items.push({ ...game.player.position, item: create(game) });
+    const count = game.items.filter((item) =>
+      same(item, game.player.position),
+    ).length;
+    this.message = "Dropped " + name + "   /   " + count + " here";
+  }
+
+  private edit(game: Game, key: string, p: Point) {
+    if (key === "Escape") {
+      this.lastCursor = p;
+      this.cursor = undefined;
+      this.message = "";
+      return;
+    }
+    const d = direction(key);
+    if (d) {
+      const next = { x: p.x + d[0], y: p.y + d[1] };
+      if (game.hall.contains(next)) this.cursor = next;
+      this.message = "";
+      return;
+    }
+    if (key !== "Enter" && key !== "Delete") return;
+    this.message = this.apply(
+      game,
+      p,
+      key === "Delete" || this.index === this.rows.length - 1,
+    );
+    game.refreshSight();
+    game.targeting.update();
+  }
+
+  private apply(game: Game, p: Point, remove: boolean) {
+    const enemy = game.enemies.find((e) => same(e.position, p));
+    if (remove) {
+      if (this.tab === 1)
+        return game.hall.destroy(p) ? "Object removed" : "No removable object";
+      if (!enemy) return "No enemy here";
+      game.lastSeen.delete(enemy);
+      game.enemies.splice(game.enemies.indexOf(enemy), 1);
+      return "Enemy removed";
+    }
+    if (
+      enemy ||
+      same(p, game.player.position) ||
+      same(p, game.hall.exit) ||
+      game.hall.at(p).object
+    )
+      return "Occupied";
+    if (this.tab === 1) {
+      if (game.items.some((i) => same(i, p)) || game.inventory.atPack(p))
+        return "Gear on floor";
+      return game.hall.place(p, props[this.index])
+        ? "Object placed"
+        : "Occupied";
+    }
+    game.enemies.push(
+      this.index === 0
+        ? new Dummy({ ...p })
+        : new Sentry({ ...p }, this.index === 2),
+    );
+    return actors[this.index] + " placed";
+  }
+}

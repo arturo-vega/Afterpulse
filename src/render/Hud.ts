@@ -1,0 +1,287 @@
+import { levels } from "../world/Visibility.ts";
+import { kg } from "../inventory/Item.ts";
+import type { Game } from "../game/Game.ts";
+import { same } from "../world/geometry.ts";
+import {
+  painColor,
+  Drawing,
+  Bright,
+  Green,
+  Dim,
+  Rule,
+  Red,
+} from "./Drawing.ts";
+
+const left = 922;
+const right = 1262;
+const lineHeight = 18;
+
+export class Hud extends Drawing {
+  draw(game: Game) {
+    this.ink.font =
+      '13px "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+    this.ink.textBaseline = "top";
+
+    const { position } = game.player;
+    this.field(1, "TIME", game.time);
+    this.field(2, "LIGHT", levels[game.sight.level(position)]);
+    const speed = game.player.endurance.speed(
+      game.sprintSelected,
+      game.inventory.loadFactor,
+    );
+    this.field(3, "SPEED", speed.toFixed(2) + " TILES/S");
+    this.separator(4);
+
+    this.vitals(game);
+    this.separator(12);
+    this.equipment(game);
+    const grenades = game.inventory.body.items.filter(
+      (i) => i.kind === "grenade",
+    ).length;
+    this.field(
+      21,
+      "GRENADES [G]",
+      game.explosions.ready ? "READY" : String(grenades),
+    );
+    const fuse = game.explosions.nextFuse;
+    if (fuse)
+      this.field(
+        22,
+        "FUSE",
+        ((fuse.until - game.tick) / 20).toFixed(1) + " S",
+        Red,
+      );
+
+    this.separator(23);
+    const { grams, ground } = game.inventory;
+    const loadColor = grams >= 16000 ? Red : grams >= 10000 ? "#ffde54" : Green;
+    this.field(24, "WEIGHT", kg(grams), loadColor);
+    this.field(25, "RUCKSACK", ground ? "OFF" : "WORN");
+
+    this.field(26, "[I] INVENTORY", "");
+    this.field(28, "[ENTER] MENU", "");
+    this.log(game);
+  }
+
+  private label(
+    value: string,
+    x: number,
+    y: number,
+    color = Green,
+    align: CanvasTextAlign = "left",
+  ) {
+    this.ink.fillStyle = color;
+    this.ink.textAlign = align;
+    this.ink.fillText(value, x, y);
+  }
+
+  private separator(row: number) {
+    this.rect(left, row * lineHeight + 6, right - left, 1, Rule);
+  }
+
+  private field(row: number, name: string, value: string, color = Bright) {
+    this.label(name, left, row * lineHeight);
+    this.label(value, right, row * lineHeight, color, "right");
+  }
+
+  private vitals({ player, tick, sprintSelected }: Game) {
+    const { pressure, blood, wound } = player;
+    const blink = tick % 16 < 8 ? Red : "#782525";
+    const warning = blood < 3000 ? blink : wound || blood < 3500 ? Red : Bright;
+
+    const collapsed = player.endurance.collapsed;
+    const pace = collapsed
+      ? "COLLAPSED"
+      : sprintSelected
+        ? "SPRINTING"
+        : "WALKING";
+    this.field(5, "PACE", pace, collapsed ? blink : Bright);
+    const pain = Math.ceil(player.health.pain);
+    this.field(6, "PAIN", pain + " / 100", painColor(pain));
+    const pulseColor =
+      player.pulse >= 180 ? blink : player.pulse >= 160 ? Red : Bright;
+    this.field(7, "PULSE", player.pulse + " BPM", pulseColor);
+    this.field(
+      8,
+      "PRESSURE",
+      pressure.systolic + "/" + pressure.diastolic + " mmHg",
+    );
+
+    const loss = wound ? `(-${wound} ML/S)  ` : "";
+    this.field(9, "BLOOD", loss + Math.ceil(blood) + " ML", warning);
+    const filled = Math.ceil((34 * blood) / 5000);
+    for (let i = 0; i < 34; i++) {
+      this.rect(
+        left + i * 10,
+        10 * lineHeight,
+        8,
+        6,
+        i < filled ? warning : Rule,
+      );
+    }
+
+    this.field(11, "[M] MEDICAL", "");
+  }
+
+  private equipment({ player, inventory }: Game) {
+    const active = inventory.active;
+    this.field(13, "HELD", active?.name.toUpperCase() ?? "UNARMED");
+
+    this.field(
+      14,
+      "ACCURACY",
+      player.target && !same(player.target, player.position)
+        ? player.accuracy + "%"
+        : "--",
+    );
+
+    if (active?.tube) {
+      const tube = active.tube;
+      this.field(15, "MODE [V]", active.fireMode.label);
+      this.field(16, "TUBE [R]", tube.rounds + "/" + tube.capacity);
+      this.field(
+        17,
+        "SHELLS",
+        String(
+          inventory.body.items.reduce(
+            (n, i) => n + (i.kind === "shells" ? i.rounds : 0),
+            0,
+          ),
+        ),
+      );
+      this.field(19, "CHAMBER [C] [U]", active.chambered ? "LOADED" : "EMPTY");
+    } else if (active?.launcher?.active) {
+      this.field(15, "MODE [T]", "LAUNCHER");
+      this.field(
+        16,
+        "PAYLOAD [R]",
+        active.launcher.loaded ? "LOADED" : "EMPTY",
+      );
+      this.field(
+        17,
+        "RESERVE",
+        String(inventory.body.items.filter((i) => i.kind === "payload").length),
+      );
+    } else if (active && active.family !== "energy") {
+      if (active.launcher)
+        this.field(
+          18,
+          "LAUNCHER [T]",
+          active.launcher?.loaded ? "LOADED" : "EMPTY",
+        );
+      const mag = active.magazine;
+      const count = active.spares.length;
+
+      this.field(15, "MODE [V]", active.fireMode.label);
+      this.field(
+        16,
+        mag ? "MAGAZINE [U]" : "MAGAZINE [R]",
+        mag ? mag.rounds + "/" + mag.capacity : "--",
+      );
+      this.field(
+        19,
+        "CHAMBER [C]",
+        active.chambered ? "LOADED" : "EMPTY",
+        active.chambered ? Bright : "#ffde54",
+      );
+      this.field(17, "RESERVE", count + (count === 1 ? " MAG" : " MAGS"));
+    } else if (active) {
+      const { equipped, phase, charge, cells } = active;
+      this.field(15, "LINK", equipped ? phase.toUpperCase() : "--");
+      this.field(
+        16,
+        "CHARGE",
+        equipped ? charge + "/" + (active.magazine?.capacity ?? "--") : "--",
+      );
+      this.field(
+        17,
+        "RESERVE",
+        cells.length + (cells.length === 1 ? " CELL" : " CELLS"),
+      );
+    }
+  }
+
+  private log(game: Game) {
+    const entries = game.logs.slice(0, 5).reverse();
+
+    entries.forEach((entry, index) => {
+      const y = 615 + index * 16;
+      const color = entry.includes("Wounded") ? Red : Green;
+      this.label(entry.slice(0, 5), 16, y, Dim);
+      this.label(entry.slice(8), 72, y, color);
+    });
+
+    if (!game.end && game.notice && game.tick < game.notice.until) {
+      this.label("> " + game.notice.message.toUpperCase(), 16, 699, "#ffffff");
+      return;
+    }
+
+    const prompt = "> " + this.prompt(game);
+    this.label(prompt, 16, 699, game.end === "SIGNAL LOST" ? Red : Bright);
+    if (game.tick % 20 >= 12) return;
+
+    this.rect(22 + this.ink.measureText(prompt).width, 699, 7, 13, Bright);
+  }
+
+  private prompt(game: Game) {
+    const { player } = game;
+    if (game.end) return game.end + "   [ENTER] RESTART";
+    const care = player.health.care;
+    if (care)
+      return (
+        (care.seal ? "SEALING " : "BANDAGING ") +
+        care.part.name +
+        "   " +
+        (care.ticks / 20).toFixed(1) +
+        " S"
+      );
+    if (game.medical.open) return "MEDICAL   TIME RUNNING";
+    if (game.menu.open)
+      return "[/] WEAR / DROP RUCKSACK   [G] PICK UP LOOSE ITEM   TIME RUNNING";
+    if (game.explosions.ready)
+      return player.target && same(player.position, player.target)
+        ? "MOVE RETICLE   [ESC] CANCEL"
+        : "[F] THROW    [ESC] CANCEL";
+    if (game.impact && game.tick < game.impact.until)
+      return game.impact.message.toUpperCase();
+    if (player.target && same(player.target, player.position))
+      return "MOVE RETICLE   [SHIFT] FREE AIM   [ESC] CANCEL";
+    if (game.inventory.atPack(player.position))
+      return "[G] OPEN RUCKSACK   [/] WEAR";
+    if (player.wound) return "[B] BANDAGE   [M] MEDICAL";
+    const drop = game.items.find((item) => same(player.position, item));
+    if (drop) return "[G] PICK UP " + drop.item.name.toUpperCase();
+
+    const active = game.inventory.active;
+    if (!active) return "FIND WEAPON";
+    if (active.tube) {
+      if (!active.chambered)
+        return active.tube.rounds ? "[C] CYCLE" : "[R] RELOAD";
+      return player.target
+        ? "[F] FIRE   [ESC] CANCEL"
+        : "[F] AIM   [V] MODE   [R] LOAD";
+    }
+    if (active.launcher?.active) {
+      if (!active.launcher.loaded) return "[R] LOAD   [T] RIFLE";
+      return player.target
+        ? "[F] LAUNCH   [ESC] CANCEL"
+        : "[F] AIM   [T] RIFLE";
+    }
+    if (active.family !== "energy") {
+      if (!active.chambered) {
+        if (active.magazine?.rounds) return "[C] CYCLE";
+        return active.magazine ? "[U]   [I] INVENTORY" : "[R]   [I] INVENTORY";
+      }
+      return player.target
+        ? "[F] FIRE   [V] MODE   [ESC] CANCEL"
+        : "[F] AIM   [V] MODE   [Q] SWITCH";
+    }
+
+    if (active.phase === "empty") return "[R] INSERT CELL";
+    if (active.phase === "loose") return "[R] LOCK CELL";
+    if (active.phase !== "ready") return "[C] SYNC";
+    if (!active.charge) return "[U] RELEASE CELL";
+
+    return player.target ? "[F] FIRE   [ESC] CANCEL" : "[F] AIM";
+  }
+}

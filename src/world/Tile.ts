@@ -1,0 +1,55 @@
+import type { Fluid } from "./Fluids.ts";
+import { WorldObject, type ObjectId, type Appearance } from "./Objects.ts";
+export type Glyph = ObjectId | ".";
+export class Tile {
+  readonly x: number;
+  readonly y: number;
+  floor: Appearance = { glyph: ".", material: "deck" };
+  object?: WorldObject;
+  stains?: Map<Fluid, number>;
+
+  spill(fluid: Fluid, amount: number) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    this.stains ??= new Map();
+    this.stains.set(fluid, this.amount(fluid) + amount);
+  }
+
+  amount(fluid: Fluid) {
+    return this.stains?.get(fluid) ?? 0;
+  }
+
+  constructor(x: number, y: number, glyph: Glyph) {
+    this.x = x;
+    this.y = y;
+    if (glyph !== ".") this.object = new WorldObject(glyph);
+  }
+
+  get glyph() {
+    return this.object?.definition.glyph ?? this.floor.glyph;
+  }
+  get material() {
+    return this.object?.definition.material ?? this.floor.material;
+  }
+  get hp() {
+    return this.object?.hp ?? 0;
+  }
+  get blocked() {
+    return this.object?.definition.blocksMovement ?? false;
+  }
+  get opaque() {
+    return this.object?.definition.blocksVision ?? false;
+  }
+  get projectileBlock() {
+    return this.object?.definition.projectileBlock ?? 0;
+  }
+  get cover() {
+    return this.projectileBlock > 0 && this.projectileBlock < 1;
+  }
+  get solid() {
+    return this.projectileBlock === 1;
+  }
+}
+
+export function tile(x: number, y: number, glyph: Glyph) {
+  return new Tile(x, y, glyph);
+}

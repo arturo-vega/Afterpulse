@@ -1,0 +1,89 @@
+import { manageAmmo, type Overflow } from "./Ammo.ts";
+import type { Inventory } from "./Inventory.ts";
+import type { Point } from "../world/geometry.ts";
+
+export class InventoryMenu {
+  open = false;
+  side: "body" | "pack" = "body";
+  index = 0;
+  message = "";
+  private inventory: Inventory;
+
+  constructor(inventory: Inventory) {
+    this.inventory = inventory;
+  }
+
+  show(ground = false) {
+    this.open = true;
+    this.side = ground ? "pack" : "body";
+    this.index = 0;
+    this.message = "";
+  }
+
+  drop() {
+    const source = this.inventory[this.side];
+    const item = source.items[this.index];
+    if (!item) return;
+
+    source.remove(item);
+    this.index = Math.max(0, Math.min(this.index, source.items.length - 1));
+    this.message = "Dropped " + item.name + ".";
+    return item;
+  }
+
+  input(key: string, position: Point, overflow: Overflow) {
+    const inv = this.inventory;
+    const available = !inv.ground || inv.atPack(position);
+    this.message = "";
+
+    if (key === "Escape" || key === "KeyI") {
+      this.open = false;
+      return;
+    }
+
+    if (key === "Tab" || key === "ArrowLeft" || key === "ArrowRight") {
+      const right =
+        key === "ArrowRight" || (key === "Tab" && this.side === "body");
+      if (right && !available) {
+        this.message = "Rucksack out of reach.";
+        return;
+      }
+
+      this.side = right ? "pack" : "body";
+      this.index = 0;
+      return;
+    }
+
+    const source = inv[this.side];
+    if (key === "ArrowUp" || key === "KeyK")
+      this.index = Math.max(0, this.index - 1);
+    if (key === "ArrowDown" || key === "KeyJ")
+      this.index = Math.max(
+        0,
+        Math.min(this.index + 1, source.items.length - 1),
+      );
+
+    if (key === "KeyU" || key === "KeyR") {
+      const selected = source.items[this.index];
+      if (!selected) return;
+
+      this.message = manageAmmo(source, selected, key === "KeyU", overflow);
+      this.index = source.items.indexOf(selected);
+      return;
+    }
+
+    if (!["Enter", "NumpadEnter", "KeyT"].includes(key)) return;
+    if (!available) {
+      this.message = "Rucksack out of reach.";
+      return;
+    }
+
+    const item = source.items[this.index];
+    if (!item) return;
+
+    const destination = this.side === "body" ? inv.pack : inv.body;
+    const error = source.transfer(item, destination);
+    this.message = error ?? "Transferred " + item.name + ".";
+    this.index = Math.max(0, Math.min(this.index, source.items.length - 1));
+  }
+}

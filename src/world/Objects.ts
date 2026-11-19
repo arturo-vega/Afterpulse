@@ -1,0 +1,100 @@
+export interface Appearance {
+  glyph: string;
+  texture?: string;
+  material: string;
+}
+
+export interface ObjectDefinition extends Appearance {
+  name: string;
+  destructible: boolean;
+  maxHp: number;
+  blocksMovement: boolean;
+  blocksVision: boolean;
+  projectileBlock: number;
+  lightSource?: { radius: number; humRadius?: number };
+  requiresElectricity?: boolean;
+  explosive?: boolean;
+}
+
+const wall = {
+  name: "Wall",
+  glyph: "#",
+  material: "alloy",
+  maxHp: 5,
+  destructible: true,
+  blocksMovement: true,
+  blocksVision: true,
+  projectileBlock: 1,
+};
+const crate = {
+  ...wall,
+  name: "Crate",
+  glyph: "+",
+  material: "wood",
+  maxHp: 2,
+  blocksVision: false,
+  projectileBlock: 0.25,
+};
+const barrel = {
+  ...crate,
+  name: "Barrel",
+  glyph: "O",
+  material: "steel",
+  maxHp: 1,
+};
+
+export const objects = {
+  "#": wall,
+  "+": crate,
+  O: barrel,
+  "!": { ...barrel, name: "Volatile barrel", glyph: "!", explosive: true },
+  "=": { ...wall, name: "Glass", material: "glass", glyph: "=", maxHp: 1 },
+  L: {
+    ...wall,
+    name: "Lamp",
+    material: "ceramic",
+    glyph: "L",
+    maxHp: 2,
+    requiresElectricity: true,
+    lightSource: { radius: 24, humRadius: 12 },
+  },
+  F: {
+    ...wall,
+    name: "Floor light",
+    material: "polymer",
+    glyph: "F",
+    maxHp: 1,
+    blocksMovement: false,
+    blocksVision: false,
+    projectileBlock: 0,
+    lightSource: { radius: 12 },
+  },
+  X: {
+    ...wall,
+    name: "Shell",
+    material: "shell",
+    glyph: "X",
+    maxHp: Infinity,
+    destructible: false,
+  },
+} satisfies Record<string, ObjectDefinition>;
+
+export type ObjectId = keyof typeof objects;
+
+export class WorldObject {
+  readonly definition: ObjectDefinition;
+  hp: number;
+  powered = true;
+
+  constructor(id: ObjectId) {
+    this.definition = objects[id];
+    this.hp = this.definition.maxHp;
+  }
+
+  get light() {
+    const def = this.definition;
+    if (this.hp < def.maxHp || (def.requiresElectricity && !this.powered))
+      return;
+    return def.lightSource;
+  }
+}

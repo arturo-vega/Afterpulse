@@ -1,0 +1,150 @@
+import type { Play } from "../audio/Effects.ts";
+import { Game } from "../game/Game.ts";
+
+import { command, direction } from "./bindings.ts";
+
+export class Keyboard {
+  game: Game;
+  private keys = new Set<string>();
+  private shiftToggle?: string;
+  private repeat = 0;
+  private tapPending = false;
+  dirty = false;
+
+  constructor(sound?: Play) {
+    this.game = new Game(sound);
+    window.onkeydown = this.press;
+    window.onkeyup = this.release;
+    window.onblur = () => this.reset();
+  }
+
+  private reset() {
+    this.keys.clear();
+    this.shiftToggle = undefined;
+    this.tapPending = false;
+    this.repeat = 0;
+  }
+
+  private finishStride() {
+    const { player } = this.game;
+    while (
+      player.endurance.moving &&
+      !this.game.end &&
+      !this.game.system.open
+    ) {
+      this.game.step(this.keys.has("Space"));
+    }
+    this.dirty = true;
+  }
+
+  step() {
+    if (--this.repeat <= 0) this.walk();
+
+    this.game.step(this.keys.has("Space"));
+    if (!this.game.player.endurance.moving) this.tapPending = false;
+  }
+
+  private walk() {
+    let x = 0,
+      y = 0;
+
+    for (const key of this.keys) {
+      const d = direction(key);
+      if (!d) continue;
+      x += d[0];
+      y += d[1];
+    }
+
+    if (!x && !y) return;
+    const freeAim = this.keys.has("ShiftLeft");
+    this.game.move(
+      Math.sign(x),
+      Math.sign(y),
+      this.game.player.target ? freeAim : this.game.sprintSelected,
+    );
+    if (this.game.player.target)
+      this.repeat = this.game.targeting.tracking ? 8 : 3;
+  }
+
+  private press = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (
+      e.repeat &&
+      !(this.game.system.open && direction(command(e.code) ?? ""))
+    )
+      return;
+    this.dirty = true;
+
+    const code = command(e.code);
+    if (!code) return;
+    if (this.game.system.open) {
+      this.game.action(code);
+      if (!this.game.system.restart) return;
+    }
+    if (this.game.system.restart || (this.game.end && code === "Enter")) {
+      this.game = new Game(this.game.sound);
+      this.reset();
+      return;
+    }
+
+    if (this.game.menu.open || this.game.medical.open) {
+      this.game.action(code);
+      return;
+    }
+
+    if (code === "KeyG" && this.keys.has("ShiftLeft")) {
+      if (this.shiftToggle)
+        this.game.sprintSelected = !this.game.sprintSelected;
+      this.shiftToggle = undefined;
+      return this.game.action("Grenade");
+    }
+    this.shiftToggle = undefined;
+
+    const firstDirection =
+      direction(code) && !Array.from(this.keys).some(direction);
+    this.keys.add(code);
+    if (code === "ShiftLeft") {
+      if (!this.game.player.target) {
+        this.game.sprintSelected = !this.game.sprintSelected;
+        this.shiftToggle = code;
+      }
+      return;
+    }
+
+    if (code === "Space") {
+      this.game.wait();
+      this.tapPending = false;
+      return;
+    }
+
+    if (direction(code)) {
+      if (firstDirection && !this.game.player.target) {
+        // a new press can finish the last partial stride of a held walk
+        this.finishStride();
+        const before = this.game.player.position;
+        this.walk();
+        this.tapPending = this.game.player.position !== before;
+      } else if (this.repeat <= 0) this.walk();
+      return;
+    }
+    this.game.action(code);
+    if (this.game.menu.open || this.game.medical.open || this.game.system.open)
+      this.reset();
+  };
+
+  private release = (e: KeyboardEvent) => {
+    const code = command(e.code);
+    if (!code) return;
+    if (this.shiftToggle === code) this.shiftToggle = undefined;
+    this.keys.delete(code);
+    if (!direction(code) || Array.from(this.keys).some(direction)) return;
+
+    this.repeat = 0;
+    if (!this.tapPending) return;
+
+    // only charge the part of the first stride not already simulated
+    this.tapPending = false;
+    this.finishStride();
+  };
+}

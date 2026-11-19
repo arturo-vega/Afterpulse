@@ -1,0 +1,279 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Game } from "../src/game/Game.ts";
+import { Sentry } from "../src/game/Sentry.ts";
+import { Width, Height } from "../src/world/RelayHall.ts";
+import { Visibility } from "../src/world/Visibility.ts";
+import { MapView } from "../src/render/MapView.ts";
+import { tile } from "../src/world/Tile.ts";
+
+function dark() {
+  const g = new Game();
+  g.enemies = [];
+  for (const t of g.hall.tiles) if (t.glyph === "L") g.hall.destroy(t);
+  g.lastSeen.clear();
+  g.sight = new Visibility(g.hall);
+  g.sight.update(g.player.position, 0);
+  return g;
+}
+const point = (x) => ({ x, y: 14 });
+
+test("a dark observer sees distant light, but not intervening darkness", () => {
+  const g = dark();
+  const { sight, hall } = g;
+  hall.tiles[14 * Width + 39] = tile(39, 14, "L");
+  hall.revision++;
+  sight.update(g.player.position, 0);
+  assert.equal(sight.level(point(8)), 0);
+  assert.equal(sight.sees(point(10)), true);
+  assert.equal(sight.sees(point(11)), false);
+  assert.equal(sight.sees(point(38)), true);
+  assert.equal(sight.sees(point(34)), true);
+  assert.equal(sight.sees(point(32)), true);
+  assert.deepEqual(
+    [38, 32, 26, 20, 15].map((x) => sight.level(point(x))),
+    [4, 3, 2, 1, 0],
+  );
+  assert.equal(sight.sees(point(40)), false);
+  assert.equal(sight.remembered(point(40)), undefined);
+  hall.damage(point(39));
+  sight.update(g.player.position, 1);
+  assert.equal(hall.at(point(39)).hp, 1);
+  assert.equal(sight.level(point(38)), 0);
+  assert.equal(sight.sees(point(38)), false);
+  assert.equal(sight.remembered(point(39)), "L");
+  sight.update(point(38), 2);
+  assert.equal(sight.remembered(point(39)), "-");
+});
+
+test("dim and dark sight limits apply at the destination and flashes expire", () => {
+  const { sight } = dark();
+  const p = point(8);
+  sight.flash([point(19)], 12, 1);
+  sight.update(p, 1);
+  assert.equal(sight.level(point(11)), 2);
+  assert.ok(sight.sees(point(11)));
+  sight.flash([point(27)], 12, 2);
+  sight.update(p, 2);
+  assert.ok(sight.sees(point(27)));
+  sight.update(p, 3);
+  assert.ok(!sight.sees(point(27)));
+  assert.equal(sight.remembered(point(27)), ".");
+});
+
+test("enemy fire briefly reveals a hidden shooter, energy lights the path too", (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  for (const energy of [false, true]) {
+    const g = dark();
+    g.enemies = [new Sentry(point(20), energy)];
+    g.action("KeyG");
+    g.action("KeyF");
+    assert.deepEqual(g.player.target, point(8));
+    g.tick = 209;
+    g.step();
+    assert.ok(g.sight.sees(point(20)));
+    assert.equal(g.sight.sees(point(14)), energy);
+    for (let i = 0; i < 5; i++) g.step();
+    assert.equal(g.sight.highlight(point(19)), 4);
+    g.step();
+    assert.equal(g.sight.highlight(point(19)), 0);
+    assert.equal(g.sight.sees(point(20)), false);
+  }
+});
+
+test("the caster lights the whole path and a projectile only lights its origin", (t) => {
+  t.mock.method(Math, "random", () => 0.1);
+  for (const energy of [true, false]) {
+    const g = dark();
+    g.player.position = point(energy ? 8 : 9);
+    g.action("KeyG");
+    g.player.target = point(15);
+    g.action("KeyF");
+    g.step();
+    assert.equal(g.sight.level(g.player.position), 4);
+    assert.equal(g.sight.sees(point(28)), energy);
+    g.step();
+    assert.equal(g.sight.sees(point(28)), false);
+  }
+});
+
+test("camera keeps the player centered at all four map edges", () => {
+  const g = new Game();
+  const positions = [];
+  const view = new MapView({
+    getContext: () => ({
+      fillRect(x, y, w, h) {
+        if (this.fillStyle === "#a4ff9b" && w === 8 && h === 10)
+          positions.push([x, y]);
+      },
+    }),
+  });
+  for (const x of [1, Width - 2])
+    for (const y of [1, Height - 2]) {
+      g.player.position = { x, y };
+      view.draw(g);
+    }
+  assert.deepEqual(positions, Array(4).fill([264, 180]));
+});
+
+test("all starting positions, loot and the new airlock are reachable", () => {
+  const g = new Game();
+  const { hall } = g;
+  const queue = [hall.at(g.player.position)];
+  const visited = new Set(queue);
+  const previous = new Map();
+  for (const p of queue) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]) {
+      const next = hall.at({ x: p.x + dx, y: p.y + dy });
+      if (next.hp || visited.has(next)) continue;
+      visited.add(next);
+      previous.set(next, p);
+      queue.push(next);
+    }
+  }
+  for (const p of [hall.exit, ...g.items, ...g.enemies.map((e) => e.position)])
+    assert.ok(visited.has(hall.at(p)), JSON.stringify(p));
+
+  const route = [];
+  for (let p = hall.at(hall.exit); previous.has(p); p = previous.get(p))
+    route.unshift(p);
+  g.enemies = [];
+  for (const tile of route) {
+    const p = g.player.position;
+    while (g.player.endurance.moving) g.step();
+    g.move(tile.x - p.x, tile.y - p.y);
+    assert.equal(hall.at(g.player.position), tile);
+  }
+  assert.equal(g.end, "EXTRACTED");
+});
+
+test("a damaged lamp goes dark on the projectile impact tick", (t) => {
+  t.mock.method(Math, "random", () => 0.1);
+  const g = new Game();
+  const lamp = { x: 7, y: 12 };
+  g.inventory.body.add(g.rifle);
+  g.player.target = lamp;
+  g.action("KeyF");
+  for (let i = 0; i < 10 && g.hall.at(lamp).hp === 2; i++) g.step();
+  assert.equal(g.hall.at(lamp).hp, 1);
+  assert.equal(g.sight.remembered(lamp), "-");
+  assert.ok(g.sight.level(lamp) < 4);
+});
+
+test("a sentry hit highlights even a fully lit floor", (t) => {
+  t.mock.method(Math, "random", () => 0.1);
+  const game = new Game();
+  game.enemies = [new Sentry(point(10))];
+  game.items = [];
+  const colors = [];
+  const view = new MapView({
+    getContext: () => ({
+      fillRect(x, y, w, h) {
+        if (x === 256 && y === 170 && w === 8 && h === 10)
+          colors.push(this.fillStyle);
+      },
+    }),
+  });
+  game.tick = 209;
+  view.draw(game);
+  assert.equal(game.sight.level({ x: 7, y: 13 }), 4);
+  game.step();
+  view.draw(game);
+  assert.equal(game.incoming, "hit");
+  assert.equal(colors.length, 2);
+  assert.notEqual(colors[0], colors[1]);
+  for (let i = 0; i < 6; i++) game.step();
+  view.draw(game);
+  assert.equal(colors[0], colors[2]);
+});
+
+test("a flash leaves a grey sentry at the last observed tile until checked", (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  const game = dark();
+  const enemy = new Sentry(point(20));
+  game.enemies = [enemy];
+  game.tick = 209;
+  game.step();
+  for (let i = 0; i < 6; i++) game.step();
+  enemy.position = point(22);
+  const pixels = [];
+  const view = new MapView({
+    getContext: () => ({
+      fillRect(x, y) {
+        if (this.fillStyle === "#878787") pixels.push(x);
+      },
+    }),
+  });
+  view.draw(game);
+  assert.deepEqual(game.lastSeen.get(enemy), point(20));
+  assert.ok(pixels.length);
+  assert.ok(pixels.every((x) => x >= 360 && x < 368));
+  game.player.position = point(18);
+  pixels.length = 0;
+  view.draw(game);
+  assert.equal(game.lastSeen.has(enemy), false);
+  assert.equal(pixels.length, 0);
+});
+
+test("aim dots cross unseen sentries and darkness without exposing either", () => {
+  const game = dark();
+  game.player.target = point(17);
+  game.enemies = [new Sentry(point(13))];
+  const dots = [];
+  const view = new MapView({
+    getContext: () => ({
+      strokeRect() {},
+      fillRect(x, y, w, h) {
+        if (this.fillStyle === "#57e87a" && w === 2 && h === 2) dots.push(x);
+      },
+    }),
+  });
+  view.draw(game);
+  assert.equal(dots.length, 9);
+  assert.equal(game.sight.sees(point(13)), false);
+  assert.equal(game.lastSeen.size, 0);
+});
+
+test("loot is drawn over the lit floor without clearing the tile", () => {
+  const game = new Game();
+  const colors = [];
+  const view = new MapView({
+    getContext: () => ({
+      fillRect(x, y, w, h) {
+        if (x >= 256 && x < 264 && y >= 180 && y < 190)
+          colors.push([this.fillStyle, w, h]);
+      },
+    }),
+  });
+  view.draw(game);
+  assert.equal(colors.filter(([, w, h]) => w === 8 && h === 10).length, 1);
+  assert.equal(colors.at(-1)[0], "#ffbd51");
+});
+
+test("aim dots change color at 85, 60 and 35 percent along the same line", () => {
+  const game = dark();
+  game.inventory.body.add(game.rifle);
+  game.player.target = point(40);
+  const dots = [];
+  const view = new MapView({
+    getContext: () => ({
+      strokeRect() {},
+      fillRect(x, y, w, h) {
+        if (w === 2 && h === 2) dots.push(this.fillStyle);
+      },
+    }),
+  });
+  view.draw(game);
+  assert.deepEqual(dots, [
+    ...Array(4).fill("#599cff"),
+    ...Array(13).fill("#57e87a"),
+    ...Array(12).fill("#ffde54"),
+    ...Array(3).fill("#ff5555"),
+  ]);
+  assert.equal(game.player.accuracy, 30);
+});
