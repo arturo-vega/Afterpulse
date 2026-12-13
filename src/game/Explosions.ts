@@ -16,9 +16,26 @@ export class Explosions {
   fuses: Fuse[] = [];
   bursts: { area: Point[]; until: number }[] = [];
 
+  dropComplaint(game: Game) {
+    const body = game.inventory.body;
+    const grenade = body.items.find((i) => i.kind === "grenade");
+    if (!grenade) return 0;
+    body.remove(grenade);
+    const until = game.tick + 40;
+    this.fuses.push({
+      position: { ...game.player.position },
+      path: [],
+      start: game.tick,
+      landing: game.tick,
+      until,
+    });
+    game.log("Complaint filed.");
+    return until;
+  }
+
   prepare(game: Game) {
     if (!game.inventory.body.items.some((i) => i.kind === "grenade"))
-      return game.log("No hand grenades on body.");
+      return game.feedback("No hand grenades on body.");
 
     this.ready = true;
     game.targeting.select();
@@ -30,7 +47,7 @@ export class Explosions {
     if (!item) return;
 
     if (same(target, game.player.position))
-      return game.log("Move the reticle first.");
+      return game.feedback("Move the reticle first.");
 
     const pulse = new Pulse(game, target, { preview: true });
     const last =
@@ -59,28 +76,28 @@ export class Explosions {
     if (!launcher) return;
     if (key === "KeyT") {
       launcher.active = !launcher.active;
-      return game.log(
+      return game.feedback(
         launcher.active ? "Launcher selected." : "Rifle selected.",
       );
     }
 
     if (key !== "KeyR") return;
-    if (launcher.loaded) return game.log("Launcher full.");
+    if (launcher.loaded) return game.feedback("Launcher full.");
 
     const body = game.inventory.body;
     const item = body.items.find((i) => i.kind === "payload");
-    if (!item) return game.log("No rifle grenades on body.");
+    if (!item) return game.feedback("No rifle grenades on body.");
 
     body.remove(item);
     launcher.loaded = true;
     game.sound("loadLauncher");
-    game.log("Launcher ready.");
+    game.feedback("Launcher ready.");
   }
 
   launch(game: Game, target: Point) {
     const launcher = game.inventory.active?.launcher;
     if (!launcher) return;
-    if (!launcher.loaded) return game.log("Launcher empty.");
+    if (!launcher.loaded) return game.feedback("Launcher empty.");
 
     launcher.loaded = false;
     game.emit("launcher", game.player.position);
@@ -150,7 +167,12 @@ export class Explosions {
     }
 
     for (const enemy of [...game.enemies]) {
-      if (affected(enemy.position)) game.disable(enemy);
+      if (
+        affected(enemy.position) &&
+        game.disable(enemy) &&
+        game.sight.sees(enemy.position)
+      )
+        game.log(enemy.name + " disabled.");
     }
     for (const human of game.humans) {
       if (!affected(human.position)) continue;
@@ -159,7 +181,7 @@ export class Explosions {
       if (game.sight.sees(human.position)) game.log(wound);
       human.frighten(game.tick);
     }
-    if (affected(player.position)) {
+    if (!player.dead && affected(player.position)) {
       player.blood -= Math.round(
         3200 - distance(center, player.position) * 600,
       );
@@ -173,6 +195,5 @@ export class Explosions {
 
     this.bursts.push({ area, until: game.tick + 3 });
     game.sight.flash([center], 18, game.tick + 4);
-    game.log("Explosion at " + center.x + "," + center.y + ".");
   }
 }

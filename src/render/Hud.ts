@@ -4,6 +4,7 @@ import type { Game } from "../game/Game.ts";
 import { same } from "../world/geometry.ts";
 import {
   painColor,
+  uiFont,
   Drawing,
   Bright,
   Green,
@@ -18,26 +19,35 @@ const lineHeight = 18;
 
 export class Hud extends Drawing {
   draw(game: Game) {
-    this.ink.font =
-      '13px "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+    this.ink.font = uiFont;
     this.ink.textBaseline = "top";
 
     const { position } = game.player;
     this.field(1, "TIME", game.time);
     const light = game.sight.level(position);
-    this.meter(4, "LIGHT", light / 4, levels[light]);
+    this.meter(5, "LIGHT", light / 4, levels[light]);
     const sound = game.acoustics.levelAt(position, game.tick);
-    this.meter(3, "SOUND", sound / 60, String(Math.round(sound)));
+    this.meter(4, "SOUND", sound / 60, String(Math.round(sound)));
     const speed = game.player.endurance.speed(
       game.sprintSelected,
       game.inventory.loadFactor,
     );
-    this.field(5, "SPEED", speed.toFixed(2) + " TILES/S");
+    this.field(6, "SPEED", speed.toFixed(2) + " TILES/S");
 
-    this.separator(5.5);
+    this.separator(6.5);
     this.vitals(game);
-    this.separator(12);
+    this.separator(12.5);
     this.equipment(game);
+    const ready = game.player.readiness;
+    this.meter(3, "READINESS", ready / 100, Math.round(ready) + "%");
+    const armor = game.inventory.armor;
+    this.field(
+      20,
+      "ARMOR [/]",
+      armor
+        ? armor.name.toUpperCase() + " + HELMET " + armor.condition + "%"
+        : "NONE",
+    );
     const grenades = game.inventory.body.items.filter(
       (i) => i.kind === "grenade",
     ).length;
@@ -62,6 +72,8 @@ export class Hud extends Drawing {
     this.field(25, "RUCKSACK", ground ? "OFF" : "WORN");
 
     this.field(26, "[I] INVENTORY", "");
+    if (game.player.health.overdose)
+      this.field(27, "OVERDOSE", "CRITICAL", Red);
     this.field(28, "[ENTER] MENU", "");
     if (game.objective) {
       this.field(
@@ -90,15 +102,21 @@ export class Hud extends Drawing {
     this.ink.fillText(value, x, y);
   }
 
-  private meter(row: number, name: string, fraction: number, value: string) {
+  private meter(
+    row: number,
+    name: string,
+    fraction: number,
+    value: string,
+    color = Green,
+  ) {
     this.field(row, name, value);
     for (let i = 0; i < 12; i++)
       this.rect(
-        left + 64 + i * 12,
+        left + 84 + i * 12,
         row * lineHeight + 2,
         9,
         8,
-        i < Math.ceil(12 * fraction) ? Green : Rule,
+        i < Math.ceil(12 * fraction) ? color : Rule,
       );
   }
 
@@ -123,40 +141,45 @@ export class Hud extends Drawing {
         ? "SPRINTING"
         : "WALKING";
     this.field(2, "PACE", pace, collapsed ? blink : Bright);
-    const pain = Math.ceil(player.health.pain);
-    this.field(6, "PAIN", pain + " / 100", painColor(pain));
+    const pain = Math.ceil(player.health.effectivePain);
+    this.field(7, "PAIN", pain + " / 100", painColor(pain));
     const pulseColor =
       player.pulse >= 180 ? blink : player.pulse >= 160 ? Red : Bright;
-    this.field(7, "PULSE", player.pulse + " BPM", pulseColor);
+    this.field(8, "PULSE", player.pulse + " BPM", pulseColor);
     this.field(
-      8,
+      9,
       "PRESSURE",
       pressure.systolic + "/" + pressure.diastolic + " mmHg",
     );
 
     const loss = wound ? `(-${wound} ML/S)  ` : "";
-    this.field(9, "BLOOD", loss + Math.ceil(blood) + " ML", warning);
+    this.field(10, "BLOOD", loss + Math.ceil(blood) + " ML", warning);
     const filled = Math.ceil((34 * blood) / 5000);
     for (let i = 0; i < 34; i++) {
       this.rect(
         left + i * 10,
-        10 * lineHeight,
+        11 * lineHeight,
         8,
         6,
         i < filled ? warning : Rule,
       );
     }
 
-    this.field(11, "[M] MEDICAL", "");
+    this.field(12, "[M] MEDICAL", "");
   }
 
-  private equipment({ player, inventory }: Game) {
+  private equipment({ player, inventory, tick }: Game) {
     const active = inventory.active;
-    this.field(13, "HELD", active?.name.toUpperCase() ?? "UNARMED");
+    this.field(
+      13,
+      "HELD",
+      active?.name.toUpperCase() ?? "UNARMED",
+      active?.overheated ? (tick % 12 < 6 ? Red : "#802020") : Bright,
+    );
 
     this.field(
       14,
-      active?.definition.volley ? "CENTER PELLET" : "ACCURACY",
+      active?.definition.volley ? "CENTER PELLET" : "CHANCE TO HIT",
       player.target && !same(player.target, player.position)
         ? (player.accuracy < 0.1 ? "<0.1" : player.accuracy.toFixed(1)) + "%"
         : "--",
@@ -258,11 +281,14 @@ export class Hud extends Drawing {
 
   private prompt(game: Game) {
     const { player } = game;
+    if (game.awaitingComplaint) return "AWAITING RESPONSE";
+    if (game.end && !game.canRestart) return game.end;
     if (game.end) return game.end + "   [ENTER] RESTART";
     const care = player.health.care;
     if (care)
       return (
-        (care.seal ? "SEALING " : "BANDAGING ") +
+        care.label +
+        " " +
         care.part.name +
         "   " +
         (care.ticks / 20).toFixed(1) +
@@ -271,15 +297,17 @@ export class Hud extends Drawing {
     if (game.examine) return "[DIRECTIONS] EXAMINE   [X/ESC] CLOSE";
     if (game.adjacentPickup)
       return "[DIRECTION] ADJACENT   [5/SPACE/G] HERE   [ESC] CANCEL";
-    if (game.menu.open && game.menu.pile)
-      return "GROUND TRANSFER   TIME RUNNING";
-    if (game.medical.open) return "MEDICAL   TIME RUNNING";
+    if (game.menu.open && game.menu.inspecting) return "[ESC] BACK";
+    if (game.menu.open && game.menu.pile) return "GROUND TRANSFER";
+    if (game.medical.open) return "MEDICAL";
     if (game.menu.open)
-      return "[/] WEAR / DROP RUCKSACK   [G] PICK UP LOOSE ITEM   TIME RUNNING";
+      return "[/] WEAR / DROP PACK OR ARMOR   [G] PICK UP LOOSE ITEM";
     if (game.explosions.ready)
       return player.target && same(player.position, player.target)
         ? "MOVE RETICLE   [ESC] CANCEL"
         : "[F] THROW    [ESC] CANCEL";
+    if (player.endurance.collapsed)
+      return "COLLAPSED   [B] BANDAGE   [M] MEDICAL";
     if (game.impact && game.tick < game.impact.until)
       return game.impact.message.toUpperCase();
     if (player.target && same(player.target, player.position))
@@ -290,6 +318,10 @@ export class Hud extends Drawing {
       return "[G] OPEN RUCKSACK   [/] WEAR";
     if (player.wound) return "[B] BANDAGE   [M] MEDICAL";
     const drop = game.items.find((item) => same(player.position, item));
+    if (drop?.item.kind === "armor" && !game.inventory.armor)
+      return (
+        "[/] WEAR " + drop.item.name.toUpperCase() + " + HELMET   [G] STORE"
+      );
     if (drop) return "[G] PICK UP " + drop.item.name.toUpperCase();
 
     const active = game.inventory.active;

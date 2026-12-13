@@ -1,4 +1,7 @@
 import {
+  armor,
+  medications,
+  medicine,
   cell,
   grenade,
   looseAmmo,
@@ -34,6 +37,11 @@ const drops: [string, (game: Game) => Item][] = [
   ["Hand grenade", () => grenade()],
   ["Rifle grenade", () => grenade(true)],
   ["Seal patch", patch],
+  ...medications.map(
+    (name) => [name, () => medicine(name)] as [string, () => Item],
+  ),
+  ["Kevlar + helmet", () => armor()],
+  ["Plates + Kevlar + helmet", () => armor(true)],
   [
     "Relay battery",
     () => ({
@@ -56,7 +64,7 @@ const drops: [string, (game: Game) => Item][] = [
   ],
 ];
 const props = (Object.keys(objects) as ObjectId[]).filter((id) => id !== "X");
-const actors = ["Dummy", "Sentry", "Energy sentry", "Dancer"];
+const actors = ["Dummy", "Sentry", "Energy sentry", "Dancer", "Guard"];
 const levels = Object.keys(maps) as LevelId[];
 export class DebugMenu {
   readonly tabs = ["ITEMS", "OBJECTS", "ACTORS", "LEVELS"];
@@ -139,7 +147,7 @@ export class DebugMenu {
       const human = game.humans.find((h) => same(h.position, p));
       if (human) {
         game.humans.splice(game.humans.indexOf(human), 1);
-        return "Dancer removed";
+        return human.name + " removed";
       }
       if (!enemy) return "No actor here";
       game.lastSeen.delete(enemy);
@@ -160,9 +168,9 @@ export class DebugMenu {
         ? "Object placed"
         : "Occupied";
     }
-    if (this.index === 3) {
-      game.humans.push(new Human(game.hall, { ...p }));
-      return "Dancer placed";
+    if (this.index === 3 || this.index === 4) {
+      game.humans.push(new Human(game.hall, { ...p }, this.index === 4));
+      return actors[this.index] + " placed";
     }
     game.enemies.push(
       this.index === 0

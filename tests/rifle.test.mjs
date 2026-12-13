@@ -8,6 +8,7 @@ import { looseAmmo, rifleMagazine } from "../src/inventory/Item.ts";
 function start() {
   const g = new Game();
   g.enemies = [];
+  g.humans = [];
   g.player.position = { x: 9, y: 14 };
   g.action("KeyG");
   g.player.position = { x: 10, y: 14 };
@@ -15,14 +16,14 @@ function start() {
   return g;
 }
 
-test("each mode spends its own volley and applies a progressively larger accuracy penalty", (t) => {
+test("auto taps fire once and cost more aim than semi, less than a two-round burst", (t) => {
   t.mock.method(Math, "random", () => 0.1);
   const losses = [];
-  for (const [index, count] of [1, 2, 5].entries()) {
+  for (const [index, count] of [1, 2, 1].entries()) {
     const g = start();
     for (let i = 0; i < index; i++) g.action("KeyV");
     g.player.target = { x: 12, y: 14 };
-    g.player.focus = 60;
+    g.player.focus = 300;
     const before = g.player.accuracy;
     const grams = g.inventory.grams;
     g.action("KeyF");
@@ -32,7 +33,7 @@ test("each mode spends its own volley and applies a progressively larger accurac
     g.action("KeyF");
     assert.equal(g.rifle.magazine.rounds, 30 - count);
   }
-  assert.ok(losses[0] <= 4 && losses[0] < losses[1] && losses[1] < losses[2]);
+  assert.ok(losses[0] <= 4 && losses[0] < losses[2] && losses[2] < losses[1]);
 });
 
 test("a short volley spends only the remaining rounds and keeps the last aim point", (t) => {
@@ -42,8 +43,10 @@ test("a short volley spends only the remaining rounds and keeps the last aim poi
   g.action("KeyV");
   g.action("KeyV");
   g.rifle.magazine.rounds = 2;
-  g.action("KeyF");
-  g.action("KeyF");
+  g.pressTrigger();
+  assert.equal(g.triggerHeld, false);
+  g.pressTrigger();
+  for (let i = 0; i < 4; i++) g.step();
   assert.equal(g.rifle.magazine.rounds, 0);
   assert.equal(g.rifle.chambered, false);
   assert.equal(g.flights.length, 3);
@@ -51,7 +54,6 @@ test("a short volley spends only the remaining rounds and keeps the last aim poi
   assert.equal(g.impact, undefined);
 
   const [first, second] = g.flights;
-  for (let i = 0; i < 4; i++) g.step();
   assert.equal(g.enemies.length, 1);
   assert.equal(first.frame(g.tick).impact, false);
 
@@ -170,19 +172,19 @@ test("movement and sustained strain limit aim even with full focus", () => {
       g.move(dx, 0, sprint);
       g.step();
     }
-    g.player.focus = 60;
+    g.player.focus = 300;
     return g;
   }
   const walk = run(false);
   const sprint = run(true);
   assert.ok(walk.player.accuracy > 35 && walk.player.accuracy < 60);
-  assert.ok(sprint.player.accuracy > 0 && sprint.player.accuracy < 1);
+  assert.ok(sprint.player.readiness < 1);
 
   for (let i = 0; i < 120; i++) sprint.step();
-  const recovering = sprint.player.accuracy;
+  const recovering = sprint.player.readiness;
   assert.ok(recovering > 40 && recovering < 95);
   for (let i = 0; i < 3000; i++) sprint.step();
-  assert.ok(sprint.player.accuracy > recovering);
+  assert.ok(sprint.player.readiness > recovering);
 });
 
 test("HUD and inventory show the selected mode, magazine counts and loose rounds", async () => {
@@ -323,7 +325,7 @@ test("crate damage follows the visible impact and the next shot passes the clear
 
   assert.deepEqual(first.frame(g.tick), { point, impact: true });
   assert.equal(g.hall.at(point).hp, 0);
-  assert.equal(g.impact.message, "crate destroyed.");
+  assert.equal(g.impact, undefined);
   g.step();
   g.step();
   assert.deepEqual(second.frame(g.tick), {
@@ -343,7 +345,7 @@ test("a moving sentry can leave the path before impact", (t) => {
   g.enemies[0].position.y++;
   for (let i = 0; i < 11; i++) g.step();
   assert.equal(g.enemies.length, 1);
-  assert.equal(g.impact.message, "shell hit.");
+  assert.equal(g.impact, undefined);
 });
 
 test("empty chamber stays empty across reload until C, and C drops a live round", (t) => {
@@ -505,7 +507,7 @@ test("R smacks the fitted magazine on the map and in inventory without changing 
     assert.equal(g.inventory.grams, weight);
     assert.equal(g.items.length, drops);
     assert.ok(
-      (menu ? g.menu.message : g.logs[0]).endsWith(
+      (menu ? g.menu.message : g.notice.message).endsWith(
         "You smack the magazine into the well.",
       ),
     );
@@ -545,5 +547,125 @@ test("angled shots stay on their original line after the cursor moves", async (t
   for (let i = 1; i < heads.length; i++) {
     assert.ok(heads[i][1] > heads[i - 1][1]);
     assert.ok(heads[i][0] - heads[i - 1][0] <= 40);
+  }
+});
+
+test("held auto runs on simulation ticks and stops on release or blur", async (t) => {
+  const { Keyboard } = await import("../src/input/Keyboard.ts");
+  globalThis.window = {};
+  t.after(() => {
+    delete globalThis.window;
+  });
+  const input = new Keyboard();
+  const g = (input.game = start());
+  g.action("KeyV");
+  g.action("KeyV");
+  g.player.target = { x: 22, y: 14 };
+  const key = { code: "KeyF", preventDefault() {} };
+  const before = g.player.accuracy;
+  window.onkeydown(key);
+  for (let i = 0; i < 13; i++) input.step();
+  assert.equal(g.rifle.magazine.rounds, 23);
+  const during = g.player.accuracy;
+  assert.ok(during < before);
+  window.onkeyup(key);
+  for (let i = 0; i < 20; i++) input.step();
+  assert.equal(g.rifle.magazine.rounds, 23);
+  assert.ok(g.player.accuracy > during);
+  window.onkeydown(key);
+  window.onblur();
+  for (let i = 0; i < 5; i++) input.step();
+  assert.equal(g.rifle.magazine.rounds, 22);
+});
+
+test("aim settles over fifteen seconds and close targets stay hittable under strain", () => {
+  const g = start();
+  g.player.target = { x: 18, y: 14 };
+  const odds = [g.player.accuracy];
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 100; j++) g.step();
+    odds.push(g.player.accuracy);
+  }
+  const gains = odds.slice(1).map((v, i) => v - odds[i]);
+  assert.ok(gains[0] > gains[1] && gains[1] > gains[2] && gains[2] > 0);
+  assert.equal(gains[3], 0);
+  g.player.health.hit(100);
+  g.player.disturbAim(100);
+  assert.ok(g.player.accuracyAt({ x: 11, y: 14 }) > 90);
+  assert.ok(g.player.accuracy < 30);
+});
+
+test("sustained heat can force two rounds per tick, including a hot reload", (t) => {
+  const g = start();
+  t.mock.method(Math, "random", () => 0);
+  g.action("KeyV");
+  g.action("KeyV");
+  g.player.target = { x: 18, y: 14 };
+  g.pressTrigger();
+  for (let i = 0; i < 48; i++) g.step();
+  assert.equal(g.rifle.overheated, false);
+  assert.ok(g.rifle.heat > 55);
+  for (let i = 0; i < 4; i++) g.step();
+  assert.equal(g.rifle.overheated, true);
+  assert.equal(g.triggerHeld, false);
+  g.action("Escape");
+  g.step();
+  assert.equal(g.rifle.charge, 2);
+  g.step();
+  g.step();
+  assert.equal(g.rifle.charge, 0);
+  assert.equal(g.rifle.chambered, false);
+  g.action("KeyU");
+  g.action("KeyR");
+  assert.equal(g.rifle.charge, 20);
+  g.step();
+  assert.equal(g.rifle.charge, 20);
+  g.action("KeyC");
+  assert.equal(g.rifle.cooking, true);
+  assert.equal(g.rifle.charge, 19);
+  for (let i = 0; i < 9; i++) g.step();
+  assert.equal(g.rifle.charge, 2);
+  g.step();
+  assert.equal(g.rifle.charge, 0);
+  for (let i = 0; i < 120; i++) g.step();
+  assert.equal(g.rifle.overheated, false);
+  g.action("KeyU");
+  g.inventory.body.add(rifleMagazine(30));
+  g.action("KeyR");
+  g.step();
+  assert.equal(g.rifle.charge, 30);
+});
+
+test("heat is probabilistic and cools while the rifle is dropped", (t) => {
+  const g = start();
+  t.mock.method(Math, "random", () => 0.9);
+  g.action("KeyV");
+  g.action("KeyV");
+  g.player.target = { x: 18, y: 14 };
+  g.pressTrigger();
+  for (let i = 0; i < 60; i++) g.step();
+  assert.ok(g.rifle.heat >= 76);
+  assert.equal(g.rifle.overheated, false);
+  g.action("KeyD");
+  for (let i = 0; i < 300; i++) g.step();
+  assert.equal(g.rifle.heat, 0);
+});
+
+test("held auto switches to the nearest visible sentry while burst releases lock", async (t) => {
+  const { Sentry } = await import("../src/game/Sentry.ts");
+  t.mock.method(Math, "random", () => 0);
+  for (const auto of [true, false]) {
+    const g = start();
+    g.enemies = [18, 15, 12].map((x) => new Sentry({ x, y: 14 }));
+    g.action("KeyV");
+    if (auto) g.action("KeyV");
+    g.pressTrigger();
+    assert.equal(g.player.target.x, 12);
+    g.pressTrigger();
+    g.step();
+    g.step();
+    assert.equal(g.enemies.length, 2);
+    assert.equal(g.player.target?.x, auto ? 15 : undefined);
+    assert.equal(g.triggerHeld, auto);
   }
 });

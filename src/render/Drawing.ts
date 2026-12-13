@@ -1,3 +1,6 @@
+export const uiFont =
+  '13px "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+
 export const Black = "#030704",
   Green = "#57e87a",
   Bright = "#a4ff9b",
@@ -12,6 +15,25 @@ export class Drawing {
 
   constructor(canvas: HTMLCanvasElement) {
     this.ink = canvas.getContext("2d", { alpha: false })!;
+  }
+
+  protected paragraph(
+    text: string,
+    x: number,
+    y: number,
+    width: number,
+    lineHeight: number,
+  ) {
+    let line = "";
+    for (const word of text.split(/\s+/)) {
+      const next = line ? line + " " + word : word;
+      if (line && this.ink.measureText(next).width > width) {
+        this.ink.fillText(line, x, y);
+        y += lineHeight;
+        line = word;
+      } else line = next;
+    }
+    this.ink.fillText(line, x, y);
   }
 
   protected rect(x: number, y: number, w: number, h: number, color: string) {

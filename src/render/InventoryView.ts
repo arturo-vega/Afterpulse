@@ -1,10 +1,13 @@
+import { descriptions } from "../inventory/descriptions.ts";
 import type { Game } from "../game/Game.ts";
 import { families, kg, liters, weight, type Item } from "../inventory/Item.ts";
-import { Drawing, Black, Bright, Green, Dim, Rule, Gold } from "./Drawing.ts";
+import { uiFont, Drawing, Black, Bright, Green, Dim, Rule } from "./Drawing.ts";
 
 const visibleRows = 12;
 
 function description(item: Item, body: boolean, aiming: boolean) {
+  if (item.kind === "armor")
+    return item.name + " + helmet " + item.condition + "%";
   if (item.kind === "ammo" || item.kind === "shells")
     return item.name + "   x" + item.rounds;
   if (item.kind === "cell" || item.kind === "magazine")
@@ -27,11 +30,11 @@ function description(item: Item, body: boolean, aiming: boolean) {
 
 export class InventoryView extends Drawing {
   draw(game: Game) {
-    this.ink.font =
-      '13px "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+    this.ink.font = uiFont;
     this.ink.textAlign = "left";
     this.ink.textBaseline = "top";
 
+    if (game.menu.inspecting) return this.inspect(game.menu.inspecting);
     this.column(game, "body", 20);
     this.column(game, "pack", 468);
     this.rect(449, 18, 1, 507, Rule);
@@ -45,10 +48,10 @@ export class InventoryView extends Drawing {
             : "Choose an item to put down."),
         20,
         552,
-        Gold,
+        Bright,
       );
       this.line(
-        "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [?] DESCRIPTION   [ESC] CLOSE",
+        "[P] BODY/PACK   [TAB] SIDE   [ENTER] MOVE   [R/U] LOAD/UNLOAD   [?] INSPECT   [ESC] CLOSE",
         20,
         580,
       );
@@ -56,6 +59,7 @@ export class InventoryView extends Drawing {
     }
     const selected = game.inventory[game.menu.side].items[game.menu.index];
     let hint = "Only gear on the body is ready for use.";
+    if (selected?.kind === "armor") hint = "[/] WEAR ARMOR AND HELMET";
     if (selected?.kind === "magazine")
       hint = "[U] UNLOAD ONE ROUND   [R] LOAD ONE ROUND";
     if (
@@ -72,7 +76,7 @@ export class InventoryView extends Drawing {
           : hint),
       20,
       552,
-      game.menu.message ? Gold : Dim,
+      game.menu.message ? Bright : Dim,
     );
     this.line(
       "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [D] DROP   [?] DESCRIPTION   [I/ESC] CLOSE",
@@ -81,12 +85,49 @@ export class InventoryView extends Drawing {
     );
   }
 
+  private inspect(item: Item) {
+    this.line(item.name.toUpperCase(), 40, 42, Bright);
+    this.line(
+      item.kind === "gun" ? families[item.family] : item.kind.toUpperCase(),
+      40,
+      70,
+      Green,
+    );
+    this.rect(32, 110, 840, 1, Rule);
+    this.ink.fillStyle = Bright;
+    this.paragraph(
+      descriptions[item.name] ?? "No description available.",
+      40,
+      145,
+      808,
+      21,
+    );
+    const facts = [
+      ["WEIGHT", kg(weight(item))],
+      ["VOLUME", liters(item.volume)],
+    ];
+    if ("rounds" in item)
+      facts.push([
+        "ROUNDS",
+        String(item.rounds) + ("capacity" in item ? " / " + item.capacity : ""),
+      ]);
+    if (item.kind === "armor") facts.push(["CONDITION", item.condition + "%"]);
+    if (item.kind === "gun") facts.push(["MODE", item.fireMode.label]);
+    facts.forEach(([label, value], i) => {
+      const x = 40 + i * 278;
+      this.line(label, x, 414, Dim);
+      this.line(value, x, 446, Bright);
+    });
+    this.rect(32, 536, 840, 1, Rule);
+  }
+
   private column(game: Game, side: "body" | "pack", x: number) {
     const { inventory, menu } = game;
-    const container = inventory[side];
+    const slot = menu.pile && side === "body" ? menu.destination : side;
+    const container = inventory[slot];
     const active = menu.side === side;
-    const body = side === "body";
-    const pile = !body && menu.pile;
+    const body = slot === "body";
+    const pile = side === "pack" && menu.pile;
     const title = pile
       ? "GROUND / " + pile.x + "," + pile.y
       : body
@@ -132,7 +173,12 @@ export class InventoryView extends Drawing {
       const selected = active && row + start === menu.index;
       if (selected) this.rect(x - 4, y - 5, 420, 26, Bright);
       const color = selected ? Black : Green;
-      this.line(description(item, body, !!game.player.target), x, y, color);
+      this.line(
+        description(item, body && !pile, !!game.player.target),
+        x,
+        y,
+        color,
+      );
       this.right(kg(weight(item)), x - 64, y, color);
       this.right(liters(item.volume), x, y, color);
     });

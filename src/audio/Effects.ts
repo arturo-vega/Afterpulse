@@ -1,4 +1,6 @@
 export type Cue =
+  | "roundIn"
+  | "roundOut"
   | "step"
   | "shotgun"
   | "energy"
@@ -68,6 +70,15 @@ export function synthesize(cue: Cue | "hum") {
   }
 
   switch (cue) {
+    case "roundIn":
+      layer(0, 0.032, 1640, 0.26, 0.54, 7200);
+      layer(0.012, 0.045, 760, 0.18, 0.3, 4200);
+      break;
+    case "roundOut":
+      layer(0, 0.135, 2100, 0.13, 0.88, 6000);
+      layer(0.035, 0.095, 3100, 0.09, 0.32, 7600);
+      layer(0.078, 0.04, 1240, 0.17, 0.45, 5300);
+      break;
     case "hum":
       for (let i = 0; i < samples.length; i++) {
         const t = (tau * i) / sampleRate;

@@ -9,6 +9,7 @@ import { InventoryView } from "../src/render/InventoryView.ts";
 
 function aim(...positions) {
   const game = new Game();
+  game.humans = [];
   game.enemies = positions.map(([x, y]) => new Sentry({ x, y }));
   game.action("KeyG");
   game.action("KeyF");
@@ -29,7 +30,8 @@ test("lock follows a moving sentry and releases behind cover", () => {
   assert.deepEqual(g.player.target, { x: 24, y: 14 });
   g.enemies[0].position = { x: 16, y: 7 };
   g.step();
-  assert.deepEqual(g.player.target, g.player.position);
+  assert.deepEqual(g.player.target, { x: 24, y: 14 });
+  assert.equal(g.targeting.tracking, false);
 });
 
 test("direction selects nearest visible sentry from the cursor and shift moves one cell", () => {
@@ -61,7 +63,7 @@ test("pulse extends to a solid object without passing through it", (t) => {
   g.action("KeyF");
   assert.deepEqual(g.trace.at(-1), { x: 15, y: 7 });
   assert.equal(g.hall.at({ x: 15, y: 7 }).hp, 4);
-  assert.match(g.impact.message, /wall hit/);
+  assert.equal(g.impact, undefined);
 });
 
 test("empty corridor ends at the shell", (t) => {
@@ -70,17 +72,17 @@ test("empty corridor ends at the shell", (t) => {
   g.move(1, 0);
   g.action("KeyF");
   assert.deepEqual(g.trace.at(-1), { x: 54, y: 14 });
-  assert.match(g.impact.message, /shell/);
+  assert.equal(g.impact, undefined);
 });
 
 for (const [roll, surface] of [
   [0.75, "floor"],
   [0.4, "ceiling"],
 ]) {
-  test("vertical scatter hits " + surface + " and the message expires", (t) => {
+  test("vertical scatter hits " + surface + " without a message", (t) => {
     const rolls = [0.99, roll, 0.5];
-    t.mock.method(Math, "random", () => rolls.shift());
     const g = aim([16, 14]);
+    t.mock.method(Math, "random", () => rolls.shift());
     g.action("KeyF");
     assert.equal(g.enemies.length, 1);
     assert.ok(g.trace.at(-1).x > g.player.position.x);
@@ -98,7 +100,7 @@ for (const [roll, surface] of [
       }),
     });
     hud.draw(g);
-    assert.ok(messages.at(-1).includes(surface.toUpperCase()));
+    assert.ok(!messages.at(-1).includes(surface.toUpperCase()));
     for (let i = 0; i < 25; i++) g.step();
     hud.draw(g);
     assert.ok(!messages.at(-1).includes(surface.toUpperCase()));
@@ -189,4 +191,18 @@ test("displayed stationary target odds match actual 3D intersections across dist
       previous = chance;
     }
   }
+});
+
+test("F picks the visible Relay Hall guard beyond the old sentry limit", () => {
+  const g = new Game();
+  g.enemies = [];
+  g.action("KeyG");
+  g.action("KeyF");
+  assert.equal(g.targeting.tracking, true);
+  assert.deepEqual(g.player.target, g.humans[0].position);
+  g.step();
+  assert.ok(g.targeting.tracking);
+  g.humans[0].endurance.balance = 0;
+  g.targeting.update();
+  assert.ok(!g.targeting.tracking);
 });

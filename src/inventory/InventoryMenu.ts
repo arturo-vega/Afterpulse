@@ -1,4 +1,4 @@
-import { descriptions } from "./descriptions.ts";
+import type { Item } from "./Item.ts";
 import type { Play } from "../audio/Effects.ts";
 import { manageAmmo, type Overflow } from "./Ammo.ts";
 import type { Inventory } from "./Inventory.ts";
@@ -6,6 +6,8 @@ import type { Point } from "../world/geometry.ts";
 
 export class InventoryMenu {
   pile?: Point;
+  inspecting?: Item;
+  destination: "body" | "pack" = "body";
   open = false;
   side: "body" | "pack" = "body";
   index = 0;
@@ -18,10 +20,12 @@ export class InventoryMenu {
 
   showPile(position: Point) {
     this.show(true);
+    this.destination = "body";
     this.pile = { ...position };
   }
 
   show(ground = false) {
+    this.inspecting = undefined;
     this.pile = undefined;
     this.open = true;
     this.side = ground ? "pack" : "body";
@@ -66,9 +70,8 @@ export class InventoryMenu {
     const source = inv[this.side];
     if (key === "Inspect") {
       const item = source.items[this.index];
-      this.message = item
-        ? (descriptions[item.name] ?? "A piece of carried gear.")
-        : "No item selected.";
+      if (item) this.inspecting = item;
+      else this.message = "No item selected.";
       return;
     }
     if (key === "ArrowUp" || key === "KeyK")

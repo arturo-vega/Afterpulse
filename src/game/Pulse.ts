@@ -36,12 +36,14 @@ export class Pulse {
       coverHit,
       direction,
       preview,
+      origin = game.player.position,
 
       flight,
     }: {
       coverHit?: Point;
       direction?: Direction;
       preview?: boolean;
+      origin?: Point;
 
       flight?: boolean;
     } = {},
@@ -49,7 +51,7 @@ export class Pulse {
     this.game = game;
     this.coverHit =
       coverHit ?? (game.hall.at(target).cover ? target : undefined);
-    this.origin = { ...game.player.position };
+    this.origin = { ...origin };
     this.direction = direction ?? {
       dx: target.x - this.origin.x,
       dy: target.y - this.origin.y,
@@ -136,7 +138,7 @@ export class Pulse {
     flight = false,
     speed = 4,
   ): Impact {
-    const origin = this.game.player.position;
+    const origin = this.origin;
     let { x, y } = origin;
     if (!dx && !dy) return "reticle";
 

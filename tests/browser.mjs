@@ -18,10 +18,43 @@ try {
   await page.waitForTimeout(700);
   await page.screenshot({ path: "/tmp/play.png" });
 
+  for (const key of [
+    "m",
+    "Escape",
+    "i",
+    "Shift+Slash",
+    "Escape",
+    "Escape",
+    "x",
+    "ArrowRight",
+    "x",
+  ]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(90);
+    if (key === "m" || key === "Shift+Slash" || key === "ArrowRight")
+      await page.screenshot({ path: "/tmp/afterpulse-" + key + ".png" });
+  }
+
   for (const key of ["g", "f", "Space", "f", "u", "r", "c", "Numpad9"])
     await page.keyboard.press(key);
 
   await page.waitForTimeout(150);
+  await page.reload();
+  for (const key of [
+    "ArrowRight",
+    "Numpad3",
+    "g",
+    "ArrowDown",
+    "ArrowDown",
+    "Enter",
+    "Escape",
+    "m",
+    "Enter",
+  ]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(85);
+  }
+  await page.screenshot({ path: "/tmp/afterpulse-treatment.png" });
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

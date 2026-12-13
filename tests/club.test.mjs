@@ -67,7 +67,7 @@ test("debug level loads are fresh and both Shift door commands preserve sprint s
   assert.equal(door.object.open, true);
   select(false);
   assert.equal(controls.game.level, "relay");
-  assert.equal(controls.game.humans.length, 0);
+  assert.equal(controls.game.humans.filter((h) => !h.hostile).length, 0);
   assert.equal(controls.game.tick, 0);
   assert.equal(controls.game.acoustics.musicAt(entrance), 0);
 });
@@ -124,8 +124,8 @@ test("a wounded dancer bleeds, sprints through a door and tires", (t) => {
   g.action("KeyF");
   assert.equal(human.state, "frightened");
   g.step();
-  assert.equal(human.wound, 48);
-  assert.equal(human.blood, 5000 - 48 / 20);
+  assert.equal(human.wound, 9);
+  assert.equal(human.blood, 5000 - 9 * 82 - 9 / 20);
   assert.match(g.impact.message, /hit in the head/);
   assert.ok(g.hall.at({ x: 43, y: 24 }).amount("blood") > 0);
   assert.ok(g.hall.at({ x: 44, y: 24 }).object.open);
@@ -142,7 +142,7 @@ test("a wounded dancer bleeds, sprints through a door and tires", (t) => {
   assert.ok(human.endurance.speed(true, 1) < speed);
 });
 
-test("music leaves dancers calm, visible dancers emote and club lighting cycles", () => {
+test("music leaves dancers calm, dancers stay quiet and club lighting cycles", () => {
   const g = club();
   g.player.position = { x: 28, y: 24 };
   g.refreshSight();
@@ -155,7 +155,7 @@ test("music leaves dancers calm, visible dancers emote and club lighting cycles"
     g.humans.forEach((h, n) => assert.ok(distance(h.position, homes[n]) <= 2));
   }
   assert.equal(states.size, 2);
-  assert.ok(g.logs.some((l) => l.includes("dancing")));
+  assert.ok(!g.logs.some((l) => l.includes("dancing")));
   assert.ok(g.humans.every((h) => h.state === "dancing"));
   g.explosions.queue(g.tick, { x: 25, y: 17 });
   g.step();

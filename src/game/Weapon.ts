@@ -14,6 +14,35 @@ export class Weapon {
   magazine?: Magazine;
   chambered: boolean;
   phase: "ready" | "empty" | "loose" | "offline" | "fault" = "ready";
+  heat = 0;
+  overheated = false;
+
+  cooking = false;
+
+  addHeat(count: number) {
+    if (this.family !== "caseless") return;
+    for (let i = 0; i < count; i++) {
+      this.heat = Math.min(100, this.heat + 3.6);
+      if (this.heat >= 76 && Math.random() < (this.heat - 74) / 240)
+        this.overheated = this.cooking = true;
+    }
+  }
+
+  cool() {
+    this.heat = Math.max(0, this.heat - 0.36);
+    if (this.heat < 58) this.overheated = false;
+  }
+
+  cookOff() {
+    if (!this.cooking) return 0;
+    const count = Math.min(2, Number(this.chambered) + this.charge);
+    if (this.magazine) this.magazine.rounds -= count - Number(this.chambered);
+    this.chambered = false;
+    if (!this.charge) this.cooking = false;
+    if (count) this.heat = 100;
+    return count;
+  }
+
   private modeIndex = 0;
   #body: Container;
 
@@ -24,6 +53,10 @@ export class Weapon {
     this.chambered = definition.family !== "energy";
     if (definition.tube) this.tube = { ...definition.tube };
     if (definition.launcher) this.launcher = { active: false, loaded: false };
+  }
+
+  changeOwner(body: Container) {
+    this.#body = body;
   }
 
   get name() {
@@ -66,15 +99,17 @@ export class Weapon {
 
     if (key === "KeyV" && this.definition.modes.length > 1) {
       this.modeIndex = (this.modeIndex + 1) % this.definition.modes.length;
-      return game.log("Mode " + this.fireMode.label + ".");
+      return;
     }
 
-    if (this.family === "energy") return game.log(this.link(key, overflow));
+    if (this.family === "energy")
+      return game.feedback(this.link(key, overflow));
+    if (this.cooking && key === "KeyC") return;
     if (key === "KeyC" || (key === "KeyU" && this.tube))
       return this.cycle(game, key === "KeyC");
-    if (key === "KeyU") return game.log(eject(this.#body, this, overflow));
+    if (key === "KeyU") return game.feedback(eject(this.#body, this, overflow));
     if (key === "KeyR")
-      return game.log(
+      return game.feedback(
         this.tube
           ? this.loadShell(game.sound)
           : fit(this.#body, this, game.sound),
@@ -113,7 +148,10 @@ export class Weapon {
     }
     this.chambered = false;
     if (feed) this.feed();
-    game.log(this.chambered ? "Chamber loaded." : "Chamber empty.");
+    if (this.overheated && this.chambered) {
+      this.cooking = true;
+      game.log("Rifle cook-off!");
+    }
   }
 
   private loadShell(sound: Play) {

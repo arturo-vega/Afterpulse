@@ -5,6 +5,7 @@ import { Game } from "../src/game/Game.ts";
 function course() {
   const game = new Game();
   game.enemies = [];
+  game.humans = [];
   return game;
 }
 

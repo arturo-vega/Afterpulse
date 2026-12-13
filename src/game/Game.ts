@@ -1,6 +1,7 @@
+import { manageAmmo } from "../inventory/Ammo.ts";
+import { Container } from "../inventory/Container.ts";
 import { descriptions } from "../inventory/descriptions.ts";
 import { direction } from "../input/bindings.ts";
-import { inView } from "../world/Viewport.ts";
 import { shotDirection } from "./Aim.ts";
 import { panelPhase } from "../world/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
@@ -16,7 +17,13 @@ import { Explosions } from "./Explosions.ts";
 import { Visibility } from "../world/Visibility.ts";
 import { ProjectileFlight } from "./ProjectileFlight.ts";
 import { InventoryMenu } from "../inventory/InventoryMenu.ts";
-import type { Magazine, Item } from "../inventory/Item.ts";
+import {
+  rifleMagazine,
+  cell,
+  shells,
+  type Magazine,
+  type Item,
+} from "../inventory/Item.ts";
 import { Pulse } from "./Pulse.ts";
 import { Targeting } from "./Targeting.ts";
 import { same, type Point } from "../world/geometry.ts";
@@ -38,6 +45,7 @@ export class Game {
   readonly shotgun: Weapon;
   readonly rifle: Weapon;
   private cooldown = 0;
+  private warmRifles = new Map<Weapon, Point>();
 
   enemies: Sentry[] = [];
   humans: Human[] = [];
@@ -65,6 +73,16 @@ export class Game {
   flash = 0;
   incoming?: "hit" | "miss";
   end = "";
+  readonly corpses: (Point & { name: string })[] = [];
+  private complaintUntil = 0;
+
+  get awaitingComplaint() {
+    return this.end === "CONNECTION ENDING";
+  }
+
+  get canRestart() {
+    return !!this.end && !this.awaitingComplaint && !this.complaintUntil;
+  }
 
   readonly lastSeen = new Map<Sentry, Point>();
 
@@ -102,6 +120,11 @@ export class Game {
     this.refreshSight();
   }
 
+  feedback(message?: string) {
+    if (message && (!this.notice || this.notice.until - this.tick <= 20))
+      this.notice = { message, until: this.tick + 20 };
+  }
+
   log(s?: string) {
     if (!s) return;
 
@@ -116,7 +139,7 @@ export class Game {
   }
 
   wait() {
-    for (let i = 0; i < 20 && !this.end; i++) this.step(true);
+    for (let i = 0; i < 20 && !this.end; i++) this.step();
   }
 
   move(
@@ -132,8 +155,7 @@ export class Game {
     if (this.adjacentPickup) return;
     if (this.examine) {
       const next = { x: this.examine.x + dx, y: this.examine.y + dy };
-      if (this.hall.contains(next) && inView(this.player.position, next))
-        this.examine = next;
+      if (this.hall.contains(next)) this.examine = next;
       return;
     }
     if (this.player.target)
@@ -152,10 +174,12 @@ export class Game {
     this.player.endurance.stride(sprint, this.inventory.loadFactor);
     if (this.hall.setDoor(p, true)) {
       this.refreshSight();
-      return this.log("Door opened.");
+      return;
     }
 
     if (sprint) this.log(this.player.health.breakBandages(0.08));
+    else if (this.inventory.grams >= 16000)
+      this.log(this.player.health.breakBandages(0.015));
     this.player.position = p;
     const pile = this.pileSummary(p);
     if (pile) this.log(pile);
@@ -195,9 +219,17 @@ export class Game {
       return (
         actor.name +
         (actor instanceof Human
-          ? " is " + actor.state + "."
+          ? actor.endurance.collapsed
+            ? " is collapsed."
+            : actor.health.care
+              ? " is bandaging."
+              : actor.hostile
+                ? " is " + actor.state + "."
+                : " is " + actor.state + "."
           : " is standing here.")
       );
+    const corpse = this.corpses.find((body) => same(body, p));
+    if (corpse) return corpse.name + " corpse.";
     const object = tile.object;
     if (object) {
       const def = object.definition;
@@ -248,7 +280,7 @@ export class Game {
   emit(cue: keyof typeof loudness, origin: Point, delay = 0) {
     const heard = this.acoustics.emit(origin, loudness[cue], this.tick);
     for (const human of this.humans)
-      if (heard(human.position) >= 9) human.frighten(this.tick);
+      if (heard(human.position) >= 9) human.hear(this.tick, origin);
     this.sound(cue, delay, heard(this.player.position) / loudness[cue]);
   }
 
@@ -262,8 +294,8 @@ export class Game {
     );
     const range = (t: Point) => Math.hypot(t.x - p.x, t.y - p.y);
     const door = doors.sort((a, b) => range(a) - range(b))[0];
-    if (!door) return this.log("No matching door in reach.");
-    if (!open && this.occupied(door)) return this.log("Doorway occupied.");
+    if (!door) return this.feedback("No matching door in reach.");
+    if (!open && this.occupied(door)) return this.feedback("Doorway occupied.");
     if (open) {
       const { endurance } = this.player;
       if (endurance.moving || endurance.collapsed) return;
@@ -271,7 +303,6 @@ export class Game {
     }
     this.hall.setDoor(door, open);
     this.refreshSight();
-    this.log(open ? "Door opened." : "Door closed.");
   }
 
   private dropOverflow = (item: Magazine) => {
@@ -282,7 +313,43 @@ export class Game {
     this.log(message);
   };
 
+  triggerHeld = false;
+
+  private get canRepeat() {
+    const weapon = this.inventory.active;
+    return (
+      !this.player.endurance.collapsed &&
+      weapon?.mode === "auto" &&
+      !weapon.launcher?.active &&
+      weapon.chambered &&
+      !this.explosions.ready &&
+      this.player.target &&
+      !same(this.player.target, this.player.position) &&
+      !this.end
+    );
+  }
+
+  pressTrigger() {
+    this.triggerHeld = !!this.canRepeat;
+    this.action("KeyF");
+  }
+
   action(key: string) {
+    if (this.awaitingComplaint) {
+      if (key === "KeyN") this.end = "SIGNAL LOST";
+      if (key === "KeyY") {
+        this.complaintUntil = this.explosions.dropComplaint(this);
+        this.end = this.complaintUntil ? "COMPLAINT FILED" : "SIGNAL LOST";
+      }
+      return;
+    }
+    if (this.end) return;
+    if (this.menu.open && this.menu.inspecting) {
+      if (["Escape", "Enter", "Inspect", "KeyI"].includes(key))
+        this.menu.inspecting = undefined;
+      return;
+    }
+    if (key !== "KeyF") this.triggerHeld = false;
     if (this.system.open) return this.system.input(this, key);
     if (
       key === "Enter" &&
@@ -295,7 +362,11 @@ export class Game {
     if (key !== "KeyU" && key !== "KeyR") return this.handle(key);
 
     const selected = this.menu.open
-      ? this.inventory[this.menu.side].items[this.menu.index]
+      ? this.menu.pile
+        ? this.menu.side === "pack"
+          ? this.dropsAt(this.menu.pile)[this.menu.index]?.item
+          : this.inventory[this.menu.destination].items[this.menu.index]
+        : this.inventory[this.menu.side].items[this.menu.index]
       : this.inventory.active;
     if (selected?.kind !== "gun") return this.handle(key);
     const before = selected.magazine;
@@ -303,6 +374,39 @@ export class Game {
     if (selected.magazine === before) return;
     if (before) this.sound("remove");
     if (selected.magazine) this.sound("insert");
+  }
+
+  private removingArmor = false;
+
+  private wearGear(position: Point) {
+    const inv = this.inventory;
+    const drop = this.dropsAt(position).find((d) => d.item.kind === "armor");
+    const selected = this.menu.open
+      ? inv[this.menu.side].items[this.menu.index]
+      : undefined;
+    const stored = selected?.kind === "armor" ? selected : undefined;
+    const gear = stored ?? drop?.item;
+    if (!inv.armor && gear?.kind === "armor") {
+      if (stored) inv[this.menu.side].remove(stored);
+      else if (drop) this.items.splice(this.items.indexOf(drop), 1);
+      inv.armor = gear;
+      this.removingArmor = false;
+      this.menu.index = 0;
+      return this.log(gear.name + " + helmet worn.");
+    }
+    if (
+      inv.armor &&
+      inv.ground &&
+      (this.removingArmor || !inv.atPack(position))
+    ) {
+      this.items.push({ ...position, item: inv.armor });
+      this.log(inv.armor.name + " + helmet dropped.");
+      inv.armor = undefined;
+      this.removingArmor = false;
+      return;
+    }
+    this.removingArmor = !!inv.armor && !inv.ground;
+    this.log(inv.wear(position));
   }
 
   private handle(key: string): void {
@@ -321,7 +425,7 @@ export class Game {
         !this.hall.clear(this.player.position, p) ||
         !this.dropsAt(p).length
       )
-        return this.log("No reachable items there.");
+        return this.feedback("No reachable items there.");
       return this.menu.showPile(p);
     }
     if (this.examine) {
@@ -355,7 +459,7 @@ export class Game {
       return this.pileInput(key, this.menu.pile);
     if (key === "Slash" || key === "NumpadDivide") {
       this.menu.message = "";
-      this.log(this.inventory.wear(position));
+      this.wearGear(position);
       return;
     }
 
@@ -363,7 +467,10 @@ export class Game {
       if (key === "KeyG") return this.collect();
       if (key === "KeyD") {
         const item = this.menu.drop();
-        if (item) this.items.push({ ...position, item });
+        if (item) {
+          this.items.push({ ...position, item });
+          this.log(this.menu.message);
+        }
         return;
       }
       return this.menu.input(key, position, this.dropOverflow, this.sound);
@@ -406,15 +513,16 @@ export class Game {
       return this.explosions.prepare(this);
 
     const trigger = key === "KeyF";
+    if (trigger && this.player.endurance.collapsed) return;
     if (this.explosions.ready) {
       if (trigger && this.player.target)
         this.explosions.throw(this, this.player.target);
       return;
     }
 
-    if (key === "KeyQ") return this.log(this.inventory.cycle());
+    if (key === "KeyQ") return this.feedback(this.inventory.cycle());
     const weapon = this.inventory.active;
-    if (!weapon) return this.log("No weapon equipped.");
+    if (!weapon) return this.feedback("No weapon equipped.");
 
     if (key === "KeyD") {
       this.inventory.body.remove(weapon);
@@ -422,7 +530,8 @@ export class Game {
       this.items.push({ ...position, item: weapon });
       return this.log(weapon.name + " dropped.");
     }
-    if (key === "KeyF" && !this.player.target) return this.targeting.select();
+    if (trigger && (!this.player.target || same(this.player.target, position)))
+      return this.targeting.select();
     if (trigger) return this.fire();
     return weapon.input(key, this, this.dropOverflow);
   }
@@ -449,7 +558,7 @@ export class Game {
       if (!this.items.includes(drop)) break;
     }
     if (this.menu.open) this.menu.message = message;
-    this.log(message);
+    else if (!message.startsWith("Collected ")) this.feedback(message);
   }
 
   private pileInput(key: string, p: Point) {
@@ -457,6 +566,19 @@ export class Game {
     if (key === "Escape" || key === "KeyI") {
       menu.open = false;
       menu.pile = undefined;
+      return;
+    }
+    if (key === "KeyP") {
+      if (
+        this.inventory.ground &&
+        !this.inventory.atPack(this.player.position)
+      ) {
+        menu.message = "Rucksack out of reach.";
+        return;
+      }
+      menu.destination = menu.destination === "body" ? "pack" : "body";
+      if (menu.side === "body") menu.index = 0;
+      menu.message = "";
       return;
     }
     if (key === "Tab" || key === "ArrowLeft" || key === "ArrowRight") {
@@ -470,7 +592,14 @@ export class Game {
     }
     const drops = this.dropsAt(p);
     const taking = menu.side === "pack";
-    const items = taking ? drops.map((d) => d.item) : this.inventory.body.items;
+    const carried = this.inventory[menu.destination];
+    const ground = new Container(
+      Infinity,
+      Infinity,
+      drops.map((d) => d.item),
+    );
+    const source = taking ? ground : carried;
+    const items = source.items;
     const d = direction(key);
     if (d) {
       menu.index = Math.max(0, Math.min(items.length - 1, menu.index + d[1]));
@@ -479,21 +608,90 @@ export class Game {
     }
     const item = items[menu.index];
     if (!item) return;
+    if (key === "KeyU" || key === "KeyR") {
+      menu.message = manageAmmo(
+        source,
+        item,
+        key === "KeyU",
+        taking ? undefined : this.dropOverflow,
+        this.sound,
+      );
+      if (taking) {
+        this.items = this.items.filter(
+          (d) => !drops.includes(d) || items.includes(d.item),
+        );
+        for (const gear of items)
+          if (!drops.some((d) => d.item === gear))
+            this.items.push({ ...p, item: gear });
+      }
+      menu.index = Math.max(0, items.indexOf(item));
+      return;
+    }
     if (key === "Inspect") {
-      menu.message = descriptions[item.name] ?? item.name;
+      menu.inspecting = item;
       return;
     }
     if (!["Enter", "KeyT", "KeyG"].includes(key)) return;
-    if (taking) menu.message = this.take(drops[menu.index]);
-    else {
-      this.inventory.body.remove(item);
+    if (taking) {
+      const error = carried.add(item);
+      if (!error) {
+        this.items.splice(this.items.indexOf(drops[menu.index]), 1);
+        if (menu.destination === "body" && item.kind === "gun")
+          this.inventory.equip(item);
+      }
+      menu.message = error ?? "Transferred " + item.name + ".";
+    } else {
+      carried.remove(item);
       this.items.push({ ...p, item });
       menu.message = "Dropped " + item.name + ".";
+      this.log(menu.message);
     }
-    const remaining = taking
-      ? this.dropsAt(p).length
-      : this.inventory.body.items.length;
+    const remaining = taking ? this.dropsAt(p).length : carried.items.length;
     menu.index = Math.max(0, Math.min(menu.index, remaining - 1));
+  }
+
+  private updateHeat() {
+    for (const [weapon, lastTarget] of this.warmRifles) {
+      const count = weapon.cookOff();
+      if (!count) {
+        weapon.cool();
+
+        if (!weapon.heat) this.warmRifles.delete(weapon);
+        continue;
+      }
+      const held = this.inventory.active === weapon;
+      const origin =
+        this.items.find((drop) => drop.item === weapon) ??
+        ((this.inventory.pack.items.includes(weapon) &&
+          this.inventory.ground) ||
+          this.player.position);
+      const aim =
+        held && this.player.target && !same(origin, this.player.target)
+          ? this.player.target
+          : lastTarget;
+      const target = same(origin, aim)
+        ? { x: origin.x + (origin.x > 1 ? -1 : 1), y: origin.y }
+        : aim;
+      // Two rounds per 50 ms simulation tick, staggered in audio.
+      for (let i = 0; i < count; i++) {
+        this.emit(weapon.definition.sound, origin, i / 40);
+        const direction = shotDirection(origin, target, this.player.spread);
+        const coverHit = this.hall.intercepted(origin, target, Math.random());
+        const pulse = new Pulse(this, target, {
+          origin,
+          direction,
+          coverHit,
+          flight: true,
+        });
+        this.flights.push(new ProjectileFlight(pulse, this.tick + 1));
+        if (held) this.player.disturbAim(weapon.fireMode.penalty);
+      }
+      if (held) {
+        this.player.focus = 0;
+        this.player.stress = Math.min(55, this.player.stress + count * 2);
+      }
+      this.sight.flash([origin], 8, this.tick + 1);
+    }
   }
 
   private fire() {
@@ -501,20 +699,29 @@ export class Game {
     const weapon = this.inventory.active;
     if (!weapon || !target || this.cooldown) return;
     if (same(this.player.position, target))
-      return this.log("Move the reticle first.");
+      return this.feedback("Move the reticle first.");
 
     if (weapon.launcher?.active) {
       if (weapon.launcher.loaded) this.cooldown = 2;
       return this.explosions.launch(this, target);
     }
 
+    if (weapon.overheated) return;
     const energy = weapon.family === "energy";
     const count = weapon.spend();
     if (!count)
-      return this.log(
+      return this.feedback(
         energy ? "Caster unavailable. Check link." : "Chamber empty.",
       );
 
+    if (weapon.family === "caseless") {
+      this.warmRifles.set(weapon, { ...target });
+      weapon.addHeat(count);
+      if (weapon.overheated) {
+        this.triggerHeld = false;
+        this.log("Rifle overheated! Cook-off!");
+      }
+    }
     const penalty = weapon.fireMode.penalty;
     this.cooldown = 2 * count;
     this.flash = energy ? 4 : 0;
@@ -536,7 +743,9 @@ export class Game {
       this.player.disturbAim(penalty);
       if (weapon.definition.volley) {
         for (const pellet of Pulse.volley(this, target, direction, coverHit))
-          this.flights.push(new ProjectileFlight(pellet, this.tick + 1));
+          this.flights.push(
+            new ProjectileFlight(pellet, this.tick + 1, undefined, "pellet"),
+          );
         continue;
       }
       const pulse = new Pulse(this, target, {
@@ -582,7 +791,21 @@ export class Game {
       if (!hit) continue;
       if (flight.launcherOrigin)
         this.explosions.impact(this, flight.launcherOrigin, hit.point);
-      else this.resolveImpact(hit.impact, hit.point);
+      else this.resolveImpact(hit.impact, hit.point, flight.source);
+    }
+  }
+
+  private dropWeapon(position: Point, weapon: Weapon) {
+    const { x, y } = position;
+    weapon.changeOwner(this.inventory.body);
+    this.items.push({ x, y, item: weapon });
+    if (Math.random() < 0.25) {
+      const spare = weapon.tube
+        ? shells(5)
+        : weapon.family === "energy"
+          ? cell()
+          : rifleMagazine(30);
+      this.items.push({ x, y, item: spare });
     }
   }
 
@@ -590,35 +813,44 @@ export class Game {
     const index = this.enemies.indexOf(enemy);
     if (index < 0) return false;
     this.enemies.splice(index, 1);
-    if (enemy.fluid)
+    if (enemy.fluid) {
       this.hall.at(enemy.position).spill(enemy.fluid, enemy.spillOnDeath);
+      this.dropWeapon(enemy.position, enemy.weapon);
+    }
     return true;
   }
 
-  private resolveImpact(impact: Pulse["impact"], point: Point) {
+  private resolveImpact(
+    impact: Pulse["impact"],
+    point: Point,
+    source: "energy" | "rifle" | "pellet" = "energy",
+  ) {
     if (impact instanceof Human) {
-      const part = impact.health.gunshot();
+      const { part, rate, outcome } = impact.receiveHit(source);
       impact.frighten(this.tick);
-      this.hall.at(point).spill("blood", 2);
+      if (rate) this.hall.at(point).spill("blood", 2);
       return this.reportImpact(
-        impact.name + " hit in the " + part.name.toLowerCase() + ".",
+        impact.name +
+          " hit in the " +
+          part.name.toLowerCase() +
+          " (" +
+          outcome +
+          ").",
       );
     }
     if (typeof impact !== "string") {
       if (!this.disable(impact)) return;
-      if (this.player.target && same(this.player.target, point))
+      if (this.player.target && same(this.player.target, point)) {
         this.player.target = undefined;
+        if (this.triggerHeld && this.inventory.active?.mode === "auto") {
+          this.targeting.select();
+          if (!this.targeting.tracking) this.player.target = undefined;
+        }
+      }
       return this.reportImpact(impact.name + " disabled.");
     }
 
-    if (impact === "reticle") return;
-    if (impact !== "tile") return this.reportImpact("Hit " + impact + ".");
-
-    const tile = this.hall.at(point);
-    const name = tile.object?.definition.name.toLowerCase() ?? tile.material;
-    this.damageObject(point);
-
-    this.reportImpact(name + (tile.hp ? " hit." : " destroyed."));
+    if (impact === "tile") this.damageObject(point);
   }
 
   damageObject(point: Point, amount = 1) {
@@ -631,7 +863,35 @@ export class Game {
     this.log(message);
   }
 
-  step(steady = false) {
+  private collectCorpses() {
+    if (!this.humans.some((h) => h.dead)) return;
+    this.humans = this.humans.filter((h) => {
+      if (!h.dead) return true;
+      this.corpses.push({ ...h.position, name: h.name });
+      const weapon = h.inventory.active;
+      if (weapon) {
+        h.inventory.body.remove(weapon);
+        this.dropWeapon(h.position, weapon);
+      }
+      if (this.sight.sees(h.position)) this.log(h.name + " died.");
+      return false;
+    });
+  }
+
+  step() {
+    if (this.complaintUntil) {
+      this.tick++;
+      this.acoustics.advance(this.tick);
+      this.advanceFlights();
+      this.explosions.step(this);
+      this.collectCorpses();
+      this.refreshSight();
+      if (this.tick >= this.complaintUntil + 4) {
+        this.complaintUntil = 0;
+        this.end = "SIGNAL LOST";
+      }
+      return;
+    }
     if (this.system.open || this.end) return;
 
     this.tick++;
@@ -641,23 +901,57 @@ export class Game {
         this.hall.setPower(tile, panelPhase(tile.x, tile.y, this.tick) !== 0);
     }
     this.advanceFlights();
+    this.updateHeat();
     this.explosions.step(this);
     if (this.cooldown) this.cooldown--;
     if (this.flash) this.flash--;
     if (!this.flash) this.incoming = undefined;
 
     leaveTrail(this.hall, this.player);
-    this.log(this.player.step(steady));
+    const collapsed = this.player.endurance.collapsed;
+    this.log(this.player.step());
+    if (!collapsed && this.player.endurance.collapsed) {
+      this.log("You collapsed.");
+      this.triggerHeld = false;
+      this.player.target = undefined;
+      this.explosions.ready = false;
+    } else if (
+      collapsed &&
+      !this.player.endurance.collapsed &&
+      !this.player.dead
+    )
+      this.log("You got back up.");
     if (this.player.dead) {
       this.medical.open = false;
       this.menu.open = false;
-      this.end = "SIGNAL LOST";
+      this.menu.inspecting = undefined;
+      this.examine = undefined;
+      this.player.target = undefined;
+      this.triggerHeld = false;
+      this.explosions.ready = false;
+      this.flash = 0;
+      this.collectCorpses();
+      this.corpses.push({ ...this.player.position, name: "Player" });
+      this.log("You died.");
+      this.end = this.inventory.body.items.some(
+        (item) => item.kind === "grenade",
+      )
+        ? "CONNECTION ENDING"
+        : "SIGNAL LOST";
       return;
     }
 
-    for (const human of this.humans) human.act(this);
-    if (this.humans.some((human) => human.dead))
-      this.humans = this.humans.filter((human) => !human.dead);
+    this.sight.update(this.player.position, this.tick);
+    for (const human of this.humans) {
+      const down = human.endurance.collapsed;
+      human.act(this);
+      if (!this.sight.sees(human.position)) continue;
+      if (!human.dead && !down && human.endurance.collapsed)
+        this.log(human.name + " collapsed.");
+      else if (!human.dead && down && !human.endurance.collapsed)
+        this.log(human.name + " got back up.");
+    }
+    this.collectCorpses();
     for (const enemy of this.enemies) {
       const previous = enemy.position;
       if (this.tick >= 160) enemy.step(this);
@@ -667,5 +961,9 @@ export class Game {
     }
     this.refreshSight();
     this.targeting.update();
+    if (this.triggerHeld) {
+      if (!this.canRepeat) this.triggerHeld = false;
+      else if (!this.cooldown) this.fire();
+    }
   }
 }

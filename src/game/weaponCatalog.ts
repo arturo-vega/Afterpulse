@@ -29,6 +29,23 @@ export interface WeaponDefinition {
   volley?: boolean;
 }
 
+const plainRifle = {
+  name: "3.7 mm rifle",
+  family: "caseless",
+  grams: 2700,
+  volume: 2100,
+  carry: "slung",
+  accuracy: 94,
+  sound: "rifle",
+  magazine: () => rifleMagazine(30),
+
+  modes: [
+    { id: "semi", label: "SEMI-AUTO", count: 1, penalty: 2 },
+    { id: "burst", label: "BURST", count: 2, penalty: 3 },
+    { id: "auto", label: "FULL-AUTO", count: 1, penalty: 4 },
+  ],
+} satisfies WeaponDefinition;
+
 export const weapons = {
   caster: {
     name: "Pulse caster",
@@ -42,20 +59,11 @@ export const weapons = {
     modes: [{ id: "semi", label: "SEMI-AUTO", count: 1, penalty: 0 }],
   },
   rifle: {
+    ...plainRifle,
     name: "3.7 mm rifle + GL",
-    family: "caseless",
+    launcher: true,
     grams: 3100,
     volume: 2400,
-    carry: "slung",
-    accuracy: 94,
-    sound: "rifle",
-    magazine: () => rifleMagazine(30),
-    launcher: true,
-    modes: [
-      { id: "semi", label: "SEMI-AUTO", count: 1, penalty: 2 },
-      { id: "burst", label: "BURST", count: 2, penalty: 5 },
-      { id: "auto", label: "FULL-AUTO", count: 5, penalty: 10 },
-    ],
   },
   shotgun: {
     name: "Shotgun",
@@ -72,4 +80,5 @@ export const weapons = {
       { id: "pump", label: "PUMP", count: 1, penalty: 16, manual: true },
     ],
   },
+  plainRifle,
 } satisfies Record<string, WeaponDefinition>;

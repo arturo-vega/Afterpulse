@@ -1,62 +1,102 @@
 import type { Game } from "../game/Game.ts";
 import {
   Drawing,
-  painColor,
   Black,
   Bright,
   Green,
   Dim,
   Rule,
   Red,
-  Gold,
+  uiFont,
 } from "./Drawing.ts";
 
 export class MedicalView extends Drawing {
   draw({ player, medical }: Game) {
-    this.ink.font =
-      '13px "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+    this.ink.font = uiFont;
     this.ink.textBaseline = "top";
     this.ink.textAlign = "left";
-    const { parts, pain, care } = player.health;
-
-    this.line("BODY", 20, 22, Bright);
-    this.line("MEDICAL ITEMS / ON BODY", 468, 22, Bright);
-    this.line("PAIN   " + Math.ceil(pain) + " / 100", 20, 51, painColor(pain));
-    this.line("Select a wound to treat.", 468, 51, Dim);
-    this.rect(449, 18, 1, 507, Rule);
-    this.rect(20, 78, 412, 1, Rule);
-    this.rect(468, 78, 412, 1, Rule);
-
-    parts.forEach((part, i) => {
-      const y = 94 + i * 34;
-      const selected = medical.index === i;
-      const color = part.bleeding ? Red : part.bandage ? Gold : Green;
-      if (selected) this.rect(16, y - 5, 420, 26, color);
-      this.line(part.name, 20, y, selected ? Black : color);
-      this.line(part.status, 208, y, selected ? Black : color);
+    const h = player.health;
+    const selected = h.parts[medical.index];
+    this.line("WOUNDS", 20, 22, Bright);
+    this.line("TREATMENT", 468, 22, Bright);
+    this.rect(449, 18, 1, 504, Rule);
+    for (const x of [20, 468]) this.rect(x, 52, 412, 1, Rule);
+    h.parts.forEach((part, i) => {
+      const y = 76 + i * 36;
+      const active = i === medical.index && medical.treatment === undefined;
+      if (i === medical.index && !active) this.rect(12, y - 4, 3, 22, Bright);
+      if (active) this.rect(16, y - 6, 420, 26, Bright);
+      this.line(part.name, 20, y, active ? Black : Green);
+      this.line(
+        part.status,
+        186,
+        y,
+        active
+          ? Black
+          : part.bleeding
+            ? Red
+            : part.rate || part.sealed
+              ? Green
+              : Dim,
+      );
     });
-
-    this.line(
-      "SEAL PATCH    x" + player.patches,
-      468,
-      94,
-      player.patches ? Bright : Dim,
-    );
-    this.line("Permanently closes the selected wound.", 468, 123, Dim);
-    this.line("[B] BANDAGE   UNLIMITED", 468, 191);
-    this.line("Stops bleeding for 60 seconds.", 468, 220, Dim);
-    this.line("Sprinting or another hit can break it.", 468, 243, Dim);
+    this.rect(20, 332, 412, 1, Rule);
+    this.line("ACTIVE EFFECTS", 20, 354, Bright);
+    const effects = [
+      ["RE-BLOOD", h.infusion],
+      ["NU-FLESH", h.regrowth?.ticks ?? 0],
+      ["PAINKILLERS", Math.max(0, ...h.painkillers)],
+      ["STIMPACK", Math.max(0, ...h.stimulants)],
+    ] as const;
+    let y = 387;
+    for (const [name, ticks] of effects) {
+      if (!ticks) continue;
+      this.line(name, 20, y);
+      this.line(Math.ceil(ticks / 20) + " S", 186, y);
+      if (name === "NU-FLESH" && h.regrowth)
+        this.line(h.regrowth.part.name, 280, y);
+      if (name === "STIMPACK" || name === "PAINKILLERS") {
+        const effect = name === "STIMPACK" ? h.stimEffect : h.painkillerEffect;
+        this.line(Math.round(100 * effect) + "%", 280, y);
+      }
+      y += 24;
+    }
+    if (y === 387) this.line("NONE", 20, y, Dim);
+    if (h.overdose) this.line("OVERDOSE   CRITICAL", 20, 494, Red);
+    else if (h.stimulants.length || h.painkillers.length)
+      this.line("Repeated use risks overdose.", 20, 494, Bright);
+    const options = medical.options;
+    if (!options.length) this.line("NO AVAILABLE TREATMENT", 468, 76, Dim);
+    options.forEach(({ name, count }, i) => {
+      const y = 76 + i * 36;
+      const active = medical.treatment === i;
+      if (active) this.rect(464, y - 6, 420, 26, Bright);
+      this.line(
+        name.toUpperCase() + (count === Infinity ? "" : "    x" + count),
+        468,
+        y,
+        active ? Black : Green,
+      );
+    });
     this.rect(20, 535, 860, 1, Rule);
-    const status = care
-      ? (care.seal ? "SEALING " : "BANDAGING ") +
-        care.part.name +
-        "   " +
-        (care.ticks / 20).toFixed(1) +
-        " S"
-      : parts[medical.index].name + "   " + parts[medical.index].status;
-    this.line(status, 20, 552, care ? Gold : Bright);
+    const care = h.care;
     this.line(
-      "[UP/DOWN] SELECT   [B] BANDAGE   [ENTER] SEAL PATCH   [M/ESC] CLOSE",
+      care
+        ? care.label +
+            " " +
+            care.part.name +
+            "   " +
+            (care.ticks / 20).toFixed(1) +
+            " S"
+        : selected.name + "   " + selected.status,
+      20,
+      552,
+      Bright,
+    );
+    this.line(
+      medical.treatment === undefined
+        ? "[UP/DOWN] WOUND   [ENTER] TREATMENTS   [B] BANDAGE   [M/ESC] CLOSE"
+        : "[UP/DOWN] TREATMENT   [ENTER] USE   [ESC] BACK",
       20,
       580,
     );

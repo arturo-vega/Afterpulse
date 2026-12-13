@@ -1,12 +1,13 @@
 import { same, type Point } from "../world/geometry.ts";
 import { Container } from "./Container.ts";
-import { cell, patch, type Weapon } from "./Item.ts";
+import { cell, patch, type Armor, type Weapon } from "./Item.ts";
 
 export class Inventory {
   readonly body = new Container(8000, 4000);
   readonly pack = new Container(36000, 16000);
   readonly packGrams = 1500;
   ground?: Point;
+  armor?: Armor;
   private selected?: Weapon;
 
   get weapons() {
@@ -47,7 +48,9 @@ export class Inventory {
 
   get grams() {
     return (
-      this.body.grams + (this.ground ? 0 : this.packGrams + this.pack.grams)
+      this.body.grams +
+      (this.armor?.grams ?? 0) +
+      (this.ground ? 0 : this.packGrams + this.pack.grams)
     );
   }
 

@@ -11,9 +11,10 @@ export class Endurance {
   private sprinting = false;
   private active = false;
   private balance = 1;
+  private painTicks = 0;
 
   get collapsed() {
-    return this.balance < 1;
+    return this.painTicks > 0 || this.balance < 1;
   }
 
   get moving() {
@@ -44,6 +45,10 @@ export class Endurance {
   }
 
   step(player: Player) {
+    if (player.health.effectivePain < 60) this.painTicks = 0;
+    else if (this.painTicks) this.painTicks--;
+    if (player.health.painStep()) this.painTicks = 80;
+    if (this.painTicks) this.strideTicks = 0;
     this.active = this.moving;
     const demand = this.active
       ? (this.sprinting ? 1.35 : 0.35) * player.inventory.loadFactor
@@ -55,11 +60,11 @@ export class Endurance {
     const capacity = (1 - loss) ** 1.5 * (1 - injury * 0.35);
     const supply = (0.45 + this.circulation.aerobicSupport * 0.55) * capacity;
 
-    this.updateReserve(capacity, supply - demand);
+    this.updateReserve(capacity, supply - demand, player.pulse);
     this.strideTicks = this.moving ? this.strideTicks - 1 : 0;
   }
 
-  private updateReserve(capacity: number, surplus: number) {
+  private updateReserve(capacity: number, surplus: number, pulse: number) {
     // approach the current recovery ceiling gradually as the pulse settles
     const strain = this.circulation.strain;
     const ceiling = capacity * (1 - 0.55 * strain);
@@ -70,13 +75,13 @@ export class Endurance {
         ? depletionRate * surplus
         : Math.min(recovery, gap * 0.18, surplus * 0.14);
 
-    this.reserve += change / ticksPerSecond;
+    this.reserve = Math.max(0, this.reserve + change / ticksPerSecond);
     if (this.collapsed) {
       this.balance = Math.min(1, this.balance + ceiling / (3 * ticksPerSecond));
       return;
     }
 
-    if (this.reserve > 0) return;
+    if (this.reserve > 0 || pulse < 165 || !this.active) return;
 
     this.reserve = 0;
     this.balance = 0;

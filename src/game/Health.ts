@@ -1,9 +1,30 @@
+import type { Armor, Medication } from "../inventory/Item.ts";
 import type { Inventory } from "../inventory/Inventory.ts";
+
+const analgesic = { duration: 900, onset: 100, fade: 240 };
+const stim = { duration: 600, onset: 60, fade: 160 };
+const applicationTicks = 40;
+const regrowthTicks = 90 * 20;
+
+// Smooth both ends of each dose independently, including overlapping doses.
+function strength(doses: number[], profile: typeof stim) {
+  let total = 0;
+  for (const remaining of doses) {
+    const t = Math.min(
+      1,
+      (profile.duration - remaining) / profile.onset,
+      remaining / profile.fade,
+    );
+    total += t * t * (3 - 2 * t);
+  }
+  return total;
+}
 
 class BodyPart {
   name: string;
   rate = 0;
-  bandage = 0;
+  bandage = false;
+  sealed = 0;
 
   constructor(name: string) {
     this.name = name;
@@ -14,9 +35,9 @@ class BodyPart {
   }
 
   get status() {
-    if (this.bandage) return "BANDAGED  " + Math.ceil(this.bandage / 20) + " S";
+    if (this.bandage) return "BANDAGED";
     if (this.rate) return "BLEEDING  -" + this.rate + " ML/S";
-    return "NOTHING TO DO";
+    return this.sealed ? "SEALED" : "HEALTHY";
   }
 }
 
@@ -31,39 +52,168 @@ export class Health {
     "RIGHT LEG",
   ].map((name) => new BodyPart(name));
   pain = 0;
-  care?: { part: BodyPart; seal: boolean; ticks: number };
+  flinchTicks = 0;
+  private flinchCooldown = 0;
+  private pendingFlinch = false;
+
+  private hurt(amount: number) {
+    this.pain = Math.min(100, this.pain + amount);
+    if (amount > 0 && this.effectivePain > 0) this.flinch();
+  }
+
+  private flinch() {
+    this.pendingFlinch = true;
+    this.flinchTicks = 3;
+    this.flinchCooldown = 20;
+  }
+
+  // One collapse check per flinch, even if several pellets land together.
+  painStep() {
+    if (this.flinchTicks) this.flinchTicks--;
+    if (this.flinchCooldown) this.flinchCooldown--;
+    const pain = this.effectivePain;
+    if (
+      !this.flinchCooldown &&
+      pain > 0 &&
+      Math.random() < (pain / 100) ** 2 * 0.035
+    )
+      this.flinch();
+    const flinched = this.pendingFlinch;
+    this.pendingFlinch = false;
+    return flinched && pain >= 80 && Math.random() < 0.25 + (pain - 80) * 0.03;
+  }
+  care?: {
+    part: BodyPart;
+    label: "BANDAGING" | "SEALING" | "REGROWING";
+    ticks: number;
+  };
+  infusion = 0;
+  regrowth?: { part: BodyPart; ticks: number; injury: number };
+  painkillers: number[] = [];
+  stimulants: number[] = [];
+  private toxicity = 0;
+  fatalOverdose = false;
+
+  get painkillerEffect() {
+    return Math.min(1, strength(this.painkillers, analgesic));
+  }
+
+  get stimEffect() {
+    return Math.min(1, strength(this.stimulants, stim));
+  }
+
+  get effectivePain() {
+    return Math.max(
+      0,
+      this.pain - 40 * this.painkillerEffect - 30 * this.stimEffect,
+    );
+  }
+
+  get pulseBoost() {
+    const load = strength(this.stimulants, stim);
+    return Math.round(36 * load + 80 * Math.max(0, load - 1));
+  }
+
+  get overdose() {
+    return (
+      strength(this.stimulants, stim) >= 1.5 ||
+      strength(this.painkillers, analgesic) >= 2.5
+    );
+  }
+
+  use(name: Medication, inventory: Inventory, part: BodyPart) {
+    const item = inventory.body.items.find(
+      (i) => i.kind === "medicine" && i.name === name,
+    );
+    if (!item) return "No " + name + " on body.";
+    if (this.care) return "Treatment in progress.";
+    if (name === "Nu-Flesh") {
+      if (!part.rate && !part.sealed) return "Select an injury.";
+      if (this.regrowth) return "Regrowth already in progress.";
+      this.care = { part, label: "REGROWING", ticks: applicationTicks };
+      this.hurt(10);
+    } else if (name === "Re-Blood") {
+      if (this.infusion) return "Re-Blood already attached.";
+      this.infusion = 400;
+    } else if (name === "Painkillers")
+      this.painkillers.push(analgesic.duration);
+    else this.stimulants.push(stim.duration);
+    inventory.body.remove(item);
+    return name + " applied.";
+  }
 
   get bleeding() {
     return this.parts.reduce((sum, p) => sum + p.bleeding, 0);
   }
 
   get injury() {
-    return this.parts.reduce((sum, p) => sum + p.rate, 0);
+    return this.parts.reduce((sum, p) => sum + p.rate + p.sealed, 0);
   }
 
   get worst() {
     return this.parts.reduce((a, b) =>
-      b.bleeding > a.bleeding || (!a.rate && b.rate) ? b : a,
+      b.bleeding > a.bleeding ||
+      (!a.rate && (b.rate || (!a.sealed && b.sealed)))
+        ? b
+        : a,
     );
   }
 
-  gunshot() {
-    const rate = 40 + Math.floor(Math.random() * 85);
-    const part = this.randomPart();
-    this.hit(rate, part);
-    return part;
+  gunshot(
+    source: "rifle" | "pellet" | "energy",
+    armor?: Armor,
+    part = this.randomPart(),
+  ) {
+    const glancing = Math.random() < 0.24;
+    const location =
+      part.name === "HEAD"
+        ? 1.4
+        : part.name === "TORSO"
+          ? 1.15
+          : part.name === "STOMACH"
+            ? 1
+            : 0.65;
+    const base = { rifle: 32, pellet: 11, energy: 44 }[source];
+    let rate = Math.max(1, Math.round(base * location * (glancing ? 0.2 : 1)));
+    let outcome = glancing ? "glancing" : "solid";
+    if (
+      armor &&
+      armor.condition > 0 &&
+      ["HEAD", "TORSO", "STOMACH"].includes(part.name)
+    ) {
+      const strength = (armor.condition / 100) * (armor.plated ? 1 : 0.72);
+      const catchChance =
+        { rifle: 0.72, pellet: 0.9, energy: 0.28 }[source] * strength;
+      const roll = Math.random();
+      armor.condition = Math.max(
+        0,
+        armor.condition - { rifle: 9, pellet: 3, energy: 14 }[source],
+      );
+      if (roll < catchChance) {
+        this.care = undefined;
+        this.breakBandages(0.15);
+        this.hurt(glancing ? 4 : 10);
+        return { part, rate: 0, outcome: "armor stopped" };
+      }
+      if (roll < catchChance + (1 - catchChance) * strength) {
+        rate = Math.max(1, Math.round(rate * (1 - 0.7 * strength)));
+        outcome = "armor softened";
+      }
+    }
+    this.hit(rate, part, glancing ? 6 : Math.min(30, Math.ceil(rate * 0.65)));
+    return { part, rate, outcome };
   }
 
   randomPart() {
     return this.parts[Math.floor(Math.random() * this.parts.length)];
   }
 
-  hit(rate: number, part = this.randomPart()) {
+  hit(rate: number, part = this.randomPart(), pain = 25) {
     this.care = undefined;
     this.breakBandages(0.35);
-    part.bandage = 0;
+    part.bandage = false;
     part.rate += rate;
-    this.pain = Math.min(100, this.pain + 25);
+    this.hurt(pain);
     return "Wounded! " + part.name + "   [B] BANDAGE   [M] MEDICAL";
   }
 
@@ -71,43 +221,83 @@ export class Health {
     let broken = false;
     for (const part of this.parts) {
       if (!part.bandage || Math.random() >= chance) continue;
-      part.bandage = 0;
+      part.bandage = false;
       broken = true;
     }
     if (broken) return "Bandage broke. Bleeding resumed.";
   }
 
   start(part: BodyPart, seal: boolean, inventory: Inventory) {
+    if (this.care) return "Treatment in progress.";
     if (!part.rate) return "Nothing to do.";
     if (!seal && part.bandage) return "Already bandaged.";
     if (seal && !inventory.patches.length) return "No Seal Patch on body.";
-    this.care = { part, seal, ticks: seal ? 40 : 20 };
+    this.care = {
+      part,
+      label: seal ? "SEALING" : "BANDAGING",
+      ticks: seal ? 40 : 20,
+    };
     return (seal ? "Sealing " : "Bandaging ") + part.name + ". Hold position.";
   }
 
-  step(inventory: Inventory) {
-    this.pain = Math.max(0, this.pain - 0.025);
+  step(inventory: Inventory, pulse: number) {
     let message;
-    for (const part of this.parts) {
-      if (!part.bandage) continue;
-      part.bandage--;
-      if (!part.bandage) message = part.name + " bandage expired.";
+    if (this.regrowth && --this.regrowth.ticks === 0) {
+      const { part, injury } = this.regrowth;
+      // Leave later hits and any subsequent seals intact.
+      part.sealed -= injury;
+      this.regrowth = undefined;
+      message = part.name + " healed.";
     }
+    // Bandaging and sealing stop bleeding. Only regrowth removes the injury.
+    const ongoing = Math.min(90, this.injury * 0.42 + (this.regrowth ? 8 : 0));
+    this.pain = Math.max(ongoing, this.pain - 0.12);
+    if (this.infusion) this.infusion--;
+    const wasOverdosed = this.overdose;
+    for (const doses of [this.painkillers, this.stimulants]) {
+      for (let i = doses.length - 1; i >= 0; i--)
+        if (--doses[i] <= 0) doses.splice(i, 1);
+    }
+    if (this.overdose) {
+      if (!wasOverdosed) message = "OVERDOSE!";
+      // Overlapping stim effects become more dangerous as exertion raises pulse.
+      this.toxicity +=
+        strength(this.stimulants, stim) >= 1.5
+          ? Math.max(1, (pulse - 190) / 12)
+          : 1;
+      if (this.toxicity >= 120) {
+        this.fatalOverdose = true;
+        return strength(this.stimulants, stim) >= 1.5
+          ? "Fatal cardiac overload."
+          : "Fatal overdose.";
+      }
+    } else this.toxicity = Math.max(0, this.toxicity - 1);
 
-    if (!this.care) return message;
-    this.care.ticks--;
-    if (this.care.ticks) return message;
-    const { part, seal } = this.care;
+    if (!this.care || --this.care.ticks) return message;
+    const { part, label } = this.care;
     this.care = undefined;
-    this.pain = Math.min(100, this.pain + (seal ? 15 : 5));
-    if (!seal) {
-      part.bandage = 60 * 20;
+    if (label === "REGROWING") {
+      part.sealed += part.rate;
+      part.rate = 0;
+      part.bandage = false;
+      this.regrowth = {
+        part,
+        ticks: regrowthTicks - applicationTicks,
+        injury: part.sealed,
+      };
+      return part.name + " regrowing.";
+    }
+    if (label === "BANDAGING") {
+      this.hurt(5);
+      part.bandage = true;
       return part.name + " bandaged.";
     }
-
+    if (!inventory.patches.length) return "Seal patch unavailable.";
     inventory.body.remove(inventory.patches[0]);
+    this.hurt(15);
+    part.sealed += part.rate;
     part.rate = 0;
-    part.bandage = 0;
+    part.bandage = false;
     return part.name + " sealed.";
   }
 }

@@ -4,6 +4,9 @@ import { Human } from "./Human.ts";
 import { starshipLayout } from "../world/Starship.ts";
 import { relayLayout, clubLayout } from "../world/Layouts.ts";
 import {
+  armor,
+  medicine,
+  medications,
   grenade,
   shells,
   cell,
@@ -22,6 +25,11 @@ export const maps = {
 };
 export type LevelId = keyof typeof maps;
 function populateRelay(game: Game) {
+  for (const position of [
+    { x: 33, y: 13 },
+    { x: 47, y: 21 },
+  ])
+    game.humans.push(new Human(game.hall, position, true));
   game.enemies = [
     { x: 25, y: 14 },
     { x: 40, y: 8 },
@@ -45,6 +53,11 @@ function populateRelay(game: Game) {
     { x: 9, y: 14, item: game.rifle },
     { x: 10, y: 14, item: rifleMagazine(50, 20) },
     { x: 10, y: 12, item: cell() },
+    ...medications.map((name) => ({ x: 10, y: 15, item: medicine(name) })),
+    ...medications.map((name) => ({ x: 33, y: 12, item: medicine(name) })),
+    ...medications.map((name) => ({ x: 47, y: 23, item: medicine(name) })),
+    { x: 11, y: 13, item: armor() },
+    { x: 11, y: 15, item: armor(true) },
     { x: 22, y: 18, item: patch() },
     { x: 36, y: 10, item: cell() },
     {
@@ -69,6 +82,7 @@ function populateClub(game: Game) {
   game.items.push(
     { ...game.player.position, item: game.rifle },
     { x: 13, y: 24, item: grenade() },
+    ...medications.map((name) => ({ x: 12, y: 25, item: medicine(name) })),
   );
   for (const [x, y] of [
     [25, 23],

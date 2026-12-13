@@ -143,9 +143,10 @@ test("all starting positions, loot and the new airlock are reachable", () => {
   for (let p = hall.at(hall.exit); previous.has(p); p = previous.get(p))
     route.unshift(p);
   g.enemies = [];
+  g.humans = [];
   for (const tile of route) {
     const p = g.player.position;
-    while (g.player.endurance.moving) g.step();
+    while (!g.end && g.player.endurance.moving) g.step();
     g.move(tile.x - p.x, tile.y - p.y);
     assert.equal(hall.at(g.player.position), tile);
   }
@@ -230,7 +231,9 @@ test("aim dots cross unseen sentries and darkness without exposing either", () =
       strokeRect() {},
       fillRect(x, y, w, h) {
         if (
-          ["#599cff", "#57e87a"].includes(this.fillStyle) &&
+          ["#599cff", "#57e87a", "#ffde54", "#ff5555"].includes(
+            this.fillStyle,
+          ) &&
           w === 2 &&
           h === 2
         )

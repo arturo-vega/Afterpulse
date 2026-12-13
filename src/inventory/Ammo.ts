@@ -27,14 +27,18 @@ export function manageAmmo(
   }
 
   if (selected.kind !== "magazine") return "Select a magazine or rifle.";
-  if (unload) return removeRound(storage, selected);
-
-  return addRound(storage, selected);
+  const before = selected.rounds;
+  const message = unload
+    ? removeRound(storage, selected)
+    : addRound(storage, selected);
+  if (selected.rounds !== before) sound?.(unload ? "roundOut" : "roundIn");
+  return message;
 }
 
 export function eject(storage: Container, weapon: Weapon, overflow?: Overflow) {
   const magazine = weapon.magazine;
   if (!magazine) return "No magazine fitted.";
+  if (weapon.cooking && magazine.rounds) return "Magazine cooking off!";
 
   const error = storage.add(magazine);
   if (error && !overflow) return error;

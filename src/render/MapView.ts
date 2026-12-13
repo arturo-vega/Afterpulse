@@ -56,7 +56,7 @@ export class MapView extends Drawing {
             Math.max(player.y, edit.y - halfHeight + 2),
           ),
         }
-      : player;
+      : (game.examine ?? player);
     const sight = game.sight;
     game.refreshSight();
     this.rect(
@@ -64,7 +64,7 @@ export class MapView extends Drawing {
       10,
       (2 * halfWidth + 1) * 8,
       (2 * halfHeight + 1) * 10,
-      "#000000",
+      game.player.health.flinchTicks && !game.end ? "#210505" : "#000000",
     );
 
     for (let y = 0; y <= 2 * halfHeight; y++) {
@@ -169,6 +169,18 @@ export class MapView extends Drawing {
     };
     for (const drop of game.items) overlay(drop, drop.item.symbol, Gold);
     if (game.inventory.ground) overlay(game.inventory.ground, "R", Cyan);
+    for (const body of game.corpses) {
+      if (!this.inside(body) || (!edit && !sight.sees(body))) continue;
+      const pos = this.screen(body);
+      const x = (pos.x + 1) * 8,
+        y = (pos.y + 1) * 10;
+      this.rect(x, y + 5, 8, 3, "#65252a");
+      this.rect(x, y + 3, 2, 2, "#ebc2a2");
+      this.rect(x + 2, y + 4, 3, 2, "#b29b90");
+      this.rect(x + 3, y + 3, 2, 1, "#d6b8ad");
+      this.rect(x + 5, y + 4, 3, 1, "#a58f89");
+      this.rect(x + 5, y + 6, 2, 1, "#a58f89");
+    }
     if (!edit)
       for (const [enemy, point] of game.lastSeen) {
         if (this.inside(point) && !sight.sees(point))
@@ -177,14 +189,16 @@ export class MapView extends Drawing {
     for (const human of game.humans)
       if (this.inside(human.position) && (edit || sight.sees(human.position))) {
         const p = this.screen(human.position);
-        drawTileArt(
-          this.ink,
-          human.state === "frightened" ? "fleeing" : "dancer",
-          (p.x + 1) * 8,
-          (p.y + 1) * 10,
-          4,
-          true,
-        );
+        if (human.hostile) draw(human.position, "H", Red);
+        else
+          drawTileArt(
+            this.ink,
+            human.state === "frightened" ? "fleeing" : "dancer",
+            (p.x + 1) * 8,
+            (p.y + 1) * 10,
+            4,
+            true,
+          );
       }
     for (const enemy of game.enemies) draw(enemy.position, enemy.glyph, Red);
 
@@ -192,7 +206,7 @@ export class MapView extends Drawing {
       if (this.inside(player))
         this.glyph(this.screen(player), "@", Black, Bright);
       const p = this.screen(edit);
-      this.ink.strokeStyle = Gold;
+      this.ink.strokeStyle = Bright;
       this.ink.strokeRect((p.x + 1) * 8 - 1, (p.y + 1) * 10 - 1, 10, 12);
       return;
     }
@@ -273,12 +287,28 @@ export class MapView extends Drawing {
         draw(point, "*", game.tick % 2 ? Gold : Red);
     }
 
-    this.glyph({ x: halfWidth, y: halfHeight }, "@", Black, Bright);
+    if (!game.player.dead && this.inside(player))
+      this.glyph(this.screen(player), "@", Black, Bright);
+    for (const actor of [game.player, ...game.humans]) {
+      if (
+        actor.dead ||
+        !actor.endurance.collapsed ||
+        !this.inside(actor.position) ||
+        !sight.sees(actor.position)
+      )
+        continue;
+      const p = this.screen(actor.position);
+      const x = (p.x + 2) * 8 - 2,
+        y = (p.y + 1) * 10 - 2;
+      this.rect(x - 1, y - 1, 4, 9, Black);
+      this.rect(x, y, 2, 4, Red);
+      this.rect(x, y + 5, 2, 2, Red);
+    }
     const focus = game.examine ?? target;
     if (!focus || !this.inside(focus)) return;
 
     const cursor = this.screen(focus);
-    this.ink.strokeStyle = game.examine ? Gold : Cyan;
+    this.ink.strokeStyle = game.examine ? Bright : Cyan;
     this.ink.strokeRect(
       (cursor.x + 1) * 8 - 0.5,
       (cursor.y + 1) * 10 - 0.5,

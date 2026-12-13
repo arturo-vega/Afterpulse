@@ -27,11 +27,34 @@ In Debug, Tab or Left/Right switches between Items, Objects, Actors and Levels. 
 
 Each tile stores its floor, blood stains and one optional world object. Object definitions live in `src/world/Objects.ts`. Destroying an object preserves the floor. Volatile barrels detonate when destroyed during play. Removing one in Debug is silent.
 
-Bleeding leaves permanent stains for the current run. M opens medical care, B applies a temporary bandage and Enter applies a Seal Patch to a selected wound. Time continues during medical care and inventory management.
+Bleeding leaves permanent stains for the current run. Press M, select a wound with Up/Down and press Enter to highlight an available treatment. Choose with Up/Down and press Enter again to use it. Escape returns to the wound list. B is the only treatment shortcut. It bandages the selected wound in the menu or the worst bleed on the map. Time continues during treatment. Only supplies carried on the body are available. Look for + at (10,15) in Relay Hall or (12,25) in the Dance Club.
+
+| Treatment | Effect |
+| --- | --- |
+| Bandage | Stops bleeding without expiring. Sprinting, moving with a heavy load or taking another hit can reopen it. |
+| Seal Patch | Permanently closes the current bleed. The underlying injury continues to hurt. |
+| Nu-Flesh | Two seconds to apply, then tissue regrows in the background for 88 seconds with mild soreness. Hits interrupt application. |
+| Re-Blood | Gradually restores blood over twenty seconds. |
+| Painkillers | Builds over five seconds and fades over the final twelve seconds of its 45-second duration. |
+| Stimpack | Pain relief, readiness, aim recovery and pulse build over three seconds and fade over the last eight seconds of the 30-second effect. |
+
+Repeated medication can cause a fatal overdose. Watch the active effects and pulse before using more. These effects are fictional game rules.
+
+Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. They become more frequent as pain rises. A flinch can trigger collapse at 80 or more pain. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Automatic targeting skips downed humans. Shift and direction keys still move the reticle freely.
+
+Unarmored guards lose more blood on impact than the player, and unarmored civilians are more vulnerable still. Guards start with a shotgun or a plain 3.7 mm rifle. The plain rifle shares the firing modes of the launcher variant. Guards and sentries drop their weapon with its remaining ammunition and sometimes drop a matching spare supply.
+
+Gunshots can graze or land solidly. Bleeding depends on the projectile and body region. Both Kevlar and plated Kevlar include a helmet and cover the head, torso and stomach. A stop causes pain without bleeding. Partial protection reduces bleeding. Each covered hit wears down the kit, and its remaining condition determines protection.
+
+In Relay Hall, look for [ at (11,13) and (11,15). Press / over a kit or select one in inventory and press / to wear it. With both items worn, / drops the rucksack first and a second press drops armor. Put the armor back on first, then the pack.
+
+Human characters leave walkable corpses where they die. If you die carrying a hand grenade on your body, Y files a complaint and N declines it. Restart becomes available after the complaint resolves.
 
 ## Inventory
 
-Press `I` to open inventory in place of the map. Time keeps running. Use Tab or Left/Right to switch columns and Up/Down to select an item. Enter or T transfers it. D drops it on the current tile. I or Escape closes the inventory.
+Press `I` to open inventory in place of the map. Press `?` on a carried or ground item to open its description page. Escape returns to the same selection. Time keeps running. Use Tab or Left/Right to switch columns and Up/Down to select an item. Enter or T transfers it. D drops it on the current tile. I or Escape closes the inventory.
+
+In the ground transfer screen, P toggles the left column between body and accessible rucksack. Tab changes sides. U and R unload and load the selected magazine or rifle using items in the same column.
 
 Use `/` to drop the worn rucksack or wear it again on the same tile. A cyan R marks the dropped pack. G on the pack opens its contents without wearing it. G inside the menu picks up loose gear on that tile.
 
@@ -46,17 +69,20 @@ The HUD shows the weight of carried gear in green below 10 kg, yellow from 10 kg
 
 ## Aiming
 
-Press F to lock onto the nearest sentry with a clear path within 21 tiles. The reticle follows it until the path is blocked or it moves out of range. With no lock available, the reticle starts on the player.
+Press F to lock onto the nearest visible threat with a clear path. Guards can be acquired anywhere in the viewport. Robotic sentries retain their 21-tile limit. The reticle follows it until the path is blocked or it moves out of range. With no lock available, the reticle starts on the player.
 
-Use a direction to snap to a visible sentry or move one tile if there is no match. Hold Shift to move the cursor one tile at a time without snapping. F sends a pulse along the chosen line. An empty cursor tile does not stop it. Escape cancels aiming.
+Use a direction to snap to a visible actor or move one tile if there is no match. Hold Shift to move the cursor one tile at a time without snapping. F sends a pulse along the chosen line. An empty cursor tile does not stop it. Escape cancels aiming.
 
-The accuracy readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
+Readiness recovers as you stand still and catch your breath. Keeping the reticle on a target improves aim automatically, with diminishing gains over 15 seconds. Space advances one second.
+
+The chance-to-hit readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
 
 ## Equipment controls
 
 The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with 30/30, a separate chambered round and a 20/50 spare.
 
-- Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Each press resolves one, two or five shots respectively, limited by remaining rounds.
+- Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Semi fires once and burst fires twice. In full-auto, press F to aim, then hold F to fire every 100 ms. Release F to stop. Holding F after a kill selects the closest visible threat to you.
+- Rifle heat is hidden. During an overheat the held rifle name flashes red. A cook-off empties the chamber and magazine at four times normal speed, even after releasing F. Inserting a magazine alone is safe in-game. Cycling it with C while the name still flashes triggers another cook-off.
 - On the map, U removes the fitted magazine and R fits the fullest spare on the body only when the magazine slot is empty. Pressing R with a magazine already fitted smacks it into the well. If the removed magazine cannot fit, it drops on the current tile and a white notice appears for three seconds.
 - C cycles the rifle in game. An ejected round appears as loose ammo at your feet. After running empty, the HUD shows when C is needed. The caster keeps its original sync action.
 - In inventory, U on the rifle ejects its magazine intact into the current column. R fits a magazine when empty. On a separate magazine, U and R move one round per press between the magazine and loose stacks in that column. Energy cells stay sealed.
@@ -73,7 +99,7 @@ To add a level, register its name, layout builder and population function in `sr
 
 ## Exploration
 
-Press X to examine the map. Move the cursor with the direction keys to read about visible actors, objects, loose gear, and terrain. Press X or Escape to return.
+Press X to examine the map. The camera follows the cursor and the description stays in the upper right. Visibility still comes from your character. Move the cursor with the direction keys to read about visible actors, objects, loose gear, and terrain. Press X or Escape to return.
 
 Tap a direction to move immediately. Releasing it advances the remaining travel time for that tile, including enemy turns, bleeding and countdowns. Hold a direction for continuous movement in real time. Diagonal and cardinal steps take the same time. Sprinting, carried weight and fatigue affect the duration of each stride.
 

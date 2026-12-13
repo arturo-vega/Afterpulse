@@ -109,6 +109,7 @@ test("loaded pack reduces travel distance and increases sustained effort", () =>
   function run(drop) {
     const g = new Game();
     g.enemies = [];
+    g.humans = [];
     press(g, "KeyG");
     g.player.position = { x: 12, y: 14 };
     press(g, "KeyG");
@@ -216,8 +217,9 @@ test("inventory flashes on incoming fire, prioritizes hits and fades out", async
   };
   const renderer = new Renderer(canvas);
   const rolls = [0.8, 0.1, 0.2, 0.4, 0.8];
-  t.mock.method(Math, "random", () => rolls.shift());
   const game = new Game();
+  t.mock.method(Math, "random", () => rolls.shift());
+  game.humans = [];
   game.tick = 209;
   game.enemies = [game.enemies[0]];
   game.enemies[0].position = { x: 10, y: 14 };

@@ -9,10 +9,17 @@ export class ProjectileFlight {
   private previous = -1;
   private landed?: { tick: number; point: Point };
 
+  readonly source: "rifle" | "pellet";
   readonly launcherOrigin?: Point;
 
-  constructor(pulse: Pulse, start: number, origin?: Point) {
+  constructor(
+    pulse: Pulse,
+    start: number,
+    origin?: Point,
+    source: "rifle" | "pellet" = "rifle",
+  ) {
     this.launcherOrigin = origin;
+    this.source = source;
     this.pulse = pulse;
     this.start = start;
   }

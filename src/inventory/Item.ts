@@ -24,7 +24,43 @@ export type Magazine = Gear &
 
 export type LooseAmmo = Gear & { kind: "ammo"; rounds: number };
 
+export type Armor = Gear & {
+  kind: "armor";
+  plated: boolean;
+  condition: number;
+};
+export function armor(plated = false): Armor {
+  return {
+    kind: "armor",
+    name: plated ? "Plates + Kevlar" : "Kevlar",
+    symbol: "[",
+    plated,
+    condition: 100,
+    grams: plated ? 7200 : 3400,
+    volume: plated ? 3900 : 2700,
+  };
+}
+
+export const medications = [
+  "Nu-Flesh",
+  "Re-Blood",
+  "Painkillers",
+  "Stimpack",
+] as const;
+export type Medication = (typeof medications)[number];
+export function medicine(name: Medication): Item {
+  return {
+    kind: "medicine",
+    name,
+    grams: name === "Re-Blood" ? 450 : 80,
+    volume: name === "Re-Blood" ? 400 : 100,
+    symbol: "+",
+  };
+}
+
 export type Item =
+  | (Gear & { kind: "medicine"; name: Medication })
+  | Armor
   | Weapon
   | Magazine
   | (Gear & { kind: "shells"; rounds: number })

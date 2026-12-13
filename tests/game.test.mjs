@@ -4,6 +4,7 @@ import { Game } from "../src/game/Game.ts";
 
 test("bleeding progresses without input and sealing stops it", () => {
   const game = new Game();
+  game.humans = [];
   game.enemies = [];
   game.player.health.hit(100);
   const accuracy = game.player.accuracy;
@@ -11,6 +12,7 @@ test("bleeding progresses without input and sealing stops it", () => {
   assert.equal(game.player.blood, 3500);
   assert.ok(game.player.accuracy < accuracy);
   game.action("KeyM");
+  game.action("Enter");
   game.action("Enter");
   for (let i = 0; i < 41; i++) game.step();
   assert.equal(game.player.wound, 0);
@@ -23,7 +25,7 @@ test("pickup, focus, discharge, swap and drop", (t) => {
   game.action("KeyG");
   game.action("KeyF");
   const accuracy = game.player.accuracy;
-  for (let i = 0; i < 30; i++) game.step(true);
+  for (let i = 0; i < 30; i++) game.step();
   assert.ok(game.player.accuracy > accuracy);
   const before = game.enemies.length;
   game.action("KeyF");
@@ -66,6 +68,7 @@ test("moving the target leaves the player in place", () => {
 
 test("extraction freezes movement and the clock", () => {
   const game = new Game();
+  game.humans = [];
   game.enemies = [];
 
   game.player.position = { x: game.hall.exit.x - 2, y: game.hall.exit.y };

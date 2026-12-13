@@ -5,7 +5,7 @@ import type { Human } from "./Human.ts";
 import type { Sentry } from "./Sentry.ts";
 import { Pulse } from "./Pulse.ts";
 
-const range = 21;
+const sentryRange = 21;
 
 export class Targeting {
   private game: Game;
@@ -20,7 +20,12 @@ export class Targeting {
   }
 
   private visible(enemy: Sentry | Human) {
-    if (distance(this.game.player.position, enemy.position) > range)
+    if ("endurance" in enemy && (enemy.dead || enemy.endurance.collapsed))
+      return false;
+    if (
+      !("hostile" in enemy && enemy.hostile) &&
+      distance(this.game.player.position, enemy.position) > sentryRange
+    )
       return false;
 
     if (!inView(this.game.player.position, enemy.position)) return false;
@@ -40,7 +45,7 @@ export class Targeting {
     if (!manual) {
       for (const enemy of direction
         ? [...enemies, ...this.game.humans]
-        : enemies) {
+        : [...enemies, ...this.game.humans.filter((h) => h.hostile)]) {
         const d = distance(origin, enemy.position);
         if (!d || d >= nearest) continue;
         if (direction && !this.inDirection(origin, enemy.position, direction))
@@ -76,12 +81,22 @@ export class Targeting {
     const { player, enemies, humans } = this.game;
     if (!player.target || !this.locked) return;
 
-    if (
-      ![...enemies, ...humans].includes(this.locked) ||
-      !this.visible(this.locked)
-    ) {
+    const removed = ![...enemies, ...humans].includes(this.locked);
+    const down = "endurance" in this.locked && this.locked.endurance.collapsed;
+    if (removed || !this.visible(this.locked)) {
+      // The reticle already holds a copy of the last visible position.
+      const previous = player.target;
       this.locked = undefined;
-      player.target = { ...player.position };
+      if (
+        (removed || down) &&
+        this.game.triggerHeld &&
+        this.game.inventory.active?.mode === "auto"
+      ) {
+        this.select();
+        if (this.locked) return;
+        player.target = previous;
+      }
+      this.game.triggerHeld = false;
       player.focus = 0;
       return;
     }

@@ -20,6 +20,7 @@ export class Keyboard {
 
   private reset() {
     this.keys.clear();
+    this.game.triggerHeld = false;
     this.shiftToggle = undefined;
     this.tapPending = false;
     this.repeat = 0;
@@ -32,7 +33,7 @@ export class Keyboard {
       !this.game.end &&
       !this.game.system.open
     ) {
-      this.game.step(this.keys.has("Space"));
+      this.game.step();
     }
     this.dirty = true;
   }
@@ -40,7 +41,7 @@ export class Keyboard {
   step() {
     if (--this.repeat <= 0) this.walk();
 
-    this.game.step(this.keys.has("Space"));
+    this.game.step();
     if (!this.game.player.endurance.moving) this.tapPending = false;
   }
 
@@ -77,6 +78,12 @@ export class Keyboard {
       return;
     this.dirty = true;
 
+    if (this.game.awaitingComplaint) {
+      this.game.action(e.code);
+      this.reset();
+      return;
+    }
+    if (this.game.end && !this.game.canRestart) return;
     if (
       this.game.menu.open &&
       (e.key === "?" || (e.code === "Slash" && e.shiftKey))
@@ -90,7 +97,10 @@ export class Keyboard {
       this.game.action(code);
       if (!this.game.system.restart) return;
     }
-    if (this.game.system.restart || (this.game.end && code === "Enter")) {
+    if (
+      this.game.system.restart ||
+      (this.game.canRestart && code === "Enter")
+    ) {
       this.game = new Game(
         this.game.sound,
         this.game.system.destination ?? this.game.level,
@@ -139,7 +149,7 @@ export class Keyboard {
     }
 
     if (code === "Space") {
-      this.game.wait();
+      if (!this.game.triggerHeld) this.game.wait();
       this.tapPending = false;
       return;
     }
@@ -153,7 +163,8 @@ export class Keyboard {
       } else if (this.repeat <= 0) this.walk();
       return;
     }
-    this.game.action(code);
+    if (code === "KeyF") this.game.pressTrigger();
+    else this.game.action(code);
     if (this.game.menu.open || this.game.medical.open || this.game.system.open)
       this.reset();
   };
@@ -163,6 +174,7 @@ export class Keyboard {
     if (!code) return;
     if (this.shiftToggle === code) this.shiftToggle = undefined;
     this.keys.delete(code);
+    if (code === "KeyF") this.game.triggerHeld = false;
     if (!direction(code) || Array.from(this.keys).some(direction)) return;
 
     this.repeat = 0;

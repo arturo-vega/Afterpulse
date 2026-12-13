@@ -5,7 +5,8 @@ export class Container {
   readonly maxItem: number;
   private contents: Item[] = [];
 
-  constructor(capacity: number, maxItem: number) {
+  constructor(capacity: number, maxItem: number, contents: Item[] = []) {
+    this.contents = contents;
     this.capacity = capacity;
     this.maxItem = maxItem;
   }

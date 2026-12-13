@@ -1,13 +1,13 @@
 import type { Game } from "../game/Game.ts";
 import { help, keyLabel } from "../input/bindings.ts";
-import { Drawing, Black, Rule, Bright, Green, Gold, Dim } from "./Drawing.ts";
+import { uiFont, Drawing, Black, Rule, Bright, Green, Dim } from "./Drawing.ts";
 
 export class SystemView extends Drawing {
   draw(game: Game) {
     const menu = game.system;
     this.ink.textAlign = "left";
     this.ink.textBaseline = "top";
-    this.ink.font = '14px Consolas, "Liberation Mono", monospace';
+    this.ink.font = uiFont;
     if (menu.page === "keys") return this.keys();
     if (menu.page === "debug") return this.debug(game);
 
@@ -86,7 +86,7 @@ export class SystemView extends Drawing {
             .join("  ")
             .toUpperCase()
         : "FLOOR / " + tile.floor.material.toUpperCase();
-      this.line(debug.message || info, 18, 655, Gold);
+      this.line(debug.message || info, 18, 655, Bright);
       this.line(
         "[ARROWS] MOVE   [ENTER] APPLY   [DEL] REMOVE   [ESC] BACK",
         18,
@@ -119,7 +119,7 @@ export class SystemView extends Drawing {
             : "Items drop at your feet."),
       256,
       491,
-      Gold,
+      Bright,
       390,
     );
     this.line("[TAB] SWITCH   [ENTER] APPLY   [ESC] BACK", 256, 524, Dim);

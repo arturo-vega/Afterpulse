@@ -1,3 +1,6 @@
+import { Container } from "../inventory/Container.ts";
+import { Weapon } from "./Weapon.ts";
+import { weapons } from "./weaponCatalog.ts";
 import type { Fluid } from "../world/Fluids.ts";
 import { distance, ray, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
@@ -10,10 +13,13 @@ export class Sentry {
   leakRate = 0;
   spillOnDeath = 8;
 
-  private energy: boolean;
+  readonly weapon: Weapon;
 
   constructor(position: Point, energy = false) {
-    this.energy = energy;
+    this.weapon = new Weapon(
+      energy ? weapons.caster : weapons.plainRifle,
+      new Container(8000, 4000),
+    );
     this.position = position;
   }
 
@@ -23,7 +29,7 @@ export class Sentry {
     if (range > 21) return;
 
     if (range <= 13 && hall.clear(this.position, player.position)) {
-      if (tick % 70 === 0) this.attack(game);
+      if (tick % 70 === 0) attack(game, this.position, this.weapon);
       return;
     }
 
@@ -40,35 +46,60 @@ export class Sentry {
     if (hall.setDoor(next, true)) return;
     this.position = next;
   }
+}
 
-  private attack(game: Game) {
-    game.emit(this.energy ? "energy" : "rifle", this.position);
-    game.flash = 5;
-    const roll = Math.random();
-    const cover = game.hall.firstCover(this.position, game.player.position);
-    const coverChance = cover?.projectileBlock ?? 0;
-    const intercepted = cover && roll >= 1 - coverChance;
-    game.trace = ray(this.position, intercepted ? cover : game.player.position);
-    const until = game.tick + 5;
-    game.sight.flash([this.position], 8, until);
-    if (this.energy) game.sight.flash(game.trace, 5, until);
+export function attack(
+  game: Game,
+  position: Point,
+  weapon: Weapon,
+  chance = 0.5,
+) {
+  if (!weapon.spend()) return;
+  const energy = weapon.family === "energy";
+  game.emit(weapon.definition.sound, position);
+  game.flash = 5;
+  const roll = Math.random();
+  const cover = game.hall.firstCover(position, game.player.position);
+  const coverChance = cover?.projectileBlock ?? 0;
+  const intercepted = cover && roll >= 1 - coverChance;
+  game.trace = ray(position, intercepted ? cover : game.player.position);
+  const until = game.tick + 5;
+  game.sight.flash([position], 8, until);
+  if (energy) game.sight.flash(game.trace, 5, until);
 
-    if (intercepted) {
-      game.incoming ??= "miss";
-      game.log("Sentry hit " + cover.material + ".");
-      game.damageObject(cover);
-      return;
-    }
+  if (intercepted) {
+    game.incoming ??= "miss";
 
-    if (roll >= 0.5 * (cover ? 1 - coverChance : 1)) {
-      game.incoming ??= "miss";
-      return game.log("Sentry missed.");
-    }
-
-    game.incoming = "hit";
-
-    game.player.stress = 55;
-    const part = game.player.health.gunshot();
-    game.log("Wounded! " + part.name + "   [B] BANDAGE   [M] MEDICAL");
+    game.damageObject(cover);
+    return;
   }
+
+  if (roll >= chance * (cover ? 1 - coverChance : 1)) {
+    game.incoming ??= "miss";
+    return;
+  }
+
+  game.incoming = "hit";
+
+  const source = energy ? "energy" : weapon.tube ? "pellet" : "rifle";
+  const hit = game.player.receiveHit(source);
+  let bleeding = hit.rate;
+  if (weapon.tube) {
+    for (let i = 1; i < 5; i++)
+      if (Math.random() < chance && !game.player.dead)
+        bleeding += game.player.receiveHit(source).rate;
+  }
+  if (weapon.tube)
+    return game.log(
+      "Shotgun hit! " +
+        (bleeding ? "-" + bleeding + " ML/S" : "Armor stopped."),
+    );
+  game.log(
+    (hit.rate ? "Wounded! " : "Hit! ") +
+      hit.part.name +
+      " (" +
+      hit.outcome +
+      ")" +
+      (hit.rate ? "  -" + hit.rate + " ML/S" : ""),
+  );
 }

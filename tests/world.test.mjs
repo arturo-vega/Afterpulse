@@ -162,6 +162,7 @@ test("debug repeats drops and places and removes objects and enemies without clo
 test("dummy stays put, never attacks, and can be targeted and destroyed", (t) => {
   t.mock.method(Math, "random", () => 0.1);
   const g = new Game();
+  g.humans = [];
   g.enemies = [new Dummy({ x: 13, y: 14 })];
   for (let i = 0; i < 300; i++) g.step();
   assert.equal(g.player.wound, 0);

@@ -8,6 +8,7 @@ function controls(t) {
   t.after(() => delete globalThis.window);
   const input = new Keyboard();
   input.game.enemies = [];
+  input.game.humans = [];
   const down = (code) => window.onkeydown({ code, preventDefault() {} });
   const up = (code) => window.onkeyup({ code });
   return { input, game: input.game, down, up };
@@ -127,6 +128,6 @@ test("question mark inspects the selected item without dropping the pack", (t) =
     shiftKey: true,
     preventDefault() {},
   });
-  assert.match(game.menu.message, /caseless rifle/);
+  assert.equal(game.menu.inspecting, game.rifle);
   assert.equal(game.inventory.ground, undefined);
 });

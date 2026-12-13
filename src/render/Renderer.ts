@@ -3,7 +3,7 @@ import { MedicalView } from "./MedicalView.ts";
 import { halfWidth, halfHeight } from "../world/Viewport.ts";
 import { InventoryView } from "./InventoryView.ts";
 import type { Game } from "../game/Game.ts";
-import { Drawing, Black, Rule, Gold, Bright } from "./Drawing.ts";
+import { uiFont, Drawing, Black, Rule, Bright } from "./Drawing.ts";
 import { MapView } from "./MapView.ts";
 import { Hud } from "./Hud.ts";
 
@@ -37,27 +37,27 @@ export class Renderer extends Drawing {
   private examine(game: Game) {
     const p = game.examine!;
     const text = game.observation(p);
-    this.ink.font = "14px Consolas, monospace";
+    this.ink.font = uiFont;
     this.ink.textAlign = "left";
     this.ink.textBaseline = "top";
-    const width = Math.min(
-      866,
-      Math.max(224, this.ink.measureText(text).width + 30),
-    );
-    const y = p.y > game.player.position.y ? 16 : 520;
-    this.rect(16, y, width, 66, Rule);
-    this.rect(17, y + 1, width - 2, 64, Black);
-    this.rect(16, y, 3, 66, Gold);
-    this.ink.fillStyle = Gold;
-    this.ink.fillText("EXAMINE   " + p.x + ", " + p.y, 30, y + 10);
+    const x = 488,
+      y = 16,
+      width = 400,
+      height = 104;
+    this.rect(x, y, width, height, Rule);
+    this.rect(x + 1, y + 1, width - 2, height - 2, Black);
     this.ink.fillStyle = Bright;
-    this.ink.fillText(text, 30, y + 36, width - 28);
+    this.ink.fillText("EXAMINE   " + p.x + ", " + p.y, x + 14, y + 11);
+    this.ink.fillStyle = Bright;
+    this.paragraph(text, x + 14, y + 36, width - 28, 19);
   }
 
   draw(game: Game) {
+    const flinch = !game.end && game.player.health.flinchTicks > 0;
+    const border = flinch ? "#b33131" : Rule;
     this.rect(0, 0, 1280, 720, Black);
-    this.rect(904, 0, 1, 720, Rule);
-    this.rect(16, 608, 888, 1, Rule);
+    this.rect(904, 0, 1, 720, border);
+    this.rect(16, 608, 888, 1, border);
 
     if (game.medical.open) this.medical.draw(game);
     else if (game.menu.open) {
@@ -74,7 +74,24 @@ export class Renderer extends Drawing {
     }
 
     this.hud.draw(game);
+    if (game.awaitingComplaint) {
+      this.rect(184, 106, 536, 112, Rule);
+      this.rect(185, 107, 534, 110, Black);
+      this.ink.textAlign = "left";
+      this.ink.fillStyle = Bright;
+      this.ink.font = uiFont;
+      this.ink.fillText("CONNECTION ENDING", 208, 124);
+      this.ink.fillStyle = Bright;
+      this.ink.fillText("Would you like to file a complaint?", 208, 153);
+      this.ink.fillText("[Y] YES     [N] NO", 208, 184);
+    }
     if (game.system.open) return this.system.draw(game);
+    if (flinch) {
+      this.rect(0, 0, 1280, 2, border);
+      this.rect(0, 718, 1280, 2, border);
+      this.rect(0, 0, 2, 720, border);
+      this.rect(1278, 0, 2, 720, border);
+    }
     if ((!game.menu.open && !game.medical.open) || !game.incoming) return;
 
     const tint = game.incoming === "hit" ? "#ff2020" : "#ffe000";
