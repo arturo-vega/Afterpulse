@@ -42,7 +42,7 @@ test("rifle burst has one sound per round and magazine changes require success",
   game.action("KeyC");
   assert.deepEqual(cues, [
     ["rifle", 0],
-    ["rifle", 0.05],
+    ["rifle", 0.1],
     ["remove", 0],
     ["insert", 0],
     ["smack", 0],

@@ -50,6 +50,8 @@ Press F to lock onto the nearest sentry with a clear path within 21 tiles. The r
 
 Use a direction to snap to a visible sentry or move one tile if there is no match. Hold Shift to move the cursor one tile at a time without snapping. F sends a pulse along the chosen line. An empty cursor tile does not stop it. Escape cancels aiming.
 
+The accuracy readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
+
 ## Equipment controls
 
 The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with 30/30, a separate chambered round and a 20/50 spare.

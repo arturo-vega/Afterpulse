@@ -1,3 +1,4 @@
+import { shotDirection } from "./Aim.ts";
 import { panelPhase } from "../world/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
 import { Human } from "./Human.ts";
@@ -44,6 +45,7 @@ export class Game {
   tick = 0;
   sprintSelected = false;
   logs: string[] = [];
+  pulseTrace?: Pulse;
   trace: Point[] = [];
   flights: ProjectileFlight[] = [];
   flash = 0;
@@ -317,7 +319,10 @@ export class Game {
     if (same(this.player.position, target))
       return this.log("Move the reticle first.");
 
-    if (weapon.launcher?.active) return this.explosions.launch(this, target);
+    if (weapon.launcher?.active) {
+      if (weapon.launcher.loaded) this.cooldown = 2;
+      return this.explosions.launch(this, target);
+    }
 
     const energy = weapon.family === "energy";
     const count = weapon.spend();
@@ -327,34 +332,39 @@ export class Game {
       );
 
     const penalty = weapon.fireMode.penalty;
-    this.cooldown = 7;
+    this.cooldown = 2 * count;
     this.flash = energy ? 4 : 0;
     this.trace = [];
 
     for (let i = 0; i < count; i++) {
-      this.emit(weapon.definition.sound, this.player.position, i / 20);
-      const roll = Math.random();
+      this.emit(weapon.definition.sound, this.player.position, i / 10);
+      const direction = shotDirection(
+        this.player.position,
+        target,
+        this.player.spread,
+      );
       const coverHit = this.hall.intercepted(
         this.player.position,
         target,
-        roll,
+        Math.random(),
       );
-      const scattered = !coverHit && roll * 100 >= this.player.accuracy;
+
       this.player.disturbAim(penalty);
       if (weapon.definition.volley) {
-        for (const pellet of Pulse.volley(this, target, scattered, coverHit))
+        for (const pellet of Pulse.volley(this, target, direction, coverHit))
           this.flights.push(new ProjectileFlight(pellet, this.tick + 1));
         continue;
       }
       const pulse = new Pulse(this, target, {
-        scattered,
+        direction,
         coverHit,
         flight: !energy,
       });
       if (!energy) {
-        this.flights.push(new ProjectileFlight(pulse, this.tick + 1 + i));
+        this.flights.push(new ProjectileFlight(pulse, this.tick + 1 + 2 * i));
         continue;
       }
+      this.pulseTrace = pulse;
       this.trace = pulse.path;
       this.resolveImpact(pulse.impact, pulse.path[pulse.path.length - 1]);
     }
@@ -406,7 +416,9 @@ export class Game {
       const part = impact.health.gunshot();
       impact.frighten(this.tick);
       this.hall.at(point).spill("blood", 2);
-      return this.reportImpact(impact.name + " hit in the " + part.name.toLowerCase() + ".");
+      return this.reportImpact(
+        impact.name + " hit in the " + part.name.toLowerCase() + ".",
+      );
     }
     if (typeof impact !== "string") {
       if (!this.disable(impact)) return;

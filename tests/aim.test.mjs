@@ -1,3 +1,5 @@
+import { Pulse } from "../src/game/Pulse.ts";
+import { shotDirection, actorRadius } from "../src/game/Aim.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
@@ -72,7 +74,7 @@ test("empty corridor ends at the shell", (t) => {
 });
 
 for (const [roll, surface] of [
-  [0.1, "floor"],
+  [0.75, "floor"],
   [0.4, "ceiling"],
 ]) {
   test("vertical scatter hits " + surface + " and the message expires", (t) => {
@@ -81,7 +83,8 @@ for (const [roll, surface] of [
     const g = aim([16, 14]);
     g.action("KeyF");
     assert.equal(g.enemies.length, 1);
-    assert.ok(g.trace.at(-1).x > 16);
+    assert.ok(g.trace.at(-1).x > g.player.position.x);
+    assert.ok(Math.abs(Math.abs(g.pulseTrace.samples.at(-1).z) - 1) < 1e-8);
     const messages = [];
     const hud = new Hud({
       getContext: () => ({
@@ -127,5 +130,63 @@ test("inventory prints volume after weight in both columns", () => {
     const size = labels.find((label) => label.text === volume);
     assert.equal(weight.y, size.y);
     assert.ok(weight.x + kg.length * 8 < size.x);
+  }
+});
+
+test("a grazing trajectory can cross an occupied tile without striking the actor", () => {
+  const g = aim([16, 14]);
+  for (const offset of [actorRadius - 0.005, actorRadius + 0.005]) {
+    for (const vertical of [true, false]) {
+      const slope = offset / 8;
+      const pulse = new Pulse(g, g.player.target, {
+        direction: {
+          dx: 1,
+          dy: vertical ? 0 : slope,
+          rise: vertical ? slope : 0,
+        },
+      });
+      assert.ok(pulse.path.some((p) => p.x === 16 && p.y === 14));
+      assert.equal(pulse.impact === g.enemies[0], offset < actorRadius);
+      for (const sample of pulse.samples) {
+        assert.ok(
+          Math.abs(
+            (vertical ? sample.z : sample.y - 14) - (sample.x - 8) * slope,
+          ) < 1e-8,
+        );
+      }
+    }
+  }
+});
+
+test("displayed stationary target odds match actual 3D intersections across distances and recoil", (t) => {
+  const g = aim([16, 14]);
+  let radial = 0;
+  let angle = 0;
+  let alternate = false;
+  t.mock.method(Math, "random", () => {
+    alternate = !alternate;
+    return alternate ? radial : angle;
+  });
+  for (const penalty of [0, 50, 100]) {
+    g.player.disturbAim(penalty);
+    let previous = 101;
+    for (const x of [11, 16, 24]) {
+      const target = (g.enemies[0].position = g.player.target = { x, y: 14 });
+      let hits = 0;
+      for (let i = 0; i < 500; i++) {
+        radial = (i + 0.5) / 500;
+        angle = (i * 0.61803398875) % 1;
+        const direction = shotDirection(
+          g.player.position,
+          target,
+          g.player.spread,
+        );
+        if (new Pulse(g, target, { direction }).impact === g.enemies[0]) hits++;
+      }
+      const chance = g.player.accuracy;
+      assert.ok(chance > 0 && chance < previous);
+      assert.ok(Math.abs(hits / 5 - chance) <= 0.11);
+      previous = chance;
+    }
   }
 });

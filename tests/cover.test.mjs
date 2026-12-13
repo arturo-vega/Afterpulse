@@ -31,9 +31,9 @@ test("adjacent 3x3 block is ignored and separated obstacles penalize only once",
   const clear = g.player.accuracy;
   for (let x = 10; x <= 12; x++)
     for (let y = 13; y <= 15; y++) put(g, x, "+", y);
-  assert.equal(g.player.accuracy, Math.round(clear * 0.75));
+  assert.equal(g.player.accuracy, clear * 0.75);
   put(g, 15, "O");
-  assert.equal(g.player.accuracy, Math.round(clear * 0.75));
+  assert.equal(g.player.accuracy, clear * 0.75);
   assert.equal(g.player.cover.x, 10);
   g.player.position = point(9);
   assert.equal(g.player.cover.x, 15);

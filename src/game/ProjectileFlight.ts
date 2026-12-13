@@ -54,7 +54,6 @@ export class ProjectileFlight {
   }
 
   visualPosition() {
-    if (this.landed) return this.landed.point;
     return this.pulse.samples[this.checked];
   }
 

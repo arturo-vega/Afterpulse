@@ -186,12 +186,12 @@ test("hand grenade travels before landing and briefly bounces on the landing til
   assert.equal(game.explosions.bursts.length, 0);
 });
 
-test("one aim roll sends five pellets out together in a widening fan", (t) => {
+test("one sampled direction sends five pellets out together in a widening fan", (t) => {
   const game = armed("shotgun");
-  const roll = t.mock.method(Math, "random", () => 0.1);
+  const roll = t.mock.method(Math, "random", () => 0);
   game.player.target = { x: 18, y: 14 };
   game.action("KeyF");
-  assert.equal(roll.mock.callCount(), 1);
+  assert.equal(roll.mock.callCount(), 3);
   for (const rows of [
     [14, 14, 14, 14, 14],
     [13, 14, 14, 14, 15],

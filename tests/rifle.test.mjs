@@ -64,7 +64,7 @@ test("a short volley spends only the remaining rounds and keeps the last aim poi
   assert.equal(g.player.target, undefined);
   assert.equal(g.impact.message, "Sentry disabled.");
 
-  for (let i = 0; i < 8; i++) g.step();
+  for (let i = 0; i < 9; i++) g.step();
   assert.deepEqual(second.frame(g.tick), {
     point: { x: 54, y: 14 },
     impact: true,
@@ -176,7 +176,7 @@ test("movement and sustained strain limit aim even with full focus", () => {
   const walk = run(false);
   const sprint = run(true);
   assert.ok(walk.player.accuracy > 35 && walk.player.accuracy < 60);
-  assert.equal(sprint.player.accuracy, 0);
+  assert.ok(sprint.player.accuracy > 0 && sprint.player.accuracy < 1);
 
   for (let i = 0; i < 120; i++) sprint.step();
   const recovering = sprint.player.accuracy;
@@ -247,7 +247,7 @@ test("ejecting a partially used magazine needs room in the selected container", 
 
 test("white dots progress across the map and flash only at the collision tile", async (t) => {
   const { MapView } = await import("../src/render/MapView.ts");
-  t.mock.method(Math, "random", () => 0.1);
+  t.mock.method(Math, "random", () => 0);
   const g = start();
   g.player.position = { x: 25, y: 14 };
   g.player.target = { x: 26, y: 14 };
@@ -282,7 +282,7 @@ test("white dots progress across the map and flash only at the collision tile", 
     assert.deepEqual([y, w, h], [183, 4, 4]);
     previous = x;
   }
-  assert.equal(previous, (54 - 25 + 32) * 8 + 10);
+  assert.equal(previous, (53.5 - 25 + 32) * 8 + 10);
 });
 
 test("burst dots stagger independently and energy retains its instant trace", (t) => {
@@ -295,7 +295,7 @@ test("burst dots stagger independently and energy retains its instant trace", (t
   assert.equal(g.flash, 0);
   assert.ok(g.flights[0].frame(1));
   assert.equal(g.flights[1].frame(1), undefined);
-  assert.ok(g.flights[0].frame(2).point.x > g.flights[1].frame(2).point.x);
+  assert.ok(g.flights[0].frame(3).point.x > g.flights[1].frame(3).point.x);
 
   const energy = new Game();
   energy.action("KeyG");
@@ -324,6 +324,7 @@ test("crate damage follows the visible impact and the next shot passes the clear
   assert.deepEqual(first.frame(g.tick), { point, impact: true });
   assert.equal(g.hall.at(point).hp, 0);
   assert.equal(g.impact.message, "crate destroyed.");
+  g.step();
   g.step();
   assert.deepEqual(second.frame(g.tick), {
     point: { x: 12, y: 9 },
@@ -514,7 +515,7 @@ test("R smacks the fitted magazine on the map and in inventory without changing 
 
 test("angled shots stay on their original line after the cursor moves", async (t) => {
   const { MapView } = await import("../src/render/MapView.ts");
-  t.mock.method(Math, "random", () => 0.1);
+  t.mock.method(Math, "random", () => 0);
   const g = new Game();
   g.enemies = [];
   g.inventory.body.add(g.rifle);

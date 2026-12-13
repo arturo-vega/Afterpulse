@@ -1,4 +1,5 @@
-import { distance, same, type Point } from "../world/geometry.ts";
+import { actorRadius } from "./Aim.ts";
+import { same, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
 import type { Sentry } from "./Sentry.ts";
 
@@ -10,12 +11,22 @@ type Impact = "floor" | "ceiling" | "tile" | "reticle" | Sentry | Human;
 
 export class Pulse {
   readonly path: Point[] = [];
-  readonly samples: Point[] = [];
+  readonly samples: (Point & { z: number })[] = [];
   readonly frames: number[] = [];
   readonly impact: Impact;
   private game: Game;
   private coverHit?: Point;
-  private heights: number[] = [];
+  private origin: Point;
+  private direction: Direction;
+  private entries: number[] = [];
+  private surfaceTime: number;
+  private position(t: number) {
+    return {
+      x: this.origin.x + this.direction.dx * t,
+      y: this.origin.y + this.direction.dy * t,
+      z: this.direction.rise * t,
+    };
+  }
   private corners = new Map<number, [Point, Point]>();
 
   constructor(
@@ -25,21 +36,27 @@ export class Pulse {
       coverHit,
       direction,
       preview,
-      scattered,
+
       flight,
     }: {
       coverHit?: Point;
       direction?: Direction;
       preview?: boolean;
-      scattered?: boolean;
+
       flight?: boolean;
     } = {},
   ) {
     this.game = game;
     this.coverHit =
       coverHit ?? (game.hall.at(target).cover ? target : undefined);
-    const { dx, dy, rise } =
-      direction ?? Pulse.aim(game.player.position, target, scattered);
+    this.origin = { ...game.player.position };
+    this.direction = direction ?? {
+      dx: target.x - this.origin.x,
+      dy: target.y - this.origin.y,
+      rise: 0,
+    };
+    const { dx, dy, rise } = this.direction;
+    this.surfaceTime = rise ? 1 / Math.abs(rise) : Infinity;
 
     this.impact = this.travel(
       dx,
@@ -47,17 +64,17 @@ export class Pulse {
       rise,
       preview ? target : undefined,
       flight,
-      direction ? 3 : 4,
+      game.inventory.active?.definition.volley ? 3 : 4,
     );
   }
 
   static volley(
     game: Game,
     target: Point,
-    scattered: boolean,
+    direction: Direction,
     coverHit?: Point,
   ) {
-    const { dx, dy, rise } = Pulse.aim(game.player.position, target, scattered);
+    const { dx, dy, rise } = direction;
     return [-0.24, -0.12, 0, 0.12, 0.24].map(
       (offset) =>
         new Pulse(game, target, {
@@ -68,46 +85,39 @@ export class Pulse {
     );
   }
 
-  private static aim(
-    origin: Point,
-    target: Point,
-    scattered = false,
-  ): Direction {
-    let dx = target.x - origin.x;
-    let dy = target.y - origin.y;
-    let rise = 0;
-
-    if (scattered && (dx || dy)) {
-      const side = Math.random();
-      if (side < 0.5) {
-        rise = side < 0.25 ? -0.8 : 0.8;
-      } else {
-        const offset =
-          ((side < 0.75 ? -1 : 1) * 1.5) / distance(origin, target);
-        [dx, dy] = [dx - dy * offset, dy + dx * offset];
-      }
-    }
-
-    return { dx, dy, rise };
-  }
-
   collision(index: number, checkSurface = true) {
     const point = this.path[index];
     const corner = this.corners.get(index);
-    if (corner && corner.every((p) => this.game.hall.at(p).solid))
+    if (corner && corner.every((p) => this.game.hall.at(p).solid)) {
+      this.samples[index] = this.position(this.entries[index]);
       return { point: corner[0], impact: "tile" as const };
+    }
 
     const tile = this.game.hall.at(point);
     if (
       tile.solid ||
       (tile.cover && this.coverHit && same(point, this.coverHit))
-    )
+    ) {
+      this.samples[index] = this.position(this.entries[index]);
       return { point, impact: "tile" as const };
-    if (Math.abs(this.heights[index]) < 0.4) {
-      const enemy = this.game.enemies.find((e) => same(e.position, point));
-      if (enemy) return { point, impact: enemy };
-      const human = this.game.humans.find((h) => same(h.position, point));
-      if (human) return { point, impact: human };
+    }
+    const actor =
+      this.game.enemies.find((e) => same(e.position, point)) ??
+      this.game.humans.find((h) => same(h.position, point));
+    if (actor) {
+      const { dx, dy, rise } = this.direction;
+      const x = point.x - this.origin.x,
+        y = point.y - this.origin.y;
+      const speed2 = dx * dx + dy * dy + rise * rise;
+      const along = x * dx + y * dy;
+      const disc = along * along - speed2 * (x * x + y * y - actorRadius ** 2);
+      if (disc >= 0) {
+        const t = (along - Math.sqrt(disc)) / speed2;
+        if (t >= this.entries[index] && t <= this.surfaceTime) {
+          this.samples[index] = this.position(t);
+          return { point, impact: actor };
+        }
+      }
     }
 
     if (
@@ -142,8 +152,15 @@ export class Pulse {
       const nextY = (crossedY + 0.5) / Math.abs(dy);
       const time = Math.min(nextX, nextY);
       const height = rise * time;
-      if (height <= -1) return "floor";
-      if (height >= 1) return "ceiling";
+      if (Math.abs(height) >= 1) {
+        if (!this.path.length) {
+          this.path.push({ ...origin });
+          this.entries.push(0);
+          this.samples.push(this.position(this.surfaceTime));
+          this.frames.push(0);
+        }
+        return rise < 0 ? "floor" : "ceiling";
+      }
 
       if (nextX === nextY) {
         const horizontal = { x: x + stepX, y };
@@ -163,21 +180,19 @@ export class Pulse {
       const point = { x, y };
       if (!this.game.hall.contains(point)) return "reticle";
       this.path.push(point);
-      this.heights.push(height);
+      this.entries.push(time);
+      const exit = Math.min(
+        (crossedX + 0.5) / Math.abs(dx),
+        (crossedY + 0.5) / Math.abs(dy),
+        this.surfaceTime,
+      );
+      this.samples.push(
+        this.position(exit === this.surfaceTime ? exit : (time + exit) / 2),
+      );
       if (flight) {
         // group crossings by distance so distant walls never change the speed
         const frame = Math.max(0, Math.ceil((time * length - 1) / speed));
         this.frames[frame] = this.path.length - 1;
-        // keep the visual sample on the ray inside the crossed tile
-        const leave = Math.min(
-          (crossedX + 0.5) / Math.abs(dx),
-          (crossedY + 0.5) / Math.abs(dy),
-        );
-        const middle = (time + leave) / 2;
-        this.samples.push({
-          x: origin.x + dx * middle,
-          y: origin.y + dy * middle,
-        });
         if (
           this.game.hall.at(point).object?.definition.destructible === false &&
           this.game.hall.at(point).solid

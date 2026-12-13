@@ -229,7 +229,12 @@ test("aim dots cross unseen sentries and darkness without exposing either", () =
     getContext: () => ({
       strokeRect() {},
       fillRect(x, y, w, h) {
-        if (this.fillStyle === "#57e87a" && w === 2 && h === 2) dots.push(x);
+        if (
+          ["#599cff", "#57e87a"].includes(this.fillStyle) &&
+          w === 2 &&
+          h === 2
+        )
+          dots.push(x);
       },
     }),
   });
@@ -269,11 +274,18 @@ test("aim dots change color at 85, 60 and 35 percent along the same line", () =>
     }),
   });
   view.draw(game);
-  assert.deepEqual(dots, [
-    ...Array(4).fill("#599cff"),
-    ...Array(13).fill("#57e87a"),
-    ...Array(12).fill("#ffde54"),
-    ...Array(3).fill("#ff5555"),
-  ]);
-  assert.equal(game.player.accuracy, 30);
+  assert.equal(dots.length, 32);
+  for (let i = 0; i < 32; i++) {
+    const chance = game.player.accuracyAt(point(9 + i));
+    assert.equal(
+      dots[i],
+      chance >= 85
+        ? "#599cff"
+        : chance >= 60
+          ? "#57e87a"
+          : chance >= 35
+            ? "#ffde54"
+            : "#ff5555",
+    );
+  }
 });

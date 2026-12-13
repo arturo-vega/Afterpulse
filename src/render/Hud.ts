@@ -143,9 +143,9 @@ export class Hud extends Drawing {
 
     this.field(
       14,
-      "ACCURACY",
+      active?.definition.volley ? "CENTER PELLET" : "ACCURACY",
       player.target && !same(player.target, player.position)
-        ? player.accuracy + "%"
+        ? (player.accuracy < 0.1 ? "<0.1" : player.accuracy.toFixed(1)) + "%"
         : "--",
     );
 

@@ -1,3 +1,4 @@
+import { aimSpread, hitChance } from "./Aim.ts";
 import type { Fluid } from "../world/Fluids.ts";
 import type { Tile } from "../world/Tile.ts";
 import { type RelayHall } from "../world/RelayHall.ts";
@@ -51,27 +52,40 @@ export class Player {
   }
 
   get accuracy() {
-    return this.accuracyAt(this.target ?? this.position, this.cover);
+    return this.target
+      ? this.accuracyAt(this.target, this.cover)
+      : this.aimQuality;
   }
 
-  accuracyAt(point: Point, cover?: Tile) {
+  get aimQuality() {
     const strain = this.endurance.circulation.strain;
     const ceiling = 99 * (1 - this.movementPenalty) * (1 - 0.55 * strain);
     const base = this.inventory.active?.definition.accuracy ?? 85;
-    const range = distance(this.position, point);
-    const injury = Math.max(0, 4200 - this.blood) * 0.036;
-    const aim =
-      base + this.focus * 0.65 - range * 2 - this.stress * 0.35 - injury;
 
-    const accuracy = Math.max(
-      0,
+    const injury = Math.max(0, 4200 - this.blood) * 0.036;
+    const aim = base + this.focus * 0.65 - this.stress * 0.35 - injury;
+
+    return Math.max(
+      0.1,
       Math.round(
-        Math.min(ceiling, aim) - this.firingPenalty - this.health.pain * 0.4,
+        Math.min(ceiling, aim) -
+          this.firingPenalty -
+          this.health.pain * 0.4 -
+          Math.min(15, this.health.injury * 0.05),
       ),
     );
+  }
+
+  get spread() {
+    return aimSpread(this.aimQuality);
+  }
+
+  accuracyAt(point: Point, cover?: Tile) {
+    const range = distance(this.position, point);
+    const accuracy = hitChance(range, this.spread);
     if (!cover || range <= distance(this.position, cover)) return accuracy;
 
-    return Math.round(accuracy * (1 - cover.projectileBlock));
+    return accuracy * (1 - cover.projectileBlock);
   }
 
   disturbAim(amount: number) {

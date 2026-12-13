@@ -192,7 +192,19 @@ export class MapView extends Drawing {
       }
     }
 
-    if (game.flash) for (const p of game.trace) draw(p, "*", Gold);
+    if (game.flash && game.pulseTrace?.path === game.trace) {
+      for (const [i, tile] of game.trace.entries()) {
+        if (!this.inside(tile) || !sight.sees(tile)) continue;
+        const p = this.screen(game.pulseTrace.samples[i]);
+        this.rect(
+          Math.round(p.x * 8 + 11),
+          Math.round(p.y * 10 + 14),
+          2,
+          2,
+          Gold,
+        );
+      }
+    } else if (game.flash) for (const p of game.trace) draw(p, "*", Gold);
     for (const flight of game.flights) {
       const frame = flight.frame(game.tick);
       if (!frame) continue;
@@ -205,7 +217,11 @@ export class MapView extends Drawing {
             Math.round(dot.y * 10 + 14),
             2,
             2,
-            "#98b8c9",
+            position.z > 0.38
+              ? "#b2c9ff"
+              : position.z < -0.38
+                ? "#d59367"
+                : "#98b8c9",
           );
         }
       if (!this.inside(frame.point) || !sight.sees(frame.point)) continue;
