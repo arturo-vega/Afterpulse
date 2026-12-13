@@ -111,10 +111,10 @@ export class Human extends Player {
       this.nextMove = game.tick + 60 + Math.floor(Math.random() * 100);
     }
     if (!next) return;
-    game.hall.setDoor(next, true);
+    this.endurance.stride(fleeing, this.inventory.loadFactor);
+    if (game.hall.setDoor(next, true)) return;
     const from = this.position;
     this.position = next;
     leaveTrail(game.hall, this, from);
-    this.endurance.stride(fleeing, this.inventory.loadFactor);
   }
 }

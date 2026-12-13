@@ -37,6 +37,23 @@ export class InventoryView extends Drawing {
     this.rect(449, 18, 1, 507, Rule);
     this.rect(20, 535, 860, 1, Rule);
 
+    if (game.menu.pile) {
+      this.line(
+        game.menu.message ||
+          (game.menu.side === "pack"
+            ? "Choose an item to take."
+            : "Choose an item to put down."),
+        20,
+        552,
+        Gold,
+      );
+      this.line(
+        "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [?] DESCRIPTION   [ESC] CLOSE",
+        20,
+        580,
+      );
+      return;
+    }
     const selected = game.inventory[game.menu.side].items[game.menu.index];
     let hint = "Only gear on the body is ready for use.";
     if (selected?.kind === "magazine")
@@ -69,32 +86,44 @@ export class InventoryView extends Drawing {
     const container = inventory[side];
     const active = menu.side === side;
     const body = side === "body";
-    const title = body
-      ? "BODY / UNIFORM"
-      : inventory.ground
-        ? "RUCKSACK (GROUND)"
-        : "RUCKSACK (WORN)";
+    const pile = !body && menu.pile;
+    const title = pile
+      ? "GROUND / " + pile.x + "," + pile.y
+      : body
+        ? "BODY / UNIFORM"
+        : inventory.ground
+          ? "RUCKSACK (GROUND)"
+          : "RUCKSACK (WORN)";
     this.line((active ? "> " : "  ") + title, x, 22, active ? Bright : Dim);
 
-    if (!body && inventory.ground && !inventory.atPack(game.player.position)) {
+    if (
+      !pile &&
+      !body &&
+      inventory.ground &&
+      !inventory.atPack(game.player.position)
+    ) {
       this.line("Out of reach", x, 55, Dim);
       return;
     }
 
-    const mass = container.grams + (body ? 0 : inventory.packGrams);
-    this.right(kg(mass), x, 22);
-    this.line(
-      liters(container.volume) +
-        " / " +
-        liters(container.capacity) +
-        "    MAX ITEM " +
-        liters(container.maxItem),
-      x,
-      51,
-    );
+    if (!pile) {
+      const mass = container.grams + (body ? 0 : inventory.packGrams);
+      this.right(kg(mass), x, 22);
+      this.line(
+        liters(container.volume) +
+          " / " +
+          liters(container.capacity) +
+          "    MAX ITEM " +
+          liters(container.maxItem),
+        x,
+        51,
+      );
+    }
     this.rect(x, 78, 412, 1, Rule);
 
-    const items = container.items;
+    const items = pile
+      ? game.dropsAt(pile).map((d) => d.item)
+      : container.items;
     const start = active ? Math.max(0, menu.index - visibleRows + 1) : 0;
     if (!items.length) this.line("(empty)", x, 98, Dim);
 
@@ -118,8 +147,9 @@ export class InventoryView extends Drawing {
         items.length +
         "    ITEM " +
         liters(selected.volume) +
-        "    FREE " +
-        liters(container.capacity - container.volume),
+        (pile
+          ? ""
+          : "    FREE " + liters(container.capacity - container.volume)),
       x,
       508,
       Dim,

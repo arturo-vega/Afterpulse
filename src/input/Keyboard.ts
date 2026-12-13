@@ -62,7 +62,8 @@ export class Keyboard {
       Math.sign(y),
       this.game.player.target ? freeAim : this.game.sprintSelected,
     );
-    if (this.game.player.target)
+    if (this.game.examine) this.repeat = 3;
+    else if (this.game.player.target)
       this.repeat = this.game.targeting.tracking ? 8 : 3;
   }
 
@@ -98,7 +99,11 @@ export class Keyboard {
       return;
     }
 
-    if (this.game.menu.open || this.game.medical.open) {
+    if (
+      this.game.menu.open ||
+      this.game.medical.open ||
+      this.game.adjacentPickup
+    ) {
       this.game.action(code);
       return;
     }
@@ -107,13 +112,18 @@ export class Keyboard {
       if (this.shiftToggle)
         this.game.sprintSelected = !this.game.sprintSelected;
       this.shiftToggle = undefined;
-      return this.game.action(
+      const moving = this.game.player.endurance.moving;
+      this.game.action(
         code === "KeyG"
-          ? "Grenade"
+          ? "AdjacentPickup"
           : code === "KeyO"
             ? "OpenDoor"
             : "CloseDoor",
       );
+      if (code === "KeyG") this.reset();
+      if (code === "KeyO" && !moving && this.game.player.endurance.moving)
+        this.finishStride();
+      return;
     }
     this.shiftToggle = undefined;
 
@@ -135,12 +145,11 @@ export class Keyboard {
     }
 
     if (direction(code)) {
-      if (firstDirection && !this.game.player.target) {
+      if (firstDirection && !this.game.player.target && !this.game.examine) {
         // a new press can finish the last partial stride of a held walk
         this.finishStride();
-        const before = this.game.player.position;
         this.walk();
-        this.tapPending = this.game.player.position !== before;
+        this.tapPending = this.game.player.endurance.moving;
       } else if (this.repeat <= 0) this.walk();
       return;
     }

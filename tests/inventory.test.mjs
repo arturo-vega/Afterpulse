@@ -244,3 +244,84 @@ test("inventory flashes on incoming fire, prioritizes hits and fades out", async
   renderer.draw(game);
   assert.equal(flashes.length, 3);
 });
+
+test("examine and adjacent ground transfer work from the keyboard without moving or firing", async (t) => {
+  const { Keyboard } = await import("../src/input/Keyboard.ts");
+  globalThis.window = {};
+  t.after(() => delete globalThis.window);
+  const input = new Keyboard();
+  const g = input.game;
+  const down = (code) => window.onkeydown({ code, preventDefault() {} });
+  const up = (code) => window.onkeyup({ code });
+  const tap = (code) => {
+    down(code);
+    up(code);
+  };
+  const start = { ...g.player.position };
+  const east = { x: start.x + 1, y: start.y };
+  const extra = patch();
+  g.items.push({ ...east, item: extra });
+  tap("KeyX");
+  tap("ArrowRight");
+  assert.deepEqual(g.examine, east);
+  assert.match(g.observation(east), /rifle.*other items/);
+  tap("KeyF");
+  assert.equal(g.player.target, undefined);
+  tap("Escape");
+  down("ShiftLeft");
+  tap("KeyG");
+  up("ShiftLeft");
+  tap("ArrowRight");
+  assert.deepEqual(g.menu.pile, east);
+  tap("ArrowDown");
+  tap("Enter");
+  assert.ok(g.inventory.body.items.includes(extra));
+  assert.deepEqual(
+    g.dropsAt(east).map((d) => d.item),
+    [g.rifle],
+  );
+  tap("Enter");
+  tap("Escape");
+  assert.equal(g.inventory.active, g.rifle);
+  assert.deepEqual(g.player.position, start);
+  assert.equal(g.sprintSelected, false);
+});
+
+test("walking onto a pile announces it and G lets the player choose a specific item", () => {
+  const g = new Game();
+  const p = { x: 9, y: 14 };
+  const extra = cell();
+  g.items.push({ ...p, item: extra });
+  g.move(1, 0);
+  assert.match(g.logs[0], /rifle.*other items here/);
+  press(g, "KeyG", "ArrowDown", "Enter");
+  assert.ok(g.inventory.body.items.includes(extra));
+  assert.deepEqual(
+    g.dropsAt(p).map((d) => d.item),
+    [g.rifle],
+  );
+});
+
+test("Shift+G on the center tile uses normal pickup and pile transfer", async (t) => {
+  const { Keyboard } = await import("../src/input/Keyboard.ts");
+  globalThis.window = {};
+  t.after(() => delete globalThis.window);
+  const input = new Keyboard();
+  const down = (code) => window.onkeydown({ code, preventDefault() {} });
+  const up = (code) => window.onkeyup({ code });
+  const here = (code) => {
+    down("ShiftLeft");
+    down("KeyG");
+    up("KeyG");
+    up("ShiftLeft");
+    down(code);
+    up(code);
+  };
+  here("Numpad5");
+  assert.equal(input.game.inventory.active, input.game.caster);
+  const p = input.game.player.position;
+  input.game.items.push({ ...p, item: patch() }, { ...p, item: cell() });
+  here("Enter");
+  assert.deepEqual(input.game.menu.pile, p);
+  assert.equal(input.game.system.open, false);
+});

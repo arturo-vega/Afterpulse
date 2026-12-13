@@ -55,6 +55,12 @@ test("debug level loads are fresh and both Shift door commands preserve sprint s
   tap("KeyC");
   up("ShiftLeft");
   assert.ok(door.blocked && door.solid && door.opaque);
+  const manualOpenTicks = g.tick;
+  assert.ok(manualOpenTicks > 0);
+  tap("ArrowRight");
+  assert.deepEqual(g.player.position, { x: 17, y: 24 });
+  assert.equal(door.object.open, true);
+  assert.ok(g.tick > manualOpenTicks);
   tap("ArrowRight");
   assert.deepEqual(g.player.position, entrance);
   g.action("CloseDoor");
@@ -123,6 +129,14 @@ test("a wounded dancer bleeds, sprints through a door and tires", (t) => {
   assert.match(g.impact.message, /hit in the head/);
   assert.ok(g.hall.at({ x: 43, y: 24 }).amount("blood") > 0);
   assert.ok(g.hall.at({ x: 44, y: 24 }).object.open);
+  assert.deepEqual(human.position, { x: 43, y: 24 });
+  const strideTicks = Math.ceil((20 / speed) * human.inventory.loadFactor);
+  for (let i = 1; i < strideTicks; i++) {
+    g.step();
+    assert.deepEqual(human.position, { x: 43, y: 24 });
+  }
+  g.step();
+  assert.deepEqual(human.position, { x: 44, y: 24 });
   for (let i = 0; i < 20; i++) g.step();
   assert.ok(distance(human.position, g.player.position) > 3);
   assert.ok(human.endurance.speed(true, 1) < speed);
@@ -146,4 +160,23 @@ test("music leaves dancers calm, visible dancers emote and club lighting cycles"
   g.explosions.queue(g.tick, { x: 25, y: 17 });
   g.step();
   assert.ok(g.humans.some((h) => h.state === "frightened"));
+});
+
+test("opening and entering cost exactly two normal strides at either pace", () => {
+  for (const sprint of [false, true]) {
+    const doors = club(),
+      floor = club();
+    doors.player.position = { x: 17, y: 24 };
+    floor.player.position = { x: 14, y: 24 };
+    for (let step = 0; step < 2; step++) {
+      for (const game of [doors, floor]) {
+        game.move(1, 0, sprint);
+        assert.ok(game.player.endurance.moving);
+        game.move(1, 0, sprint);
+        while (game.player.endurance.moving) game.step();
+      }
+      assert.equal(doors.tick, floor.tick);
+      assert.deepEqual(doors.player.position, { x: 17 + step, y: 24 });
+    }
+  }
 });

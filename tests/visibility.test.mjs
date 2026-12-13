@@ -289,3 +289,61 @@ test("aim dots change color at 85, 60 and 35 percent along the same line", () =>
     );
   }
 });
+
+test("panel light spills one level per neighbor, including diagonals, and fades with its phase", () => {
+  const { hall } = dark();
+  const panel = hall.at(point(8));
+  panel.floor.material = "light panel";
+  const sight = new Visibility(hall);
+  sight.update(panel, 12);
+  assert.deepEqual(
+    [8, 9, 10, 11, 12].map((x) => sight.level(point(x))),
+    [4, 3, 2, 1, 0],
+  );
+  assert.equal(sight.level({ x: 9, y: 15 }), 3);
+  sight.update(panel, 24);
+  assert.equal(sight.level(point(9)), 0);
+});
+
+test("a flash spills through an open door, stops at closed doors and sealed corners, and expires", () => {
+  const { hall, sight } = dark();
+  const source = point(8);
+  for (let y = 10; y <= 18; y++) hall.place({ x: 9, y }, y === 14 ? "D" : "#");
+  sight.flash([source], 1, 2);
+  sight.update(source, 0);
+  assert.equal(sight.level(point(9)), 3);
+  assert.equal(sight.level(point(10)), 0);
+  hall.setDoor(point(9), true);
+  sight.update(source, 1);
+  assert.equal(sight.level(point(10)), 2);
+  assert.equal(sight.highlight(point(10)), 2);
+  sight.update(source, 3);
+  assert.equal(sight.level(point(10)), 0);
+  hall.setDoor(point(9), false);
+  hall.place({ x: 8, y: 15 }, "#");
+  hall.destroy({ x: 9, y: 15 });
+  sight.flash([source], 1, 4);
+  sight.update(source, 4);
+  assert.ok(sight.level({ x: 9, y: 15 }) < 3);
+});
+
+test("all eight neighboring tiles are visible even in a dark enclosed corner", () => {
+  const { hall, sight, player } = dark();
+  const { x, y } = player.position;
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ])
+    hall.place({ x: x + dx, y: y + dy }, "#");
+  sight.update(player.position, 0);
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const p = { x: x + dx, y: y + dy };
+      assert.equal(sight.level(p), 0);
+      assert.ok(sight.sees(p));
+      assert.equal(sight.remembered(p), hall.at(p).glyph);
+    }
+  assert.equal(sight.sees({ x: x + 2, y }), false);
+});

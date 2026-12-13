@@ -40,7 +40,12 @@ export class Acoustics {
         if (field[i] !== level) continue;
         for (const j of [i - 1, i + 1, i - Width, i + Width]) {
           const tile = this.hall.tiles[j];
-          if (!tile || Math.abs(tile.x - this.hall.tiles[i].x) > 1) continue;
+          if (
+            !tile ||
+            tile.vacuum ||
+            Math.abs(tile.x - this.hall.tiles[i].x) > 1
+          )
+            continue;
           const loss = tile.opaque
             ? tile.object?.definition.door
               ? 17

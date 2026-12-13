@@ -1,3 +1,6 @@
+import { descriptions } from "../inventory/descriptions.ts";
+import { direction } from "../input/bindings.ts";
+import { inView } from "../world/Viewport.ts";
 import { shotDirection } from "./Aim.ts";
 import { panelPhase } from "../world/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
@@ -42,6 +45,17 @@ export class Game {
   readonly targeting = new Targeting(this);
   notice?: { message: string; until: number };
   impact?: { message: string; until: number };
+  examine?: Point;
+  objective?: Item;
+  get carryingObjective() {
+    const item = this.objective;
+    return (
+      !!item &&
+      (this.inventory.body.items.includes(item) ||
+        (!this.inventory.ground && this.inventory.pack.items.includes(item)))
+    );
+  }
+  adjacentPickup = false;
   tick = 0;
   sprintSelected = false;
   logs: string[] = [];
@@ -115,6 +129,13 @@ export class Game {
     if (this.menu.open || this.medical.open || this.player.endurance.collapsed)
       return;
 
+    if (this.adjacentPickup) return;
+    if (this.examine) {
+      const next = { x: this.examine.x + dx, y: this.examine.y + dy };
+      if (this.hall.contains(next) && inView(this.player.position, next))
+        this.examine = next;
+      return;
+    }
     if (this.player.target)
       return this.targeting.select({ x: dx, y: dy }, sprint);
 
@@ -128,16 +149,92 @@ export class Game {
     if (this.player.endurance.moving || (!dx && !dy)) return;
     if (this.occupied(p)) return;
     if (!this.hall.canMove(a, p, true)) return;
-    this.hall.setDoor(p, true);
+    this.player.endurance.stride(sprint, this.inventory.loadFactor);
+    if (this.hall.setDoor(p, true)) {
+      this.refreshSight();
+      return this.log("Door opened.");
+    }
 
     if (sprint) this.log(this.player.health.breakBandages(0.08));
     this.player.position = p;
+    const pile = this.pileSummary(p);
+    if (pile) this.log(pile);
     leaveTrail(this.hall, this.player, a);
     this.acoustics.emit(p, sprint ? 12 : 5, this.tick);
     this.sound("step", 0, sprint ? 1 : 0.7);
     this.refreshSight();
-    this.player.endurance.stride(sprint, this.inventory.loadFactor);
-    if (same(p, this.hall.exit)) this.end = "EXTRACTED";
+    if (same(p, this.hall.exit)) {
+      if (!this.objective || this.carryingObjective) this.end = "EXTRACTED";
+      else
+        this.log(
+          "Airlock secured. Bring back the flight recorder from the bridge.",
+        );
+    }
+  }
+
+  dropsAt(p: Point) {
+    return this.items.filter((drop) => same(drop, p));
+  }
+
+  pileSummary(p: Point) {
+    const drops = this.dropsAt(p);
+    if (drops.length < 2) return;
+    const item = drops[0].item;
+    if (item.kind === "shells" || item.kind === "ammo")
+      return "There are " + item.name + " and other items here.";
+    return "There is a " + item.name + " and other items here.";
+  }
+
+  observation(p: Point) {
+    if (!this.sight.sees(p)) return "This tile is out of sight.";
+    const tile = this.hall.at(p);
+    const actor = [...this.humans, ...this.enemies].find((a) =>
+      same(a.position, p),
+    );
+    if (actor)
+      return (
+        actor.name +
+        (actor instanceof Human
+          ? " is " + actor.state + "."
+          : " is standing here.")
+      );
+    const object = tile.object;
+    if (object) {
+      const def = object.definition;
+      const state = def.door
+        ? object.open
+          ? "Open"
+          : "Closed"
+        : def.lightSource
+          ? object.light
+            ? "Lit"
+            : "Unlit"
+          : object.hp < def.maxHp
+            ? "Damaged"
+            : "";
+      return (
+        [state, def.material, def.name.toLowerCase()]
+          .filter(Boolean)
+          .join(" ") +
+        ". " +
+        (tile.blocked ? "Blocks movement." : "You can walk here.")
+      );
+    }
+    const drops = this.dropsAt(p);
+    if (drops.length)
+      return (
+        this.pileSummary(p) ??
+        drops[0].item.name + ". " + (descriptions[drops[0].item.name] ?? "")
+      );
+    if (this.inventory.atPack(p)) return "A rucksack lies here.";
+    if (same(this.hall.exit, p))
+      return this.objective
+        ? "Your secured boarding airlock."
+        : "The exit airlock.";
+    if (tile.room) return tile.room + " deck.";
+    return tile.floor.material === "light panel"
+      ? "A lit dance-floor panel."
+      : "A stretch of " + tile.floor.material + " floor.";
   }
 
   occupied(p: Point) {
@@ -167,6 +264,11 @@ export class Game {
     const door = doors.sort((a, b) => range(a) - range(b))[0];
     if (!door) return this.log("No matching door in reach.");
     if (!open && this.occupied(door)) return this.log("Doorway occupied.");
+    if (open) {
+      const { endurance } = this.player;
+      if (endurance.moving || endurance.collapsed) return;
+      endurance.stride(this.sprintSelected, this.inventory.loadFactor);
+    }
     this.hall.setDoor(door, open);
     this.refreshSight();
     this.log(open ? "Door opened." : "Door closed.");
@@ -182,7 +284,13 @@ export class Game {
 
   action(key: string) {
     if (this.system.open) return this.system.input(this, key);
-    if (key === "Enter" && !this.menu.open && !this.medical.open && !this.end)
+    if (
+      key === "Enter" &&
+      !this.adjacentPickup &&
+      !this.menu.open &&
+      !this.medical.open &&
+      !this.end
+    )
       return this.system.show();
     if (key !== "KeyU" && key !== "KeyR") return this.handle(key);
 
@@ -197,8 +305,29 @@ export class Game {
     if (selected.magazine) this.sound("insert");
   }
 
-  private handle(key: string) {
+  private handle(key: string): void {
     if (this.end) return;
+    if (this.adjacentPickup) {
+      this.adjacentPickup = false;
+      if (["Space", "KeyG", "Enter"].includes(key)) return this.handle("KeyG");
+      const d = direction(key);
+      if (!d) return;
+      const p = {
+        x: this.player.position.x + d[0],
+        y: this.player.position.y + d[1],
+      };
+      if (
+        !this.hall.contains(p) ||
+        !this.hall.clear(this.player.position, p) ||
+        !this.dropsAt(p).length
+      )
+        return this.log("No reachable items there.");
+      return this.menu.showPile(p);
+    }
+    if (this.examine) {
+      if (key === "Escape" || key === "KeyX") this.examine = undefined;
+      return;
+    }
     if (this.medical.open) return this.log(this.medical.input(key));
 
     if (key === "KeyM") {
@@ -222,6 +351,8 @@ export class Game {
     }
 
     const position = this.player.position;
+    if (this.menu.open && this.menu.pile)
+      return this.pileInput(key, this.menu.pile);
     if (key === "Slash" || key === "NumpadDivide") {
       this.menu.message = "";
       this.log(this.inventory.wear(position));
@@ -236,6 +367,20 @@ export class Game {
         return;
       }
       return this.menu.input(key, position, this.dropOverflow, this.sound);
+    }
+
+    if (
+      key === "KeyX" ||
+      key === "AdjacentPickup" ||
+      (key === "KeyG" && this.dropsAt(position).length > 1)
+    ) {
+      this.explosions.ready = false;
+      this.player.target = undefined;
+      this.player.focus = 0;
+      if (key === "KeyX") this.examine = { ...position };
+      else if (key === "AdjacentPickup") this.adjacentPickup = true;
+      else this.menu.showPile(position);
+      return;
     }
 
     if (key === "OpenDoor" || key === "CloseDoor")
@@ -257,7 +402,7 @@ export class Game {
 
     if (key === "KeyG" && this.items.some((item) => same(position, item)))
       return this.collect();
-    if (key === "KeyG" || key === "Grenade")
+    if (key === "KeyG" || key === "Grenade" || key === "KeyN")
       return this.explosions.prepare(this);
 
     const trigger = key === "KeyF";
@@ -282,34 +427,73 @@ export class Game {
     return weapon.input(key, this, this.dropOverflow);
   }
 
-  private collect() {
-    const { position } = this.player;
+  private take(drop: Point & { item: Item }) {
     const { body, pack, ground } = this.inventory;
-    const canPack = !ground || this.inventory.atPack(position);
-    let message = "Nothing here.";
-
-    for (const drop of this.items) {
-      if (!same(drop, position)) continue;
-
-      const { item } = drop;
-      const error = body.add(item);
-      if (error && (!canPack || pack.add(item))) {
-        message = error;
-        continue;
-      }
-
-      this.items.splice(this.items.indexOf(drop), 1);
-      if (!error && item.kind === "gun") this.inventory.equip(item);
-      message = error
-        ? "Packed " + item.name + "."
-        : "Collected " +
-          item.name +
-          (item.kind === "gun" ? ". F to aim." : ".");
-      break;
+    const item = drop.item;
+    const bodyError = body.add(item);
+    if (bodyError) {
+      if (ground && !this.inventory.atPack(this.player.position))
+        return bodyError;
+      const packError = pack.add(item);
+      if (packError) return packError;
     }
+    this.items.splice(this.items.indexOf(drop), 1);
+    if (!bodyError && item.kind === "gun") this.inventory.equip(item);
+    return (bodyError ? "Packed " : "Collected ") + item.name + ".";
+  }
 
+  private collect() {
+    let message = "Nothing here.";
+    for (const drop of this.dropsAt(this.player.position)) {
+      message = this.take(drop);
+      if (!this.items.includes(drop)) break;
+    }
     if (this.menu.open) this.menu.message = message;
     this.log(message);
+  }
+
+  private pileInput(key: string, p: Point) {
+    const menu = this.menu;
+    if (key === "Escape" || key === "KeyI") {
+      menu.open = false;
+      menu.pile = undefined;
+      return;
+    }
+    if (key === "Tab" || key === "ArrowLeft" || key === "ArrowRight") {
+      menu.side =
+        key === "ArrowLeft" || (key === "Tab" && menu.side === "pack")
+          ? "body"
+          : "pack";
+      menu.index = 0;
+      menu.message = "";
+      return;
+    }
+    const drops = this.dropsAt(p);
+    const taking = menu.side === "pack";
+    const items = taking ? drops.map((d) => d.item) : this.inventory.body.items;
+    const d = direction(key);
+    if (d) {
+      menu.index = Math.max(0, Math.min(items.length - 1, menu.index + d[1]));
+      menu.message = "";
+      return;
+    }
+    const item = items[menu.index];
+    if (!item) return;
+    if (key === "Inspect") {
+      menu.message = descriptions[item.name] ?? item.name;
+      return;
+    }
+    if (!["Enter", "KeyT", "KeyG"].includes(key)) return;
+    if (taking) menu.message = this.take(drops[menu.index]);
+    else {
+      this.inventory.body.remove(item);
+      this.items.push({ ...p, item });
+      menu.message = "Dropped " + item.name + ".";
+    }
+    const remaining = taking
+      ? this.dropsAt(p).length
+      : this.inventory.body.items.length;
+    menu.index = Math.max(0, Math.min(menu.index, remaining - 1));
   }
 
   private fire() {

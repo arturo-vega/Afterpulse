@@ -3,7 +3,7 @@ import { MedicalView } from "./MedicalView.ts";
 import { halfWidth, halfHeight } from "../world/Viewport.ts";
 import { InventoryView } from "./InventoryView.ts";
 import type { Game } from "../game/Game.ts";
-import { Drawing, Black, Rule } from "./Drawing.ts";
+import { Drawing, Black, Rule, Gold, Bright } from "./Drawing.ts";
 import { MapView } from "./MapView.ts";
 import { Hud } from "./Hud.ts";
 
@@ -34,6 +34,26 @@ export class Renderer extends Drawing {
     this.ink.setTransform(screen.width / 1280, 0, 0, screen.height / 720, 0, 0);
   };
 
+  private examine(game: Game) {
+    const p = game.examine!;
+    const text = game.observation(p);
+    this.ink.font = "14px Consolas, monospace";
+    this.ink.textAlign = "left";
+    this.ink.textBaseline = "top";
+    const width = Math.min(
+      866,
+      Math.max(224, this.ink.measureText(text).width + 30),
+    );
+    const y = p.y > game.player.position.y ? 16 : 520;
+    this.rect(16, y, width, 66, Rule);
+    this.rect(17, y + 1, width - 2, 64, Black);
+    this.rect(16, y, 3, 66, Gold);
+    this.ink.fillStyle = Gold;
+    this.ink.fillText("EXAMINE   " + p.x + ", " + p.y, 30, y + 10);
+    this.ink.fillStyle = Bright;
+    this.ink.fillText(text, 30, y + 36, width - 28);
+  }
+
   draw(game: Game) {
     this.rect(0, 0, 1280, 720, Black);
     this.rect(904, 0, 1, 720, Rule);
@@ -50,6 +70,7 @@ export class Renderer extends Drawing {
       );
       this.map.draw(game);
       this.ink.restore();
+      if (game.examine && !game.system.open) this.examine(game);
     }
 
     this.hud.draw(game);

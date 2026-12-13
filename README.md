@@ -63,13 +63,17 @@ The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east
 
 ## Debug levels
 
-Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Dance Club** or **Relay Hall** and press Enter to start a fresh run. Restart reloads the current level.
+Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Dance Club**, **Relay Hall**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
 
 In the club, walk east from the hallway to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
+
+The procedural starship starts at the boarding collar after the drill has sealed the breach. Explore the small compartments and branching service passages, collect the flight recorder on the bridge with G, and carry it back to the boarding airlock. Each run grows a new network of furnished rooms, with the bridge at the end of a long branch. The hull separates pressurized decks from exterior vacuum.
 
 To add a level, register its name, layout builder and population function in `src/game/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and gear. Registered levels appear in the debug menu.
 
 ## Exploration
+
+Press X to examine the map. Move the cursor with the direction keys to read about visible actors, objects, loose gear, and terrain. Press X or Escape to return.
 
 Tap a direction to move immediately. Releasing it advances the remaining travel time for that tile, including enemy turns, bleeding and countdowns. Hold a direction for continuous movement in real time. Diagonal and cardinal steps take the same time. Sprinting, carried weight and fatigue affect the duration of each stride.
 
@@ -79,7 +83,7 @@ Visibility depends on light at the destination. A clear line through darkness st
 
 ## Additional game controls
 
-- G picks up nearby gear on your tile or readies a carried hand grenade on an empty tile. Shift+G readies one over loot. Move the reticle, then press F to throw. Escape cancels. The two-second countdown keeps running in inventory.
+- G picks up a single item, opens a transfer list for a pile, or readies a carried hand grenade on an empty tile. Shift+G followed by a direction opens the ground list for that adjacent tile. Choose your own tile with Numpad 5, Space, Enter or G to perform the normal G action. Use Up/Down and Enter to take items, Tab to switch sides, and Escape to close. N readies a grenade over loot. Move the reticle, then press F to throw. Escape cancels. The two-second countdown keeps running in inventory.
 - T toggles the rifle's launcher mode. The HUD shows the payload state. R loads a carried rifle grenade. Impacts within five tiles produce a thump. More distant impacts start a 0.3-second countdown on landing. Terrain changes on detonation.
 - The shotgun starts west of the player, with shells one tile south of it. V toggles pump and semi-auto. R adds one shell to the tube. C cycles the chamber and U empties it. Ejected shells appear on the map.
 

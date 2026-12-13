@@ -30,9 +30,14 @@ export class Sentry {
     if (tick % 14) return;
 
     const next = ray(this.position, player.position)[0];
-    if (!next || !hall.canMove(this.position, next) || game.occupied(next))
+    if (
+      !next ||
+      !hall.canMove(this.position, next, true) ||
+      game.occupied(next)
+    )
       return;
 
+    if (hall.setDoor(next, true)) return;
     this.position = next;
   }
 

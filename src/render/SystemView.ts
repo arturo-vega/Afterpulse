@@ -22,8 +22,8 @@ export class SystemView extends Drawing {
     this.panel(866, 536, "KEYBINDS");
     this.rect(452, 97, 1, 416, Rule);
     help.forEach(([key, description, shift], i) => {
-      const x = i < 15 ? 40 : 472;
-      const y = 100 + (i % 15) * 28;
+      const x = i < 16 ? 40 : 472;
+      const y = 100 + (i % 16) * 26;
       this.line(
         shift ? "SHIFT + " + keyLabel(key) : keyLabel(key),
         x,
@@ -104,9 +104,12 @@ export class SystemView extends Drawing {
       ),
     );
     this.rect(256, 134, 392, 1, Rule);
-    debug.rows.forEach((name, i) =>
-      this.row(name, 256, 150 + i * 25, 392, i === debug.index),
-    );
+    const first = Math.max(0, debug.index - 12);
+    debug.rows
+      .slice(first, first + 13)
+      .forEach((name, i) =>
+        this.row(name, 256, 150 + i * 25, 392, first + i === debug.index),
+      );
     this.line(
       debug.message ||
         (debug.tab === 3

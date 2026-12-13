@@ -146,7 +146,12 @@ export class DebugMenu {
       game.enemies.splice(game.enemies.indexOf(enemy), 1);
       return "Enemy removed";
     }
-    if (game.occupied(p) || same(p, game.hall.exit) || game.hall.at(p).object)
+    if (
+      game.hall.at(p).vacuum ||
+      game.occupied(p) ||
+      same(p, game.hall.exit) ||
+      game.hall.at(p).object
+    )
       return "Occupied";
     if (this.tab === 1) {
       if (game.items.some((i) => same(i, p)) || game.inventory.atPack(p))

@@ -11,5 +11,6 @@ export const descriptions: Record<string, string> = {
   "Rifle grenade": "A payload for the rifle's launcher.",
   "Hand grenade": "A hand-thrown device with a timed fuse.",
   "Relay battery": "A heavy battery from the relay station.",
+  "Flight recorder": "The ship’s sealed record of its last voyage.",
   "Field kit": "A bundle of field supplies.",
 };

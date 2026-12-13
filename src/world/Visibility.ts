@@ -17,6 +17,7 @@ const index = (p: Point) => p.y * Width + p.x;
 export class Visibility {
   private hall: RelayHall;
   private base = new Uint8Array(Width * Height);
+  private ambient = this.base.slice();
   private light = this.base.slice();
   private glow = this.base.slice();
   private visible = new Uint8Array(Width * Height);
@@ -84,6 +85,20 @@ export class Visibility {
       }
     }
 
+    if (changed || beat !== this.beat) {
+      this.ambient.set(this.base);
+      if (this.hasPanels) {
+        for (const tile of this.hall.tiles) {
+          if (tile.floor.material !== "light panel") continue;
+          const i = index(tile);
+          this.ambient[i] = Math.max(
+            this.ambient[i],
+            panelPhase(tile.x, tile.y, tick) + 1,
+          );
+        }
+      }
+      this.spill(this.ambient);
+    }
     this.beat = beat;
     this.observer = { ...origin };
     this.flashes = this.flashes.filter((f) => f.until >= tick);
@@ -93,16 +108,16 @@ export class Visibility {
         this.shine(this.glow, point, flash.radius);
     }
 
+    if (this.flashes.length) this.spill(this.glow);
     for (const tile of this.hall.tiles) {
       const i = index(tile);
-      const panel =
-        tile.floor.material === "light panel"
-          ? panelPhase(tile.x, tile.y, tick) + 1
-          : 0;
-      this.light[i] = Math.max(this.base[i], this.glow[i], panel);
+      this.light[i] = Math.max(this.ambient[i], this.glow[i]);
+      const adjacent =
+        Math.abs(tile.x - origin.x) <= 1 && Math.abs(tile.y - origin.y) <= 1;
       if (
-        distance(origin, tile) > reach[this.level(tile)] ||
-        !this.hall.clear(origin, tile)
+        !adjacent &&
+        (distance(origin, tile) > reach[this.level(tile)] ||
+          !this.hall.clear(origin, tile))
       ) {
         if (this.visible[i] && tile.stains)
           this.stainMemory.set(i, new Map(tile.stains));
@@ -119,6 +134,31 @@ export class Visibility {
     if (same(tile, this.hall.exit)) return ">";
     if (tile.object?.definition.lightSource && !tile.object.light) return "-";
     return tile.glyph;
+  }
+
+  private spill(buffer: Uint8Array) {
+    // Descending passes let newly lit tiles carry the next, weaker level.
+    for (let level = levels.length - 1; level >= 2; level--) {
+      for (const source of this.hall.tiles) {
+        if (buffer[index(source)] !== level || source.opaque) continue;
+        for (
+          let y = Math.max(0, source.y - 1);
+          y <= Math.min(Height - 1, source.y + 1);
+          y++
+        ) {
+          for (
+            let x = Math.max(0, source.x - 1);
+            x <= Math.min(Width - 1, source.x + 1);
+            x++
+          ) {
+            const i = y * Width + x;
+            if (buffer[i] >= level - 1) continue;
+            if (this.hall.clear(source, this.hall.tiles[i]))
+              buffer[i] = level - 1;
+          }
+        }
+      }
+    }
   }
 
   private shine(buffer: Uint8Array, source: Point, radius: number) {

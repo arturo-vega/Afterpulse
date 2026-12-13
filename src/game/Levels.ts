@@ -1,6 +1,7 @@
 import type { Game } from "./Game.ts";
 import { Sentry } from "./Sentry.ts";
 import { Human } from "./Human.ts";
+import { starshipLayout } from "../world/Starship.ts";
 import { relayLayout, clubLayout } from "../world/Layouts.ts";
 import {
   grenade,
@@ -13,6 +14,11 @@ import {
 export const maps = {
   relay: { name: "Relay Hall", layout: relayLayout, populate: populateRelay },
   club: { name: "Dance Club", layout: clubLayout, populate: populateClub },
+  ship: {
+    name: "Procedural Starship",
+    layout: starshipLayout,
+    populate: populateShip,
+  },
 };
 export type LevelId = keyof typeof maps;
 function populateRelay(game: Game) {
@@ -75,4 +81,27 @@ function populateClub(game: Game) {
     game.humans.push(new Human(game.hall, { x, y }));
   game.log("Dance Club. Music spills into the hall from the east.");
   game.log("G picks up the rifle. Walk into a door to open it.");
+}
+
+function populateShip(game: Game) {
+  game.player.position = { ...game.hall.exit };
+  const bridge = game.hall.tiles.filter(
+    (t) => t.room === "Bridge" && !t.object,
+  );
+  const berth = bridge[Math.floor(bridge.length * 0.7)];
+  game.objective = {
+    kind: "cargo",
+    name: "Flight recorder",
+    symbol: "B",
+    grams: 1800,
+    volume: 1200,
+  };
+  game.items.push(
+    { ...game.hall.exit, item: game.rifle },
+    { x: berth.x, y: berth.y, item: game.objective },
+  );
+  game.log("Boarding drill retracted. Landing collar sealed to the hull.");
+  game.log(
+    "Retrieve the flight recorder from the bridge and return to this airlock.",
+  );
 }

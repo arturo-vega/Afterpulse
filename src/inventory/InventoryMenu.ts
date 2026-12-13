@@ -5,6 +5,7 @@ import type { Inventory } from "./Inventory.ts";
 import type { Point } from "../world/geometry.ts";
 
 export class InventoryMenu {
+  pile?: Point;
   open = false;
   side: "body" | "pack" = "body";
   index = 0;
@@ -15,7 +16,13 @@ export class InventoryMenu {
     this.inventory = inventory;
   }
 
+  showPile(position: Point) {
+    this.show(true);
+    this.pile = { ...position };
+  }
+
   show(ground = false) {
+    this.pile = undefined;
     this.open = true;
     this.side = ground ? "pack" : "body";
     this.index = 0;

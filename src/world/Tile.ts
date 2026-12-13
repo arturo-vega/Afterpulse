@@ -4,6 +4,10 @@ export type Glyph = ObjectId | ".";
 export class Tile {
   readonly x: number;
   readonly y: number;
+  room?: string;
+  get vacuum() {
+    return this.floor.material === "vacuum";
+  }
   floor: Appearance = { glyph: ".", material: "deck" };
   object?: WorldObject;
   stains?: Map<Fluid, number>;
@@ -36,7 +40,7 @@ export class Tile {
   }
   get blocked() {
     if (this.object?.open) return false;
-    return this.object?.definition.blocksMovement ?? false;
+    return this.vacuum || (this.object?.definition.blocksMovement ?? false);
   }
   get opaque() {
     if (this.object?.open) return false;

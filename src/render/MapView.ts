@@ -1,3 +1,4 @@
+import { drawTileArt } from "./TileArt.ts";
 import { panelPhase } from "../world/Layouts.ts";
 import { fluids, type Stains } from "../world/Fluids.ts";
 import type { Tile } from "../world/Tile.ts";
@@ -76,7 +77,7 @@ export class MapView extends Drawing {
 
         const tile = game.hall.at(p);
         const symbol = edit ? sight.symbol(tile) : sight.remembered(p);
-        if (!symbol) continue;
+        if (!symbol || symbol === " ") continue;
 
         const visible = !!edit || sight.sees(p);
         const level = edit ? Math.max(2, sight.level(p)) : sight.level(p);
@@ -87,6 +88,18 @@ export class MapView extends Drawing {
 
         if (symbol === ".") {
           this.rect(px, py, 8, 10, deck);
+          if (visible && tile.room) {
+            const plate = [
+              "#101517",
+              "#151f23",
+              "#233136",
+              "#304348",
+              "#40565a",
+            ][level];
+            this.rect(px, py, 7, 1, plate);
+            this.rect(px, py, 1, 9, plate);
+            if ((p.x + p.y) % 4 === 0) this.rect(px + 5, py + 7, 1, 1, plate);
+          }
           if (visible && tile.floor.material === "light panel") {
             const phase = panelPhase(tile.x, tile.y, game.tick);
             this.rect(
@@ -121,6 +134,8 @@ export class MapView extends Drawing {
           continue;
         }
 
+        this.rect(px, py, 8, 10, deck);
+        if (drawTileArt(this.ink, symbol, px, py, level, visible)) continue;
         const colors: Record<string, string> = {
           "+": Gold,
           O: "#ff9461",
@@ -160,7 +175,17 @@ export class MapView extends Drawing {
           this.glyph(this.screen(point), enemy.glyph, "#878787", "#070707");
       }
     for (const human of game.humans)
-      draw(human.position, "@", human.state === "frightened" ? Gold : Cyan);
+      if (this.inside(human.position) && (edit || sight.sees(human.position))) {
+        const p = this.screen(human.position);
+        drawTileArt(
+          this.ink,
+          human.state === "frightened" ? "fleeing" : "dancer",
+          (p.x + 1) * 8,
+          (p.y + 1) * 10,
+          4,
+          true,
+        );
+      }
     for (const enemy of game.enemies) draw(enemy.position, enemy.glyph, Red);
 
     if (edit) {
@@ -249,10 +274,11 @@ export class MapView extends Drawing {
     }
 
     this.glyph({ x: halfWidth, y: halfHeight }, "@", Black, Bright);
-    if (!target || !this.inside(target)) return;
+    const focus = game.examine ?? target;
+    if (!focus || !this.inside(focus)) return;
 
-    const cursor = this.screen(target);
-    this.ink.strokeStyle = Cyan;
+    const cursor = this.screen(focus);
+    this.ink.strokeStyle = game.examine ? Gold : Cyan;
     this.ink.strokeRect(
       (cursor.x + 1) * 8 - 0.5,
       (cursor.y + 1) * 10 - 0.5,
@@ -348,6 +374,17 @@ export class MapView extends Drawing {
 
   private glyph(p: Point, symbol: string, color: string, background = Black) {
     this.rect((p.x + 1) * 8, (p.y + 1) * 10, 8, 10, background);
+    if (symbol === "@" && background === Bright) {
+      drawTileArt(
+        this.ink,
+        "astronaut",
+        (p.x + 1) * 8,
+        (p.y + 1) * 10,
+        4,
+        true,
+      );
+      return;
+    }
     this.text(symbol, p.x + 1, p.y + 1, color);
   }
 

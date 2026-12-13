@@ -21,8 +21,44 @@ export class RelayHall {
     this.box(0, 0, 1, Height, "X");
     this.box(Width - 1, 0, 1, Height, "X");
     layout(this);
+    this.markExterior();
     for (const tile of this.tiles)
       if (tile.object?.definition.pulsing) this.pulsingLamps.add(tile);
+  }
+
+  // Only shell connected to the outside can be vacuum. Keep the hull skin,
+  // including diagonal neighbors, around every deck and interior partition.
+  private markExterior() {
+    const exterior = new Set<Tile>();
+    for (const t of this.tiles)
+      if (
+        (t.x === 0 || t.y === 0 || t.x === Width - 1 || t.y === Height - 1) &&
+        t.glyph === "X"
+      )
+        exterior.add(t);
+    const empty: Tile[] = [];
+    for (const t of exterior) {
+      let skin = false;
+      for (
+        let y = Math.max(0, t.y - 1);
+        y <= Math.min(Height - 1, t.y + 1);
+        y++
+      )
+        for (
+          let x = Math.max(0, t.x - 1);
+          x <= Math.min(Width - 1, t.x + 1);
+          x++
+        ) {
+          const neighbor = this.tiles[y * Width + x];
+          if (neighbor.glyph !== "X") skin = true;
+          else if (x === t.x || y === t.y) exterior.add(neighbor);
+        }
+      if (!skin) empty.push(t);
+    }
+    for (const t of empty) {
+      t.object = undefined;
+      t.floor = { glyph: " ", material: "vacuum" };
+    }
   }
 
   box(x: number, y: number, w: number, h: number, g: Glyph = "#") {
@@ -50,7 +86,13 @@ export class RelayHall {
   }
 
   place(p: Point, id: ObjectId) {
-    if (!this.contains(p) || this.at(p).object || id === "X") return false;
+    if (
+      !this.contains(p) ||
+      this.at(p).vacuum ||
+      this.at(p).object ||
+      id === "X"
+    )
+      return false;
     this.at(p).object = new WorldObject(id);
     if (this.at(p).object?.definition.pulsing)
       this.pulsingLamps.add(this.at(p));

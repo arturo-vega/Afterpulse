@@ -25,15 +25,16 @@ export class Hud extends Drawing {
     const { position } = game.player;
     this.field(1, "TIME", game.time);
     const light = game.sight.level(position);
-    this.meter(2, "LIGHT", light / 4, levels[light]);
+    this.meter(4, "LIGHT", light / 4, levels[light]);
     const sound = game.acoustics.levelAt(position, game.tick);
     this.meter(3, "SOUND", sound / 60, String(Math.round(sound)));
     const speed = game.player.endurance.speed(
       game.sprintSelected,
       game.inventory.loadFactor,
     );
-    this.field(4, "SPEED", speed.toFixed(2) + " TILES/S");
+    this.field(5, "SPEED", speed.toFixed(2) + " TILES/S");
 
+    this.separator(5.5);
     this.vitals(game);
     this.separator(12);
     this.equipment(game);
@@ -62,6 +63,18 @@ export class Hud extends Drawing {
 
     this.field(26, "[I] INVENTORY", "");
     this.field(28, "[ENTER] MENU", "");
+    if (game.objective) {
+      this.field(
+        30,
+        "SECTION",
+        game.hall.at(position).room?.toUpperCase() ?? "BULKHEAD DOOR",
+      );
+      this.field(
+        31,
+        "OBJECTIVE",
+        game.carryingObjective ? "RETURN TO AIRLOCK" : "BRIDGE FLIGHT RECORDER",
+      );
+    }
     this.log(game);
   }
 
@@ -109,7 +122,7 @@ export class Hud extends Drawing {
       : sprintSelected
         ? "SPRINTING"
         : "WALKING";
-    this.field(5, "PACE", pace, collapsed ? blink : Bright);
+    this.field(2, "PACE", pace, collapsed ? blink : Bright);
     const pain = Math.ceil(player.health.pain);
     this.field(6, "PAIN", pain + " / 100", painColor(pain));
     const pulseColor =
@@ -225,7 +238,13 @@ export class Hud extends Drawing {
       this.label(entry.slice(8), 72, y, color);
     });
 
-    if (!game.end && game.notice && game.tick < game.notice.until) {
+    if (
+      !game.examine &&
+      !game.adjacentPickup &&
+      !game.end &&
+      game.notice &&
+      game.tick < game.notice.until
+    ) {
       this.label("> " + game.notice.message.toUpperCase(), 16, 699, "#ffffff");
       return;
     }
@@ -249,6 +268,11 @@ export class Hud extends Drawing {
         (care.ticks / 20).toFixed(1) +
         " S"
       );
+    if (game.examine) return "[DIRECTIONS] EXAMINE   [X/ESC] CLOSE";
+    if (game.adjacentPickup)
+      return "[DIRECTION] ADJACENT   [5/SPACE/G] HERE   [ESC] CANCEL";
+    if (game.menu.open && game.menu.pile)
+      return "GROUND TRANSFER   TIME RUNNING";
     if (game.medical.open) return "MEDICAL   TIME RUNNING";
     if (game.menu.open)
       return "[/] WEAR / DROP RUCKSACK   [G] PICK UP LOOSE ITEM   TIME RUNNING";
@@ -260,6 +284,8 @@ export class Hud extends Drawing {
       return game.impact.message.toUpperCase();
     if (player.target && same(player.target, player.position))
       return "MOVE RETICLE   [SHIFT] FREE AIM   [ESC] CANCEL";
+    const pile = game.pileSummary(player.position);
+    if (pile) return pile + "  [G] TRANSFER";
     if (game.inventory.atPack(player.position))
       return "[G] OPEN RUCKSACK   [/] WEAR";
     if (player.wound) return "[B] BANDAGE   [M] MEDICAL";
