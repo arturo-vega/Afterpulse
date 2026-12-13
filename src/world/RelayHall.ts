@@ -1,3 +1,4 @@
+import { relayLayout } from "./Layouts.ts";
 import { WorldObject, type ObjectId } from "./Objects.ts";
 import { type Point } from "./geometry.ts";
 import { tile, type Tile, type Glyph } from "./Tile.ts";
@@ -6,102 +7,25 @@ export const Width = 109,
   Height = 57;
 
 export class RelayHall {
+  readonly pulsingLamps = new Set<Tile>();
   revision = 0;
+  acousticRevision = 0;
   exit = { x: 102, y: 42 };
   tiles = Array.from({ length: Width * Height }, (_, i) =>
     tile(i % Width, Math.floor(i / Width), "."),
   );
 
-  constructor() {
+  constructor(layout: (hall: RelayHall) => void = relayLayout) {
     this.box(0, 0, Width, 1, "X");
     this.box(0, Height - 1, Width, 1, "X");
     this.box(0, 0, 1, Height, "X");
     this.box(Width - 1, 0, 1, Height, "X");
-    this.box(54, 9, 1, 11, "X");
-
-    for (const x of [15, 30, 44]) {
-      this.box(x, 1, 1, 11);
-      this.box(x, 17, 1, 11);
-      this.box(x, 5, 1, 2, ".");
-      this.box(x, 22, 1, 2, ".");
-      this.box(x, 9, 1, 2, "=");
-      this.box(x, 18, 1, 2, "=");
-    }
-
-    for (const x of [1, 16, 31, 45]) {
-      this.box(x, 9, 6, 1);
-      this.box(x + 4, 19, 5, 1);
-      this.box(x + 3, 4, 3, 2, "+");
-      this.box(x + 5, 23, 2, 2, "+");
-    }
-
-    for (const [x, y] of [
-      [12, 17],
-      [21, 12],
-      [32, 20],
-      [42, 16],
-      [52, 9],
-      [66, 17],
-      [82, 13],
-      [10, 37],
-      [31, 42],
-      [63, 48],
-      [98, 39],
-    ]) {
-      this.box(x, y, 1, 1, "O");
-    }
-    this.box(11, 10, 2, 2, "+");
-    this.box(18, 16, 3, 2, "+");
-    this.box(27, 11, 2, 3, "+");
-    this.box(35, 15, 3, 2, "+");
-    this.box(47, 16, 2, 2, "+");
-
-    for (const x of [58, 73, 88, 102]) {
-      this.box(x, 1, 1, 26);
-      for (const y of [6, 15, 23]) this.box(x, y, 1, 3, ".");
-      this.box(x - 5, 10, 3, 2, "+");
-      this.box(x - 7, 20, 6, 1);
-      this.box(x, 11, 1, 2, "=");
-    }
-
-    for (const x of [1, 19, 37, 55, 73, 91]) {
-      this.box(x, 28, 14, 1);
-      this.box(x + 5, 33, 1, 7);
-      this.box(x + 5, 45, 1, 11);
-      this.box(x + 6, 36, 7, 1);
-      this.box(x + 2, 47, 8, 1);
-      this.box(x + 8, 40, 3, 2, "+");
-      this.box(x + 12, 50, 3, 3, "+");
-    }
-
-    for (const [x, y] of [
-      [7, 12],
-      [13, 18],
-      [24, 12],
-      [38, 8],
-      [47, 22],
-      [50, 13],
-      [62, 6],
-      [69, 24],
-      [80, 12],
-      [96, 15],
-      [103, 23],
-      [8, 34],
-      [18, 44],
-      [34, 30],
-      [39, 49],
-      [51, 41],
-      [64, 36],
-      [72, 51],
-      [86, 44],
-      [96, 32],
-      [103, 41],
-    ]) {
-      this.box(x, y, 1, 1, "L");
-    }
+    layout(this);
+    for (const tile of this.tiles)
+      if (tile.object?.definition.pulsing) this.pulsingLamps.add(tile);
   }
 
-  private box(x: number, y: number, w: number, h: number, g: Glyph = "#") {
+  box(x: number, y: number, w: number, h: number, g: Glyph = "#") {
     for (let j = y; j < y + h; j++) {
       for (let i = x; i < x + w; i++) {
         this.tiles[j * Width + i] = tile(i, j, g);
@@ -113,8 +37,12 @@ export class RelayHall {
     return p.x >= 0 && p.x < Width && p.y >= 0 && p.y < Height;
   }
 
-  canMove(from: Point, to: Point) {
-    if (!this.contains(to) || this.at(to).blocked) return false;
+  canMove(from: Point, to: Point, opensDoors = false) {
+    if (!this.contains(to)) return false;
+    const tile = this.at(to);
+    if (tile.blocked && !(opensDoors && tile.object?.definition.door))
+      return false;
+    if (from.x === to.x || from.y === to.y) return true;
     return (
       !this.at({ x: to.x, y: from.y }).blocked ||
       !this.at({ x: from.x, y: to.y }).blocked
@@ -124,7 +52,19 @@ export class RelayHall {
   place(p: Point, id: ObjectId) {
     if (!this.contains(p) || this.at(p).object || id === "X") return false;
     this.at(p).object = new WorldObject(id);
+    if (this.at(p).object?.definition.pulsing)
+      this.pulsingLamps.add(this.at(p));
+    this.acousticRevision++;
     this.revision++;
+    return true;
+  }
+
+  setDoor(p: Point, open: boolean) {
+    const door = this.at(p).object;
+    if (!door?.definition.door || door.open === open) return false;
+    door.open = open;
+    this.revision++;
+    this.acousticRevision++;
     return true;
   }
 
@@ -133,6 +73,7 @@ export class RelayHall {
     if (!object?.definition.requiresElectricity || object.powered === powered)
       return;
     object.powered = powered;
+    if (object.definition.speaker) this.acousticRevision++;
     this.revision++;
   }
 
@@ -145,12 +86,15 @@ export class RelayHall {
       return object.definition;
     }
     if (object.definition.lightSource) this.revision++;
+    if (object.definition.speaker) this.acousticRevision++;
   }
 
   destroy(p: Point) {
     const t = this.at(p);
     if (!t.object?.definition.destructible) return false;
+    this.pulsingLamps.delete(t);
     t.object = undefined;
+    this.acousticRevision++;
     this.revision++;
     return true;
   }

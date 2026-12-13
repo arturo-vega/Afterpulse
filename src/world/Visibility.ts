@@ -1,3 +1,4 @@
+import { panelPhase } from "./Layouts.ts";
 import type { Stains } from "./Fluids.ts";
 import { distance, same, type Point } from "./geometry.ts";
 import { Height, Width, type RelayHall } from "./RelayHall.ts";
@@ -21,12 +22,15 @@ export class Visibility {
   private visible = new Uint8Array(Width * Height);
   private memory = new Map<number, string>();
   private stainMemory = new Map<number, Stains>();
+  private hasPanels: boolean;
+  private beat = -1;
   private observer?: Point;
   private revision = -1;
   private flashes: { points: Point[]; radius: number; until: number }[] = [];
 
   constructor(hall: RelayHall) {
     this.hall = hall;
+    this.hasPanels = hall.tiles.some((t) => t.floor.material === "light panel");
   }
 
   level(p: Point) {
@@ -61,7 +65,14 @@ export class Visibility {
   update(origin: Point, tick: number) {
     const changed = this.revision !== this.hall.revision;
     const expired = this.flashes.some((f) => f.until < tick);
-    if (!changed && !expired && this.observer && same(origin, this.observer))
+    const beat = this.hasPanels ? Math.floor(tick / 12) : 0;
+    if (
+      this.beat === beat &&
+      !changed &&
+      !expired &&
+      this.observer &&
+      same(origin, this.observer)
+    )
       return;
 
     if (changed) {
@@ -73,6 +84,7 @@ export class Visibility {
       }
     }
 
+    this.beat = beat;
     this.observer = { ...origin };
     this.flashes = this.flashes.filter((f) => f.until >= tick);
     this.glow.fill(0);
@@ -83,7 +95,11 @@ export class Visibility {
 
     for (const tile of this.hall.tiles) {
       const i = index(tile);
-      this.light[i] = Math.max(this.base[i], this.glow[i]);
+      const panel =
+        tile.floor.material === "light panel"
+          ? panelPhase(tile.x, tile.y, tick) + 1
+          : 0;
+      this.light[i] = Math.max(this.base[i], this.glow[i], panel);
       if (
         distance(origin, tile) > reach[this.level(tile)] ||
         !this.hall.clear(origin, tile)

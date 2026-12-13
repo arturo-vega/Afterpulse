@@ -1,3 +1,7 @@
+import { panelPhase } from "../world/Layouts.ts";
+import { Acoustics, loudness } from "../world/Acoustics.ts";
+import { Human } from "./Human.ts";
+import { maps, type LevelId } from "./Levels.ts";
 import { leaveTrail } from "../world/Fluids.ts";
 import { SystemMenu } from "./SystemMenu.ts";
 import { Weapon } from "./Weapon.ts";
@@ -8,15 +12,7 @@ import { Explosions } from "./Explosions.ts";
 import { Visibility } from "../world/Visibility.ts";
 import { ProjectileFlight } from "./ProjectileFlight.ts";
 import { InventoryMenu } from "../inventory/InventoryMenu.ts";
-import {
-  patch,
-  grenade,
-  shells,
-  cell,
-  rifleMagazine,
-  type Magazine,
-  type Item,
-} from "../inventory/Item.ts";
+import type { Magazine, Item } from "../inventory/Item.ts";
 import { Pulse } from "./Pulse.ts";
 import { Targeting } from "./Targeting.ts";
 import { same, type Point } from "../world/geometry.ts";
@@ -25,57 +21,23 @@ import { Player } from "./Player.ts";
 import { Sentry } from "./Sentry.ts";
 
 export class Game {
+  readonly acoustics: Acoustics;
   readonly system = new SystemMenu();
-  readonly hall = new RelayHall();
-  readonly sight = new Visibility(this.hall);
-  readonly player = new Player(this.hall);
-  readonly medical = new MedicalMenu(this.player);
-  readonly inventory = this.player.inventory;
-  readonly menu = new InventoryMenu(this.inventory);
-  readonly caster = new Weapon(weapons.caster, this.inventory.body);
-
-  readonly explosions = new Explosions();
-  readonly shotgun = new Weapon(weapons.shotgun, this.inventory.body);
-  readonly rifle = new Weapon(weapons.rifle, this.inventory.body);
+  readonly hall: RelayHall;
+  readonly sight: Visibility;
+  readonly player: Player;
+  readonly medical: MedicalMenu;
+  readonly inventory: Player["inventory"];
+  readonly menu: InventoryMenu;
+  readonly caster: Weapon;
+  readonly explosions: Explosions;
+  readonly shotgun: Weapon;
+  readonly rifle: Weapon;
   private cooldown = 0;
 
-  enemies = [
-    { x: 25, y: 14 },
-    { x: 40, y: 8 },
-    { x: 46, y: 22 },
-    { x: 33, y: 40 },
-    { x: 65, y: 15 },
-    { x: 79, y: 42 },
-    { x: 98, y: 44 },
-  ].map((p, i) => new Sentry(p, i % 2 === 1));
-  items: (Point & { item: Item })[] = [
-    { ...this.player.position, item: this.caster },
-    { x: 7, y: 14, item: this.shotgun },
-    { x: 7, y: 15, item: shells(10) },
-    { x: 8, y: 13, item: grenade() },
-    { x: 8, y: 15, item: grenade() },
-    { x: 9, y: 13, item: grenade(true) },
-    { x: 9, y: 15, item: grenade(true) },
-    { x: 55, y: 30, item: grenade() },
-    { x: 72, y: 40, item: grenade(true) },
-    { x: 40, y: 34, item: shells(8) },
-    { x: 9, y: 14, item: this.rifle },
-    { x: 10, y: 14, item: rifleMagazine(50, 20) },
-    { x: 10, y: 12, item: cell() },
-    { x: 22, y: 18, item: patch() },
-    { x: 36, y: 10, item: cell() },
-    {
-      x: 12,
-      y: 14,
-      item: {
-        kind: "cargo",
-        name: "Relay battery",
-        symbol: "B",
-        grams: 7200,
-        volume: 3700,
-      },
-    },
-  ];
+  enemies: Sentry[] = [];
+  humans: Human[] = [];
+  items: (Point & { item: Item })[] = [];
   readonly targeting = new Targeting(this);
   notice?: { message: string; until: number };
   impact?: { message: string; until: number };
@@ -105,12 +67,23 @@ export class Game {
 
   readonly sound: Play;
 
-  constructor(sound: Play = () => {}) {
+  readonly level: LevelId;
+  constructor(sound: Play = () => {}, level: LevelId = "relay") {
     this.sound = sound;
+    this.level = level;
+    this.hall = new RelayHall(maps[level].layout);
+    this.sight = new Visibility(this.hall);
+    this.player = new Player(this.hall);
+    this.medical = new MedicalMenu(this.player);
+    this.inventory = this.player.inventory;
+    this.menu = new InventoryMenu(this.inventory);
+    this.caster = new Weapon(weapons.caster, this.inventory.body);
+    this.explosions = new Explosions();
+    this.shotgun = new Weapon(weapons.shotgun, this.inventory.body);
+    this.rifle = new Weapon(weapons.rifle, this.inventory.body);
+    this.acoustics = new Acoustics(this.hall);
+    maps[level].populate(this);
     this.refreshSight();
-    this.log("Reach the cyan > airlock. Watch for red sentries.");
-    this.log("Shotgun west, grenades north and south. G to collect or ready.");
-    this.log("G to collect. Pulse caster here, rifle and spare mag east.");
   }
 
   log(s?: string) {
@@ -151,20 +124,50 @@ export class Game {
     this.player.focus = 0;
 
     if (this.player.endurance.moving || (!dx && !dy)) return;
-    if (!this.hall.canMove(a, p)) return;
-    if (this.enemies.some((e) => same(e.position, p))) return;
+    if (this.occupied(p)) return;
+    if (!this.hall.canMove(a, p, true)) return;
+    this.hall.setDoor(p, true);
 
     if (sprint) this.log(this.player.health.breakBandages(0.08));
     this.player.position = p;
     leaveTrail(this.hall, this.player, a);
-    this.sound("step");
+    this.acoustics.emit(p, sprint ? 12 : 5, this.tick);
+    this.sound("step", 0, sprint ? 1 : 0.7);
     this.refreshSight();
-    this.player.endurance.stride(
-      Math.hypot(dx, dy),
-      sprint,
-      this.inventory.loadFactor,
-    );
+    this.player.endurance.stride(sprint, this.inventory.loadFactor);
     if (same(p, this.hall.exit)) this.end = "EXTRACTED";
+  }
+
+  occupied(p: Point) {
+    return (
+      same(this.player.position, p) ||
+      this.enemies.some((e) => same(e.position, p)) ||
+      this.humans.some((h) => same(h.position, p))
+    );
+  }
+
+  emit(cue: keyof typeof loudness, origin: Point, delay = 0) {
+    const heard = this.acoustics.emit(origin, loudness[cue], this.tick);
+    for (const human of this.humans)
+      if (heard(human.position) >= 9) human.frighten(this.tick);
+    this.sound(cue, delay, heard(this.player.position) / loudness[cue]);
+  }
+
+  private door(open: boolean) {
+    const p = this.player.position;
+    const doors = this.hall.tiles.filter(
+      (t) =>
+        t.object?.definition.door &&
+        t.object.open !== open &&
+        Math.max(Math.abs(t.x - p.x), Math.abs(t.y - p.y)) <= 1,
+    );
+    const range = (t: Point) => Math.hypot(t.x - p.x, t.y - p.y);
+    const door = doors.sort((a, b) => range(a) - range(b))[0];
+    if (!door) return this.log("No matching door in reach.");
+    if (!open && this.occupied(door)) return this.log("Doorway occupied.");
+    this.hall.setDoor(door, open);
+    this.refreshSight();
+    this.log(open ? "Door opened." : "Door closed.");
   }
 
   private dropOverflow = (item: Magazine) => {
@@ -230,8 +233,11 @@ export class Game {
         if (item) this.items.push({ ...position, item });
         return;
       }
-      return this.menu.input(key, position, this.dropOverflow);
+      return this.menu.input(key, position, this.dropOverflow, this.sound);
     }
+
+    if (key === "OpenDoor" || key === "CloseDoor")
+      return this.door(key === "OpenDoor");
 
     if (key === "KeyI" || (key === "KeyG" && this.inventory.atPack(position))) {
       this.explosions.ready = false;
@@ -326,7 +332,7 @@ export class Game {
     this.trace = [];
 
     for (let i = 0; i < count; i++) {
-      this.sound(weapon.definition.sound, i / 20);
+      this.emit(weapon.definition.sound, this.player.position, i / 20);
       const roll = Math.random();
       const coverHit = this.hall.intercepted(
         this.player.position,
@@ -396,6 +402,12 @@ export class Game {
   }
 
   private resolveImpact(impact: Pulse["impact"], point: Point) {
+    if (impact instanceof Human) {
+      const part = impact.health.gunshot();
+      impact.frighten(this.tick);
+      this.hall.at(point).spill("blood", 2);
+      return this.reportImpact(impact.name + " hit in the " + part.name.toLowerCase() + ".");
+    }
     if (typeof impact !== "string") {
       if (!this.disable(impact)) return;
       if (this.player.target && same(this.player.target, point))
@@ -427,6 +439,11 @@ export class Game {
     if (this.system.open || this.end) return;
 
     this.tick++;
+    this.acoustics.advance(this.tick);
+    if (this.tick % 12 === 0 && this.hall.pulsingLamps.size) {
+      for (const tile of this.hall.pulsingLamps)
+        this.hall.setPower(tile, panelPhase(tile.x, tile.y, this.tick) !== 0);
+    }
     this.advanceFlights();
     this.explosions.step(this);
     if (this.cooldown) this.cooldown--;
@@ -442,6 +459,9 @@ export class Game {
       return;
     }
 
+    for (const human of this.humans) human.act(this);
+    if (this.humans.some((human) => human.dead))
+      this.humans = this.humans.filter((human) => !human.dead);
     for (const enemy of this.enemies) {
       const previous = enemy.position;
       if (this.tick >= 160) enemy.step(this);

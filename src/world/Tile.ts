@@ -25,6 +25,7 @@ export class Tile {
   }
 
   get glyph() {
+    if (this.object?.open) return "/";
     return this.object?.definition.glyph ?? this.floor.glyph;
   }
   get material() {
@@ -34,12 +35,15 @@ export class Tile {
     return this.object?.hp ?? 0;
   }
   get blocked() {
+    if (this.object?.open) return false;
     return this.object?.definition.blocksMovement ?? false;
   }
   get opaque() {
+    if (this.object?.open) return false;
     return this.object?.definition.blocksVision ?? false;
   }
   get projectileBlock() {
+    if (this.object?.open) return 0;
     return this.object?.definition.projectileBlock ?? 0;
   }
   get cover() {

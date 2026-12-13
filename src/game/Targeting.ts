@@ -1,6 +1,7 @@
 import { inView } from "../world/Viewport.ts";
 import { distance, same, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
+import type { Human } from "./Human.ts";
 import type { Sentry } from "./Sentry.ts";
 import { Pulse } from "./Pulse.ts";
 
@@ -8,7 +9,7 @@ const range = 21;
 
 export class Targeting {
   private game: Game;
-  private locked?: Sentry;
+  private locked?: Sentry | Human;
 
   constructor(game: Game) {
     this.game = game;
@@ -18,7 +19,7 @@ export class Targeting {
     return !!this.game.player.target && !!this.locked;
   }
 
-  private visible(enemy: Sentry) {
+  private visible(enemy: Sentry | Human) {
     if (distance(this.game.player.position, enemy.position) > range)
       return false;
 
@@ -34,10 +35,12 @@ export class Targeting {
     this.game.refreshSight();
     const origin = direction && player.target ? player.target : player.position;
     let nearest = Infinity;
-    let chosen: Sentry | undefined;
+    let chosen: Sentry | Human | undefined;
 
     if (!manual) {
-      for (const enemy of enemies) {
+      for (const enemy of direction
+        ? [...enemies, ...this.game.humans]
+        : enemies) {
         const d = distance(origin, enemy.position);
         if (!d || d >= nearest) continue;
         if (direction && !this.inDirection(origin, enemy.position, direction))
@@ -70,10 +73,13 @@ export class Targeting {
   }
 
   update() {
-    const { player, enemies } = this.game;
+    const { player, enemies, humans } = this.game;
     if (!player.target || !this.locked) return;
 
-    if (!enemies.includes(this.locked) || !this.visible(this.locked)) {
+    if (
+      ![...enemies, ...humans].includes(this.locked) ||
+      !this.visible(this.locked)
+    ) {
       this.locked = undefined;
       player.target = { ...player.position };
       player.focus = 0;

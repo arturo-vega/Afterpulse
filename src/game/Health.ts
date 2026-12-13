@@ -47,10 +47,18 @@ export class Health {
     );
   }
 
-  hit(
-    rate: number,
-    part = this.parts[Math.floor(Math.random() * this.parts.length)],
-  ) {
+  gunshot() {
+    const rate = 40 + Math.floor(Math.random() * 85);
+    const part = this.randomPart();
+    this.hit(rate, part);
+    return part;
+  }
+
+  randomPart() {
+    return this.parts[Math.floor(Math.random() * this.parts.length)];
+  }
+
+  hit(rate: number, part = this.randomPart()) {
     this.care = undefined;
     this.breakBandages(0.35);
     part.bandage = 0;

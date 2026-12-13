@@ -21,8 +21,9 @@ test("sidebar groups held gear and shows blood loss only while wounded", () => {
   hud.draw(game);
   assert.equal(rows.get(6), "PAIN0 / 100");
   assert.equal(rows.get(1), "TIME00:00");
-  assert.equal(rows.get(3), "SPEED2.84 TILES/S");
+  assert.equal(rows.get(4), "SPEED2.84 TILES/S");
   assert.match(rows.get(2), /^LIGHT/);
+  assert.equal(rows.get(3), "SOUND0");
   assert.match(rows.get(9), /^BLOOD\d+ ML$/);
   assert.match(rows.get(13), /^HELD/);
   assert.match(rows.get(14), /^ACCURACY/);

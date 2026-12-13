@@ -1,3 +1,4 @@
+import type { Play } from "../audio/Effects.ts";
 import { eject, fit, type Overflow } from "../inventory/Ammo.ts";
 import { looseAmmo, shells, type Magazine } from "../inventory/Item.ts";
 import type { Container } from "../inventory/Container.ts";
@@ -73,7 +74,11 @@ export class Weapon {
       return this.cycle(game, key === "KeyC");
     if (key === "KeyU") return game.log(eject(this.#body, this, overflow));
     if (key === "KeyR")
-      return game.log(this.tube ? this.loadShell() : fit(this.#body, this));
+      return game.log(
+        this.tube
+          ? this.loadShell(game.sound)
+          : fit(this.#body, this, game.sound),
+      );
   }
 
   spend() {
@@ -111,7 +116,7 @@ export class Weapon {
     game.log(this.chambered ? "Chamber loaded." : "Chamber empty.");
   }
 
-  private loadShell() {
+  private loadShell(sound: Play) {
     if (!this.tube || this.tube.rounds >= this.tube.capacity)
       return "Tube full.";
     const stack = this.#body.items.find((i) => i.kind === "shells");
@@ -119,6 +124,7 @@ export class Weapon {
     this.tube.rounds++;
     stack.rounds--;
     if (!stack.rounds) this.#body.remove(stack);
+    sound("loadShell");
     return "Shell added.";
   }
 

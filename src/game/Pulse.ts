@@ -2,9 +2,11 @@ import { distance, same, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
 import type { Sentry } from "./Sentry.ts";
 
+import type { Human } from "./Human.ts";
+
 type Direction = { dx: number; dy: number; rise: number };
 
-type Impact = "floor" | "ceiling" | "tile" | "reticle" | Sentry;
+type Impact = "floor" | "ceiling" | "tile" | "reticle" | Sentry | Human;
 
 export class Pulse {
   readonly path: Point[] = [];
@@ -104,6 +106,8 @@ export class Pulse {
     if (Math.abs(this.heights[index]) < 0.4) {
       const enemy = this.game.enemies.find((e) => same(e.position, point));
       if (enemy) return { point, impact: enemy };
+      const human = this.game.humans.find((h) => same(h.position, point));
+      if (human) return { point, impact: human };
     }
 
     if (

@@ -6,9 +6,13 @@ export type Cue =
   | "pump"
   | "rack"
   | "remove"
+  | "loadShell"
+  | "loadLauncher"
+  | "smack"
   | "insert"
+  | "launcher"
   | "explosion";
-export type Play = (cue: Cue, delay?: number) => void;
+export type Play = (cue: Cue, delay?: number, volume?: number) => void;
 
 export const sampleRate = 24000;
 const tau = 2 * Math.PI;
@@ -94,6 +98,9 @@ export function synthesize(cue: Cue | "hum") {
       layer(0.003, 0.54, 63, 0.84, 0.55, 960);
       layer(0.078, 0.71, 95, 0.46, 0.96, 1900);
       break;
+    case "launcher":
+      layer(0, 0.27, 82, 0.63, 0.57, 1200);
+      break;
     case "explosion":
       layer(0, 0.21, 119, 0.9, 0.85, 3500);
       layer(0.009, 1.18, 43, 0.91, 0.52, 470);
@@ -103,6 +110,19 @@ export function synthesize(cue: Cue | "hum") {
     case "remove":
       clack(0, 1350);
       layer(0.04, 0.24, 330, 0.18, 0.98, 3300);
+      break;
+    case "loadShell":
+      layer(0, 0.12, 410, 0.18, 0.95, 3600);
+      clack(0.09, 1750);
+      break;
+    case "loadLauncher":
+      layer(0, 0.22, 210, 0.23, 0.88, 1900);
+      layer(0.15, 0.19, 108, 0.42, 0.44, 900);
+      clack(0.23, 740);
+      break;
+    case "smack":
+      layer(0, 0.095, 125, 0.54, 0.7, 1800);
+      clack(0.012, 890);
       break;
     case "insert":
       layer(0, 0.22, 180, 0.18, 0.94, 1800);

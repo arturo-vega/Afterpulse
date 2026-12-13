@@ -14,6 +14,9 @@ export interface ObjectDefinition extends Appearance {
   lightSource?: { radius: number; humRadius?: number };
   requiresElectricity?: boolean;
   explosive?: boolean;
+  door?: boolean;
+  speaker?: boolean;
+  pulsing?: boolean;
 }
 
 const wall = {
@@ -69,6 +72,27 @@ export const objects = {
     projectileBlock: 0,
     lightSource: { radius: 12 },
   },
+  D: { ...wall, name: "Metal door", glyph: "D", material: "steel", door: true },
+  S: {
+    ...wall,
+    name: "Speaker",
+    glyph: "S",
+    material: "composite",
+    blocksVision: false,
+    maxHp: 3,
+    requiresElectricity: true,
+    speaker: true,
+  },
+  P: {
+    ...wall,
+    name: "Club lamp",
+    glyph: "P",
+    material: "glass",
+    maxHp: 2,
+    requiresElectricity: true,
+    lightSource: { radius: 14 },
+    pulsing: true,
+  },
   X: {
     ...wall,
     name: "Shell",
@@ -85,6 +109,7 @@ export class WorldObject {
   readonly definition: ObjectDefinition;
   hp: number;
   powered = true;
+  open = false;
 
   constructor(id: ObjectId) {
     this.definition = objects[id];

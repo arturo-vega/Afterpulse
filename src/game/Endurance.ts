@@ -35,12 +35,12 @@ export class Endurance {
     return (walk + 3 * (1 - (1 - this.reserve) ** 3)) / loadFactor;
   }
 
-  stride(distance: number, sprint: boolean, loadFactor: number) {
+  stride(sprint: boolean, loadFactor: number) {
     const speed = this.speed(sprint, loadFactor);
     if (!speed) return;
     this.sprinting = sprint;
     // carry fractional ticks across strides to preserve the average speed
-    this.strideTicks += (distance * ticksPerSecond) / speed;
+    this.strideTicks += ticksPerSecond / speed;
   }
 
   step(player: Player) {

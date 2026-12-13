@@ -10,6 +10,8 @@ import {
 import { direction } from "../input/bindings.ts";
 import { objects, type ObjectId } from "../world/Objects.ts";
 import { same, type Point } from "../world/geometry.ts";
+import { maps, type LevelId } from "./Levels.ts";
+import { Human } from "./Human.ts";
 import { Dummy } from "./Dummy.ts";
 import { Sentry } from "./Sentry.ts";
 import { Weapon } from "./Weapon.ts";
@@ -54,9 +56,10 @@ const drops: [string, (game: Game) => Item][] = [
   ],
 ];
 const props = (Object.keys(objects) as ObjectId[]).filter((id) => id !== "X");
-const actors = ["Dummy", "Sentry", "Energy sentry"];
+const actors = ["Dummy", "Sentry", "Energy sentry", "Dancer"];
+const levels = Object.keys(maps) as LevelId[];
 export class DebugMenu {
-  readonly tabs = ["ITEMS", "OBJECTS", "ENEMIES"];
+  readonly tabs = ["ITEMS", "OBJECTS", "ACTORS", "LEVELS"];
   tab = 0;
   index = 0;
   cursor?: Point;
@@ -67,7 +70,8 @@ export class DebugMenu {
     if (this.tab === 0) return drops.map(([name]) => name);
     if (this.tab === 1)
       return [...props.map((id) => objects[id].name), "Remove object"];
-    return [...actors, "Remove enemy"];
+    if (this.tab === 3) return levels.map((id) => maps[id].name);
+    return [...actors, "Remove actor"];
   }
 
   input(game: Game, key: string) {
@@ -85,6 +89,11 @@ export class DebugMenu {
       return;
     }
     if (key !== "Enter") return;
+    if (this.tab === 3) {
+      game.system.destination = levels[this.index];
+      game.system.restart = true;
+      return;
+    }
     if (this.tab !== 0) {
       this.cursor = { ...(this.lastCursor ?? game.player.position) };
       this.message = "";
@@ -127,17 +136,17 @@ export class DebugMenu {
     if (remove) {
       if (this.tab === 1)
         return game.hall.destroy(p) ? "Object removed" : "No removable object";
-      if (!enemy) return "No enemy here";
+      const human = game.humans.find((h) => same(h.position, p));
+      if (human) {
+        game.humans.splice(game.humans.indexOf(human), 1);
+        return "Dancer removed";
+      }
+      if (!enemy) return "No actor here";
       game.lastSeen.delete(enemy);
       game.enemies.splice(game.enemies.indexOf(enemy), 1);
       return "Enemy removed";
     }
-    if (
-      enemy ||
-      same(p, game.player.position) ||
-      same(p, game.hall.exit) ||
-      game.hall.at(p).object
-    )
+    if (game.occupied(p) || same(p, game.hall.exit) || game.hall.at(p).object)
       return "Occupied";
     if (this.tab === 1) {
       if (game.items.some((i) => same(i, p)) || game.inventory.atPack(p))
@@ -145,6 +154,10 @@ export class DebugMenu {
       return game.hall.place(p, props[this.index])
         ? "Object placed"
         : "Occupied";
+    }
+    if (this.index === 3) {
+      game.humans.push(new Human(game.hall, { ...p }));
+      return "Dancer placed";
     }
     game.enemies.push(
       this.index === 0

@@ -1,3 +1,5 @@
+import { descriptions } from "./descriptions.ts";
+import type { Play } from "../audio/Effects.ts";
 import { manageAmmo, type Overflow } from "./Ammo.ts";
 import type { Inventory } from "./Inventory.ts";
 import type { Point } from "../world/geometry.ts";
@@ -31,7 +33,7 @@ export class InventoryMenu {
     return item;
   }
 
-  input(key: string, position: Point, overflow: Overflow) {
+  input(key: string, position: Point, overflow: Overflow, sound: Play) {
     const inv = this.inventory;
     const available = !inv.ground || inv.atPack(position);
     this.message = "";
@@ -55,6 +57,13 @@ export class InventoryMenu {
     }
 
     const source = inv[this.side];
+    if (key === "Inspect") {
+      const item = source.items[this.index];
+      this.message = item
+        ? (descriptions[item.name] ?? "A piece of carried gear.")
+        : "No item selected.";
+      return;
+    }
     if (key === "ArrowUp" || key === "KeyK")
       this.index = Math.max(0, this.index - 1);
     if (key === "ArrowDown" || key === "KeyJ")
@@ -67,7 +76,13 @@ export class InventoryMenu {
       const selected = source.items[this.index];
       if (!selected) return;
 
-      this.message = manageAmmo(source, selected, key === "KeyU", overflow);
+      this.message = manageAmmo(
+        source,
+        selected,
+        key === "KeyU",
+        overflow,
+        sound,
+      );
       this.index = source.items.indexOf(selected);
       return;
     }

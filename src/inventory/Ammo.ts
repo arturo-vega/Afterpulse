@@ -1,3 +1,4 @@
+import type { Play } from "../audio/Effects.ts";
 import type { Container } from "./Container.ts";
 import { looseAmmo, type Item, type Magazine, type Weapon } from "./Item.ts";
 
@@ -8,6 +9,7 @@ export function manageAmmo(
   selected: Item,
   unload: boolean,
   overflow?: Overflow,
+  sound?: Play,
 ) {
   if (
     selected.kind === "cell" ||
@@ -21,7 +23,7 @@ export function manageAmmo(
   if (selected.kind === "gun") {
     if (unload) return eject(storage, selected, overflow);
 
-    return fit(storage, selected);
+    return fit(storage, selected, sound);
   }
 
   if (selected.kind !== "magazine") return "Select a magazine or rifle.";
@@ -45,8 +47,11 @@ export function eject(storage: Container, weapon: Weapon, overflow?: Overflow) {
   return "Magazine removed.";
 }
 
-export function fit(storage: Container, weapon: Weapon) {
-  if (weapon.magazine) return "Magazine already fitted.";
+export function fit(storage: Container, weapon: Weapon, sound?: Play) {
+  if (weapon.magazine) {
+    sound?.("smack");
+    return "You smack the magazine into the well.";
+  }
 
   const next = storage.items
     .filter((item) => item.kind === "magazine")

@@ -1,3 +1,4 @@
+import { Game } from "../src/game/Game.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Keyboard } from "../src/input/Keyboard.ts";
@@ -58,15 +59,26 @@ test("blocked taps and cursor input cost no time", (t) => {
   assert.equal(game.player.target.x, 9);
 });
 
-test("diagonal and sprint taps use the same travel cost as held steps", (t) => {
-  const { game, down, up } = controls(t);
-  down("Numpad9");
-  up("Numpad9");
-  assert.equal(game.tick, 10);
-  down("ShiftRight");
-  down("ArrowRight");
-  up("ArrowRight");
-  assert.equal(game.tick, 13);
+test("cardinal and diagonal steps have equal cadence when walking or sprinting", (t) => {
+  for (const sprint of [false, true]) {
+    const strides = (key) => {
+      const { input, game, down, up } = controls(t);
+      game.sprintSelected = sprint;
+      const origin = game.player.position;
+      down(key);
+      up(key);
+      assert.notDeepEqual(game.player.position, origin);
+      const tapTicks = game.tick;
+      down(key);
+      const first = game.player.position;
+      for (let i = 0; i < 20 && game.player.position === first; i++)
+        input.step();
+      assert.notDeepEqual(game.player.position, first);
+      up(key);
+      return [tapTicks, game.tick];
+    };
+    assert.deepEqual(strides("Numpad3"), strides("ArrowRight"));
+  }
 });
 
 test("wait keys each advance one second in place with bleeding and rest", (t) => {
@@ -93,4 +105,28 @@ test("shift persists between taps and free aim leaves the selection alone", (t) 
   down("ShiftLeft");
   up("ShiftLeft");
   assert.equal(game.sprintSelected, true);
+});
+
+test("sprinting registers more local sound than walking", () => {
+  const levels = [false, true].map((sprint) => {
+    const game = new Game();
+    game.move(1, 0, sprint);
+    return game.acoustics.levelAt(game.player.position, game.tick);
+  });
+  assert.ok(levels[0] > 0 && levels[1] > levels[0]);
+});
+
+test("question mark inspects the selected item without dropping the pack", (t) => {
+  const { game, down } = controls(t);
+  game.inventory.body.add(game.rifle);
+  down("KeyI");
+  game.menu.index = game.inventory.body.items.indexOf(game.rifle);
+  window.onkeydown({
+    code: "Slash",
+    key: "?",
+    shiftKey: true,
+    preventDefault() {},
+  });
+  assert.match(game.menu.message, /caseless rifle/);
+  assert.equal(game.inventory.ground, undefined);
 });

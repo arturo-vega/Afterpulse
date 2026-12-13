@@ -58,7 +58,7 @@ export class InventoryView extends Drawing {
       game.menu.message ? Gold : Dim,
     );
     this.line(
-      "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [D] DROP ITEM   [I/ESC] CLOSE",
+      "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [D] DROP   [?] DESCRIPTION   [I/ESC] CLOSE",
       20,
       580,
     );

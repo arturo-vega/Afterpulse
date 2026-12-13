@@ -4,7 +4,7 @@ import {
   type Magazine,
   type WeaponFamily,
 } from "../inventory/Item.ts";
-import type { Cue } from "../audio/Effects.ts";
+import type { loudness } from "../world/Acoustics.ts";
 
 export interface FireMode {
   id: string;
@@ -20,7 +20,7 @@ export interface WeaponDefinition {
   grams: number;
   volume: number;
   accuracy: number;
-  sound: Cue;
+  sound: keyof typeof loudness;
   carry: "slung" | "holstered";
   modes: readonly [FireMode, ...FireMode[]];
   magazine?: () => Magazine;

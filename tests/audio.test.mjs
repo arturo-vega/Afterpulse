@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { lampVolume } from "../src/audio/Soundscape.ts";
 import { synthesize } from "../src/audio/Effects.ts";
-import { grenade } from "../src/inventory/Item.ts";
+import { grenade, shells } from "../src/inventory/Item.ts";
 
 function listen() {
   const cues = [];
@@ -45,6 +45,7 @@ test("rifle burst has one sound per round and magazine changes require success",
     ["rifle", 0.05],
     ["remove", 0],
     ["insert", 0],
+    ["smack", 0],
     ["rack", 0],
   ]);
 });
@@ -61,6 +62,23 @@ test("a volley makes one blast and manual cycling makes one pump", () => {
     ["shotgun", 0],
     ["pump", 0],
   ]);
+});
+
+test("each successful shell or launcher load makes its own sound", () => {
+  for (const [weapon, ammo, cue] of [
+    ["rifle", grenade(true), "loadLauncher"],
+    ["shotgun", shells(2), "loadShell"],
+  ]) {
+    const { game, cues } = listen();
+    game.inventory.body.add(game[weapon]);
+    if (weapon === "rifle") game.action("KeyT");
+    game.action("KeyR");
+    assert.deepEqual(cues, []);
+    game.inventory.body.add(ammo);
+    game.action("KeyR");
+    game.action("KeyR");
+    assert.deepEqual(cues, [[cue, 0]]);
+  }
 });
 
 test("explosion sound waits for detonation", () => {
@@ -102,6 +120,9 @@ test("synthesized buffers are distinct, audible and bounded", () => {
     "remove",
     "insert",
     "explosion",
+    "loadShell",
+    "loadLauncher",
+    "smack",
   ]) {
     const samples = synthesize(cue);
     assert.ok(samples.every((s) => Math.abs(s) <= 1));
@@ -109,7 +130,7 @@ test("synthesized buffers are distinct, audible and bounded", () => {
     assert.ok(energy > 1);
     signatures.add(energy);
   }
-  assert.equal(signatures.size, 10);
+  assert.equal(signatures.size, 13);
 });
 
 test("player and enemy energy shots share a sound even on a miss", (t) => {

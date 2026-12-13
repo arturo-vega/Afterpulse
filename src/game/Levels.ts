@@ -1,0 +1,78 @@
+import type { Game } from "./Game.ts";
+import { Sentry } from "./Sentry.ts";
+import { Human } from "./Human.ts";
+import { relayLayout, clubLayout } from "../world/Layouts.ts";
+import {
+  grenade,
+  shells,
+  cell,
+  rifleMagazine,
+  patch,
+} from "../inventory/Item.ts";
+
+export const maps = {
+  relay: { name: "Relay Hall", layout: relayLayout, populate: populateRelay },
+  club: { name: "Dance Club", layout: clubLayout, populate: populateClub },
+};
+export type LevelId = keyof typeof maps;
+function populateRelay(game: Game) {
+  game.enemies = [
+    { x: 25, y: 14 },
+    { x: 40, y: 8 },
+    { x: 46, y: 22 },
+    { x: 33, y: 40 },
+    { x: 65, y: 15 },
+    { x: 79, y: 42 },
+    { x: 98, y: 44 },
+  ].map((p, i) => new Sentry(p, i % 2 === 1));
+  game.items = [
+    { ...game.player.position, item: game.caster },
+    { x: 7, y: 14, item: game.shotgun },
+    { x: 7, y: 15, item: shells(10) },
+    { x: 8, y: 13, item: grenade() },
+    { x: 8, y: 15, item: grenade() },
+    { x: 9, y: 13, item: grenade(true) },
+    { x: 9, y: 15, item: grenade(true) },
+    { x: 55, y: 30, item: grenade() },
+    { x: 72, y: 40, item: grenade(true) },
+    { x: 40, y: 34, item: shells(8) },
+    { x: 9, y: 14, item: game.rifle },
+    { x: 10, y: 14, item: rifleMagazine(50, 20) },
+    { x: 10, y: 12, item: cell() },
+    { x: 22, y: 18, item: patch() },
+    { x: 36, y: 10, item: cell() },
+    {
+      x: 12,
+      y: 14,
+      item: {
+        kind: "cargo",
+        name: "Relay battery",
+        symbol: "B",
+        grams: 7200,
+        volume: 3700,
+      },
+    },
+  ];
+  game.log("Reach the cyan > airlock. Watch for red sentries.");
+  game.log("Shotgun west, grenades north and south. G to collect or ready.");
+  game.log("G to collect. Pulse caster here, rifle and spare mag east.");
+}
+
+function populateClub(game: Game) {
+  game.player.position = { x: 12, y: 24 };
+  game.items.push(
+    { ...game.player.position, item: game.rifle },
+    { x: 13, y: 24, item: grenade() },
+  );
+  for (const [x, y] of [
+    [25, 23],
+    [27, 27],
+    [30, 20],
+    [33, 24],
+    [36, 28],
+    [38, 21],
+  ])
+    game.humans.push(new Human(game.hall, { x, y }));
+  game.log("Dance Club. Music spills into the hall from the east.");
+  game.log("G picks up the rifle. Walk into a door to open it.");
+}

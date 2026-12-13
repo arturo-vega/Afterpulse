@@ -1,5 +1,6 @@
 import { direction } from "../input/bindings.ts";
 import type { Game } from "./Game.ts";
+import type { LevelId } from "./Levels.ts";
 import { DebugMenu } from "./DebugMenu.ts";
 
 export class SystemMenu {
@@ -9,6 +10,7 @@ export class SystemMenu {
   index = 0;
   debug = new DebugMenu();
   restart = false;
+  destination?: LevelId;
 
   show() {
     this.page = "main";

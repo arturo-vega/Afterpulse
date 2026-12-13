@@ -22,8 +22,8 @@ export class SystemView extends Drawing {
     this.panel(866, 536, "KEYBINDS");
     this.rect(452, 97, 1, 416, Rule);
     help.forEach(([key, description, shift], i) => {
-      const x = i < 14 ? 40 : 472;
-      const y = 100 + (i % 14) * 30;
+      const x = i < 15 ? 40 : 472;
+      const y = 100 + (i % 15) * 28;
       this.line(
         shift ? "SHIFT + " + keyLabel(key) : keyLabel(key),
         x,
@@ -49,7 +49,11 @@ export class SystemView extends Drawing {
         (e) => e.position.x === x && e.position.y === y,
       );
       const occupant =
-        enemy?.name ?? tile.object?.definition.name ?? tile.floor.material;
+        enemy?.name ??
+        game.humans.find((h) => h.position.x === x && h.position.y === y)
+          ?.name ??
+        tile.object?.definition.name ??
+        tile.floor.material;
       this.rect(0, 610, 902, 110, Black);
       this.line(
         "DEBUG / " +
@@ -94,7 +98,7 @@ export class SystemView extends Drawing {
     debug.tabs.forEach((name, i) =>
       this.line(
         (debug.tab === i ? "> " : "  ") + name,
-        256 + i * 132,
+        256 + i * 99,
         108,
         debug.tab === i ? Bright : Dim,
       ),
@@ -105,9 +109,11 @@ export class SystemView extends Drawing {
     );
     this.line(
       debug.message ||
-        (debug.tab
-          ? "Select a tool, then move the cursor."
-          : "Items drop at your feet."),
+        (debug.tab === 3
+          ? "Enter loads a fresh level."
+          : debug.tab
+            ? "Select a tool, then move the cursor."
+            : "Items drop at your feet."),
       256,
       491,
       Gold,

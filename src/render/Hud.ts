@@ -24,13 +24,15 @@ export class Hud extends Drawing {
 
     const { position } = game.player;
     this.field(1, "TIME", game.time);
-    this.field(2, "LIGHT", levels[game.sight.level(position)]);
+    const light = game.sight.level(position);
+    this.meter(2, "LIGHT", light / 4, levels[light]);
+    const sound = game.acoustics.levelAt(position, game.tick);
+    this.meter(3, "SOUND", sound / 60, String(Math.round(sound)));
     const speed = game.player.endurance.speed(
       game.sprintSelected,
       game.inventory.loadFactor,
     );
-    this.field(3, "SPEED", speed.toFixed(2) + " TILES/S");
-    this.separator(4);
+    this.field(4, "SPEED", speed.toFixed(2) + " TILES/S");
 
     this.vitals(game);
     this.separator(12);
@@ -73,6 +75,18 @@ export class Hud extends Drawing {
     this.ink.fillStyle = color;
     this.ink.textAlign = align;
     this.ink.fillText(value, x, y);
+  }
+
+  private meter(row: number, name: string, fraction: number, value: string) {
+    this.field(row, name, value);
+    for (let i = 0; i < 12; i++)
+      this.rect(
+        left + 64 + i * 12,
+        row * lineHeight + 2,
+        9,
+        8,
+        i < Math.ceil(12 * fraction) ? Green : Rule,
+      );
   }
 
   private separator(row: number) {

@@ -1,5 +1,5 @@
 import type { Fluid } from "../world/Fluids.ts";
-import { distance, ray, same, type Point } from "../world/geometry.ts";
+import { distance, ray, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
 
 export class Sentry {
@@ -30,18 +30,14 @@ export class Sentry {
     if (tick % 14) return;
 
     const next = ray(this.position, player.position)[0];
-    if (
-      !next ||
-      !hall.canMove(this.position, next) ||
-      game.enemies.some((other) => same(next, other.position))
-    )
+    if (!next || !hall.canMove(this.position, next) || game.occupied(next))
       return;
 
     this.position = next;
   }
 
   private attack(game: Game) {
-    game.sound(this.energy ? "energy" : "rifle");
+    game.emit(this.energy ? "energy" : "rifle", this.position);
     game.flash = 5;
     const roll = Math.random();
     const cover = game.hall.firstCover(this.position, game.player.position);
@@ -67,6 +63,7 @@ export class Sentry {
     game.incoming = "hit";
 
     game.player.stress = 55;
-    game.log(game.player.health.hit(40 + Math.floor(Math.random() * 85)));
+    const part = game.player.health.gunshot();
+    game.log("Wounded! " + part.name + "   [B] BANDAGE   [M] MEDICAL");
   }
 }

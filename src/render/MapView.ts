@@ -1,3 +1,4 @@
+import { panelPhase } from "../world/Layouts.ts";
 import { fluids, type Stains } from "../world/Fluids.ts";
 import type { Tile } from "../world/Tile.ts";
 import type { Fuse } from "../game/Explosions.ts";
@@ -86,6 +87,16 @@ export class MapView extends Drawing {
 
         if (symbol === ".") {
           this.rect(px, py, 8, 10, deck);
+          if (visible && tile.floor.material === "light panel") {
+            const phase = panelPhase(tile.x, tile.y, game.tick);
+            this.rect(
+              px,
+              py,
+              7,
+              9,
+              ["#192136", "#283b63", "#594072", "#28746e"][phase],
+            );
+          }
           this.rect(
             px + 3,
             py + 4,
@@ -117,6 +128,10 @@ export class MapView extends Drawing {
           ">": Cyan,
           L: "#fff59c",
           F: "#a4f3ff",
+          S: "#e493c2",
+          P: "#b0a3ff",
+          D: "#b4c5d2",
+          "/": "#7891a3",
           "!": "#ff6e44",
         };
         this.glyph(
@@ -144,6 +159,8 @@ export class MapView extends Drawing {
         if (this.inside(point) && !sight.sees(point))
           this.glyph(this.screen(point), enemy.glyph, "#878787", "#070707");
       }
+    for (const human of game.humans)
+      draw(human.position, "@", human.state === "frightened" ? Gold : Cyan);
     for (const enemy of game.enemies) draw(enemy.position, enemy.glyph, Red);
 
     if (edit) {
@@ -160,12 +177,7 @@ export class MapView extends Drawing {
       const path = ray(this.origin, target);
       for (const [i, p] of path.entries()) {
         if (!this.inside(p)) break;
-        if (
-          sight.sees(p) &&
-          (game.hall.at(p).solid ||
-            game.enemies.some((e) => same(e.position, p)))
-        )
-          break;
+        if (sight.sees(p) && (game.hall.at(p).solid || game.occupied(p))) break;
         const fraction = (i + 1) / path.length;
         const x = halfWidth + (target.x - this.origin.x) * fraction;
         const y = halfHeight + (target.y - this.origin.y) * fraction;

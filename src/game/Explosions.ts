@@ -73,6 +73,7 @@ export class Explosions {
 
     body.remove(item);
     launcher.loaded = true;
+    game.sound("loadLauncher");
     game.log("Launcher ready.");
   }
 
@@ -82,6 +83,7 @@ export class Explosions {
     if (!launcher.loaded) return game.log("Launcher empty.");
 
     launcher.loaded = false;
+    game.emit("launcher", game.player.position);
     const coverHit = game.hall.intercepted(
       game.player.position,
       target,
@@ -134,7 +136,7 @@ export class Explosions {
   }
 
   private blast(game: Game, center: Point) {
-    game.sound("explosion");
+    game.emit("explosion", center);
     const { hall, player } = game;
     // snapshot cover before changing any tiles
     const area = hall.tiles.filter(
@@ -149,6 +151,13 @@ export class Explosions {
 
     for (const enemy of [...game.enemies]) {
       if (affected(enemy.position)) game.disable(enemy);
+    }
+    for (const human of game.humans) {
+      if (!affected(human.position)) continue;
+      human.blood -= Math.round(3200 - distance(center, human.position) * 600);
+      const wound = human.woundMessage(100);
+      if (game.sight.sees(human.position)) game.log(wound);
+      human.frighten(game.tick);
     }
     if (affected(player.position)) {
       player.blood -= Math.round(

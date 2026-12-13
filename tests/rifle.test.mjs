@@ -479,7 +479,7 @@ test("loose stacks respect per-item and total volume limits", () => {
   );
 });
 
-test("R with a fitted magazine changes nothing on the map or in inventory", () => {
+test("R smacks the fitted magazine on the map and in inventory without changing ammo", () => {
   const g = start();
   const sounds = [];
   g.sound = (cue) => sounds.push(cue);
@@ -503,7 +503,12 @@ test("R with a fitted magazine changes nothing on the map or in inventory", () =
     assert.deepEqual(body.items, stored);
     assert.equal(g.inventory.grams, weight);
     assert.equal(g.items.length, drops);
-    assert.deepEqual(sounds, []);
+    assert.ok(
+      (menu ? g.menu.message : g.logs[0]).endsWith(
+        "You smack the magazine into the well.",
+      ),
+    );
+    assert.deepEqual(sounds.splice(0), ["smack"]);
   }
 });
 

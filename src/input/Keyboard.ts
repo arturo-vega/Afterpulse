@@ -76,6 +76,13 @@ export class Keyboard {
       return;
     this.dirty = true;
 
+    if (
+      this.game.menu.open &&
+      (e.key === "?" || (e.code === "Slash" && e.shiftKey))
+    ) {
+      this.game.action("Inspect");
+      return;
+    }
     const code = command(e.code);
     if (!code) return;
     if (this.game.system.open) {
@@ -83,7 +90,10 @@ export class Keyboard {
       if (!this.game.system.restart) return;
     }
     if (this.game.system.restart || (this.game.end && code === "Enter")) {
-      this.game = new Game(this.game.sound);
+      this.game = new Game(
+        this.game.sound,
+        this.game.system.destination ?? this.game.level,
+      );
       this.reset();
       return;
     }
@@ -93,11 +103,17 @@ export class Keyboard {
       return;
     }
 
-    if (code === "KeyG" && this.keys.has("ShiftLeft")) {
+    if (["KeyG", "KeyO", "KeyC"].includes(code) && this.keys.has("ShiftLeft")) {
       if (this.shiftToggle)
         this.game.sprintSelected = !this.game.sprintSelected;
       this.shiftToggle = undefined;
-      return this.game.action("Grenade");
+      return this.game.action(
+        code === "KeyG"
+          ? "Grenade"
+          : code === "KeyO"
+            ? "OpenDoor"
+            : "CloseDoor",
+      );
     }
     this.shiftToggle = undefined;
 

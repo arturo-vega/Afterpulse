@@ -21,7 +21,7 @@ Use Node 24 and run `npm ci` to install dependencies.
 
 Enter pauses the map. Choose Keybinds, Debug, or Restart with Up/Down and Enter. Escape goes back. Edit the physical key codes in `src/input/bindings.ts` to change the keyboard mappings and the key reference.
 
-In Debug, Tab or Left/Right switches between Items, Objects and Enemies. Enter drops a fresh copy of the selected item on your tile. For objects and enemies, Enter opens a map cursor. Move it with the direction keys, press Enter to place, or Delete to remove from the current category. The cursor stays active for repeated edits. Debug visibility does not add unexplored tiles to map memory. Dummies appear as D and stay stationary.
+In Debug, Tab or Left/Right switches between Items, Objects, Actors and Levels. Enter drops a fresh copy of the selected item on your tile. For objects and actors, Enter opens a map cursor. Move it with the direction keys, press Enter to place, or Delete to remove from the current category. The cursor stays active for repeated edits. Debug visibility does not add unexplored tiles to map memory. Dummies appear as D and stay stationary.
 
 ## World and health
 
@@ -55,13 +55,21 @@ Use a direction to snap to a visible sentry or move one tile if there is no matc
 The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with 30/30, a separate chambered round and a 20/50 spare.
 
 - Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Each press resolves one, two or five shots respectively, limited by remaining rounds.
-- On the map, U removes the fitted magazine and R fits the fullest spare on the body only when the magazine slot is empty. If the removed magazine cannot fit, it drops on the current tile and a white notice appears for three seconds.
+- On the map, U removes the fitted magazine and R fits the fullest spare on the body only when the magazine slot is empty. Pressing R with a magazine already fitted smacks it into the well. If the removed magazine cannot fit, it drops on the current tile and a white notice appears for three seconds.
 - C cycles the rifle in game. An ejected round appears as loose ammo at your feet. After running empty, the HUD shows when C is needed. The caster keeps its original sync action.
 - In inventory, U on the rifle ejects its magazine intact into the current column. R fits a magazine when empty. On a separate magazine, U and R move one round per press between the magazine and loose stacks in that column. Energy cells stay sealed.
 
+## Debug levels
+
+Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Dance Club** or **Relay Hall** and press Enter to start a fresh run. Restart reloads the current level.
+
+In the club, walk east from the hallway to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
+
+To add a level, register its name, layout builder and population function in `src/game/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and gear. Registered levels appear in the debug menu.
+
 ## Exploration
 
-Tap a direction to move immediately. Releasing it advances the remaining travel time for that tile, including enemy turns, bleeding and countdowns. Hold a direction for continuous movement in real time. Shift, carried weight, fatigue and diagonal distance all affect travel time.
+Tap a direction to move immediately. Releasing it advances the remaining travel time for that tile, including enemy turns, bleeding and countdowns. Hold a direction for continuous movement in real time. Diagonal and cardinal steps take the same time. Sprinting, carried weight and fatigue affect the duration of each stride.
 
 The 65 × 35 viewport follows the player through a 109 × 57 hall. The HUD shows local brightness and movement speed. Unseen tiles stay black. Gray tiles show the last terrain observed there. Lost contacts leave a grey marker at their last observed position.
 
