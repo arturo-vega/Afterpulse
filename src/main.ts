@@ -30,7 +30,10 @@ function frame(now: number) {
 
   input.dirty = false;
 
-  if (input.choosing) return renderer.loadout(input.selection);
+  if (input.choosing) {
+    audio.pauseMusic();
+    return renderer.loadout(input.selection);
+  }
 
   audio.update(input.game);
   renderer.draw(input.game);

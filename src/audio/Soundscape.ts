@@ -3,6 +3,9 @@ import { speakerStrength } from "../world/Acoustics.ts";
 import { distance } from "../world/geometry.ts";
 import { synthesize, sampleRate, type Cue, type Play } from "./Effects.ts";
 
+const rentTrack = new URL("../../resntsdue.opus", import.meta.url).href;
+const clubTrack = new URL("../../cocaine.opus", import.meta.url).href;
+
 // use the strongest nearby light to set the background hum.
 export function lampVolume({ hall, player }: Game) {
   let volume = 0;
@@ -18,7 +21,7 @@ export function lampVolume({ hall, player }: Game) {
   return volume;
 }
 
-// mix short effects, the lamp hum, and the club track.
+// mix short effects, the lamp hum, and the current level music.
 export class Soundscape {
   private context?: AudioContext;
 
@@ -87,58 +90,82 @@ export class Soundscape {
     source.start(this.context.currentTime + delay);
   };
 
-  // follow the listener as they move between rooms.
-  update(game: Game) {
-    if (!this.context || !this.hum) return;
+  // stop the outgoing level during loadout selection or a silent level.
+  pauseMusic() {
+    if (!this.wantsMusic) return;
 
-    const music = game.acoustics.musicAt(game.player.position);
+    this.wantsMusic = false;
+    this.musicTrack?.pause();
+  }
 
-    if (game.acoustics.speakersActive && !this.musicTrack) {
-      const track = new Audio(
-        new URL("../../cocaine.opus", import.meta.url).href,
-      );
+  // the rent soundtrack plays everywhere without affecting what actors hear.
+  private updateMusic(game: Game, context: AudioContext) {
+    const rent = game.level === "rent";
+    const music = rent
+      ? speakerStrength
+      : game.acoustics.musicAt(game.player.position);
+
+    if (!rent && !game.acoustics.speakersActive) return this.pauseMusic();
+
+    const url = rent ? rentTrack : clubTrack;
+
+    if (!this.musicTrack) {
+      const track = new Audio(url);
 
       track.loop = true;
-      this.musicGain = this.context.createGain();
+      this.musicGain = context.createGain();
       this.musicGain.gain.value = 0;
 
-      this.musicFilter = this.context.createBiquadFilter();
+      this.musicFilter = context.createBiquadFilter();
       this.musicFilter.type = "lowpass";
       this.musicFilter.frequency.value = 20000;
 
-      this.context.createMediaElementSource(track).connect(this.musicFilter);
+      context.createMediaElementSource(track).connect(this.musicFilter);
       this.musicFilter.connect(this.musicGain);
       this.musicGain.connect(this.output!);
       this.musicTrack = track;
     }
 
-    if (this.musicTrack && this.musicGain) {
-      const muffled = game.acoustics.musicMuffledAt(game.player.position);
-
-      if (music !== this.musicLevel || muffled !== this.muffled) {
-        this.muffled = muffled;
-
-        this.musicFilter?.frequency.setTargetAtTime(
-          muffled ? 650 : 20000,
-          this.context.currentTime,
-          0.09,
-        );
-
-        this.musicLevel = music;
-
-        this.musicGain.gain.setTargetAtTime(
-          (muffled ? 0.13 : 0.65) * (music / speakerStrength) ** 1.4,
-          this.context.currentTime,
-          0.09,
-        );
-      }
-
-      if (this.wantsMusic !== game.acoustics.speakersActive) {
-        this.wantsMusic = game.acoustics.speakersActive;
-        if (this.wantsMusic) void this.musicTrack.play().catch(() => {});
-        else this.musicTrack.pause();
-      }
+    if (this.musicTrack.src !== url) {
+      this.pauseMusic();
+      this.musicTrack.src = url;
     }
+
+    if (!this.wantsMusic) {
+      this.wantsMusic = true;
+      void this.musicTrack.play().catch(() => {});
+    }
+
+    const muffled =
+      !rent && game.acoustics.musicMuffledAt(game.player.position);
+
+    if (
+      this.musicGain &&
+      (music !== this.musicLevel || muffled !== this.muffled)
+    ) {
+      this.muffled = muffled;
+
+      this.musicFilter?.frequency.setTargetAtTime(
+        muffled ? 650 : 20000,
+        context.currentTime,
+        0.09,
+      );
+
+      this.musicLevel = music;
+
+      this.musicGain.gain.setTargetAtTime(
+        (muffled ? 0.13 : 0.65) * (music / speakerStrength) ** 1.4,
+        context.currentTime,
+        0.09,
+      );
+    }
+  }
+
+  // follow the listener as they move between rooms.
+  update(game: Game) {
+    if (!this.context || !this.hum) return;
+
+    this.updateMusic(game, this.context);
 
     const { x, y } = game.player.position;
     const position = x + "," + y;

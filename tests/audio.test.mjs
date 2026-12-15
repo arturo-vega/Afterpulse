@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { lampVolume } from "../src/audio/Soundscape.ts";
+import { lampVolume, Soundscape } from "../src/audio/Soundscape.ts";
 import { synthesize } from "../src/audio/Effects.ts";
 import { grenade, shells } from "../src/inventory/Item.ts";
 
@@ -178,4 +178,65 @@ test("player and enemy energy shots share a sound even on a miss", (t) => {
     ["energy", 0],
     ["energy", 0],
   ]);
+});
+
+test("Rent's Due loops its soundtrack across rooms and releases it on level changes", (t) => {
+  const plays = [];
+  const pauses = [];
+  const audio = new Soundscape();
+  const rent = new Game(undefined, "rent");
+  const club = new Game(undefined, "club");
+
+  // capture browser playback requests without a sound device.
+  globalThis.Audio = class {
+    constructor(src) {
+      this.src = src;
+    }
+
+    async play() {
+      plays.push({ src: this.src, loop: this.loop });
+    }
+
+    pause() {
+      pauses.push(this.src);
+    }
+  };
+
+  t.after(() => delete globalThis.Audio);
+
+  const node = {
+    connect() {},
+    gain: { setTargetAtTime() {} },
+    frequency: { setTargetAtTime() {} },
+  };
+
+  audio.context = {
+    createGain: () => node,
+    createBiquadFilter: () => node,
+    createMediaElementSource: () => node,
+  };
+  audio.hum = node;
+
+  audio.update(rent);
+  rent.player.position = { x: 85, y: 28 };
+  audio.update(rent);
+
+  assert.equal(plays.length, 1);
+  assert.match(plays[0].src, /resntsdue\.opus$/);
+  assert.ok(plays[0].loop);
+  assert.equal(pauses.length, 0);
+  assert.equal(rent.acoustics.musicAt(rent.player.position), 0);
+
+  audio.update(club);
+
+  assert.deepEqual(pauses, [plays[0].src]);
+  assert.match(plays[1].src, /cocaine\.opus$/);
+  assert.ok(plays[1].loop);
+
+  audio.update(rent);
+  audio.update(new Game(undefined, "relay"));
+
+  assert.deepEqual(plays[2], plays[0]);
+  assert.equal(plays.length, 3);
+  assert.deepEqual(pauses, plays.map((play) => play.src));
 });
