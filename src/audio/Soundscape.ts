@@ -129,6 +129,7 @@ export class Soundscape {
     if (this.musicTrack.src !== url) {
       this.pauseMusic();
       this.musicTrack.src = url;
+      this.musicLevel = -1;
     }
 
     if (!this.wantsMusic) {
@@ -153,11 +154,11 @@ export class Soundscape {
 
       this.musicLevel = music;
 
-      this.musicGain.gain.setTargetAtTime(
-        (muffled ? 0.13 : 0.65) * (music / speakerStrength) ** 1.4,
-        context.currentTime,
-        0.09,
-      );
+      const volume = rent
+        ? 0.65 * 0.25
+        : (muffled ? 0.13 : 0.65) * (music / speakerStrength) ** 1.4;
+
+      this.musicGain.gain.setTargetAtTime(volume, context.currentTime, 0.09);
     }
   }
 

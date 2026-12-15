@@ -210,8 +210,10 @@ test("Rent's Due loops its soundtrack across rooms and releases it on level chan
     frequency: { setTargetAtTime() {} },
   };
 
+  const volume = t.mock.fn();
+
   audio.context = {
-    createGain: () => node,
+    createGain: () => ({ ...node, gain: { setTargetAtTime: volume } }),
     createBiquadFilter: () => node,
     createMediaElementSource: () => node,
   };
@@ -227,16 +229,30 @@ test("Rent's Due loops its soundtrack across rooms and releases it on level chan
   assert.equal(pauses.length, 0);
   assert.equal(rent.acoustics.musicAt(rent.player.position), 0);
 
+  assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65 * 0.25);
+
+  // switching at full speaker strength must still restore the club volume.
+  const speaker = club.hall.tiles.find(
+    (tile) => tile.object?.definition.speaker,
+  );
+  club.player.position = { x: speaker.x, y: speaker.y };
   audio.update(club);
+
+  assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65);
 
   assert.deepEqual(pauses, [plays[0].src]);
   assert.match(plays[1].src, /cocaine\.opus$/);
   assert.ok(plays[1].loop);
 
   audio.update(rent);
+  assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65 * 0.25);
+
   audio.update(new Game(undefined, "relay"));
 
   assert.deepEqual(plays[2], plays[0]);
   assert.equal(plays.length, 3);
-  assert.deepEqual(pauses, plays.map((play) => play.src));
+  assert.deepEqual(
+    pauses,
+    plays.map((play) => play.src),
+  );
 });
