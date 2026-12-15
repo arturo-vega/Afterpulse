@@ -67,13 +67,20 @@ test("the loop connects the side rooms and booth, and only the DJ's death unlock
   assert.equal(g.end, "EXTRACTED");
 });
 
-test("intact corpses rise with their original unlooted gear only", () => {
+test("only living guards keep their guns when madness starts", () => {
   const g = club();
   const [guard, looted] = g.humans.filter((h) => h.name === "Guard");
+  const survivor = g.humans.find(
+    (h) => h.name === "Guard" && h !== guard && h !== looted,
+  );
+  const carried = survivor.inventory.active;
   const gun = guard.inventory.active;
   const taken = looted.inventory.active;
   const dancer = find(g, "Dancer");
-  guard.blood = looted.blood = dancer.blood = 0;
+
+  guard.blood = 0;
+  looted.blood = 0;
+  dancer.blood = 0;
   g.step();
 
   assert.equal(g.corpses.length, 3);
@@ -90,11 +97,37 @@ test("intact corpses rise with their original unlooted gear only", () => {
 
   const risen = (h) => g.humans.find((z) => same(z.position, h.position));
 
-  assert.equal(risen(guard).inventory.active, gun);
-  assert.ok(!g.items.some((d) => d.item === gun));
+  assert.equal(risen(survivor).inventory.active, carried);
+  assert.equal(risen(guard).inventory.active, undefined);
+  assert.ok(g.items.some((d) => d.item === gun));
+  assert.ok(g.items.some((d) => d.item === taken));
   assert.equal(risen(looted).inventory.active, undefined);
   assert.equal(risen(dancer).inventory.active, undefined);
   assert.ok(g.items.some((d) => d.item === g.rifle));
+});
+
+test("everyone rises unarmed if the last guard dies alongside the DJ", () => {
+  const g = club();
+  const guards = g.humans.filter((h) => h.name === "Guard");
+  const guns = guards.map((guard) => guard.inventory.active);
+  const count = g.humans.length;
+
+  for (const human of g.humans) {
+    if (human !== guards[0] && human.name !== "DJ") human.blood = 0;
+  }
+
+  g.step();
+
+  for (const human of g.humans) human.blood = 0;
+
+  g.step();
+
+  assert.ok(g.madness);
+  assert.equal(g.humans.length, count);
+  assert.ok(g.humans.every((z) => !z.inventory.active));
+
+  for (const gun of guns)
+    assert.equal(g.items.filter((drop) => drop.item === gun).length, 1);
 });
 
 test("blasts destroy nearby bodies, including already dead dancers and the DJ", () => {

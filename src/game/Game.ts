@@ -11,7 +11,7 @@ import { maps, type LevelId } from "./Levels.ts";
 import { leaveTrail, gore, splatter } from "../world/Fluids.ts";
 import { SystemMenu } from "./SystemMenu.ts";
 import { Weapon } from "./Weapon.ts";
-import { weapons } from "./weaponCatalog.ts";
+import { brassKnuckles, weapons } from "./weaponCatalog.ts";
 import type { Play } from "../audio/Effects.ts";
 import { MedicalMenu } from "./MedicalMenu.ts";
 import { Explosions } from "./Explosions.ts";
@@ -50,6 +50,7 @@ export class Game {
   readonly rifle: Weapon;
 
   private cooldown = 0;
+  private lastReply?: { actor: Human; until: number };
   private warmRifles = new Map<Weapon, Point>();
 
   enemies: Sentry[] = [];
@@ -87,10 +88,7 @@ export class Game {
   end = "";
   madness = false;
 
-  readonly corpses: (Point & {
-    name: string;
-    drop?: Point & { item: Weapon };
-  })[] = [];
+  readonly corpses: (Point & { name: string })[] = [];
 
   private complaintUntil = 0;
 
@@ -199,8 +197,15 @@ export class Game {
     this.player.focus = 0;
 
     if (this.player.endurance.moving || (!dx && !dy)) return;
-    if (this.occupied(p)) return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) return;
     if (!this.hall.canMove(a, p, true)) return;
+
+    const actor = this.actorAt(p);
+
+    if (actor) {
+      if (!this.hall.canMove(a, p)) return;
+      return this.bump(actor);
+    }
 
     this.player.endurance.stride(sprint, this.inventory.loadFactor);
 
@@ -236,6 +241,39 @@ export class Game {
     }
   }
 
+  // leave both actors in place and suppress repeated dialogue while held.
+  private bump(actor: Human | Sentry) {
+    if (actor instanceof Human && actor.dead) return;
+
+    if (actor instanceof Human && !actor.hostile) {
+      if (this.lastReply?.actor === actor && this.tick < this.lastReply.until)
+        return;
+
+      this.lastReply = { actor, until: this.tick + 20 };
+      this.log(actor.name + ' says "Fuck off"');
+      return;
+    }
+
+    const weapon = this.inventory.active;
+    const { damage, recovery } = weapon?.definition.melee ?? brassKnuckles;
+    const name = weapon?.name ?? "brass knuckles";
+
+    this.player.endurance.swing(recovery);
+
+    if (actor instanceof Zombie) {
+      actor.damage(damage);
+    } else if (actor instanceof Human) {
+      actor.blood -= damage * 30;
+      actor.health.hit(Math.ceil(damage / 4));
+      actor.frighten(this.tick);
+    } else if (actor.meleeHit(damage)) {
+      this.disable(actor);
+      return this.reportImpact(actor.name + " disabled.");
+    }
+
+    this.reportImpact("You hit " + actor.name + " with " + name + ".");
+  }
+
   dropsAt(p: Point) {
     return this.items.filter((drop) => same(drop, p));
   }
@@ -257,9 +295,7 @@ export class Game {
 
     const tile = this.hall.at(p);
 
-    const actor = [...this.humans, ...this.enemies].find((a) =>
-      same(a.position, p),
-    );
+    const actor = this.actorAt(p);
 
     if (actor)
       return (
@@ -328,12 +364,16 @@ export class Game {
       : "A stretch of " + tile.floor.material + " floor.";
   }
 
-  occupied(p: Point) {
+  // use the same occupant for movement, contact and examination.
+  private actorAt(p: Point) {
     return (
-      same(this.player.position, p) ||
-      this.enemies.some((e) => same(e.position, p)) ||
-      this.humans.some((h) => same(h.position, p))
+      this.humans.find((h) => same(h.position, p)) ??
+      this.enemies.find((e) => same(e.position, p))
     );
+  }
+
+  occupied(p: Point) {
+    return same(this.player.position, p) || !!this.actorAt(p);
   }
 
   // let nearby actors react to the same sound the player hears.
@@ -1025,8 +1065,7 @@ export class Game {
     weapon.prepareEnemyDrop();
     weapon.changeOwner(this.inventory.body);
 
-    const drop = { x, y, item: weapon };
-    this.items.push(drop);
+    this.items.push({ x, y, item: weapon });
 
     if (Math.random() < 0.25) {
       const spare = weapon.tube
@@ -1037,8 +1076,6 @@ export class Game {
 
       this.items.push({ x, y, item: spare });
     }
-
-    return drop;
   }
 
   disable(enemy: Sentry) {
@@ -1115,6 +1152,7 @@ export class Game {
     for (const tile of this.hall.tiles)
       if (tile.object?.definition.speaker) this.hall.setPower(tile, false);
 
+    // only people still alive after this tick carry equipment into madness.
     this.humans = this.humans.map((h) => {
       const gun = h.inventory.active;
       if (gun) h.inventory.body.remove(gun);
@@ -1124,11 +1162,6 @@ export class Game {
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const body = this.corpses[i];
       if (body.name === "Player") continue;
-
-      // only the exact, unlooted drop belongs to this body.
-      const index = body.drop ? this.items.indexOf(body.drop) : -1;
-
-      if (index >= 0) this.items.splice(index, 1);
 
       let position = { x: body.x, y: body.y };
 
@@ -1144,10 +1177,7 @@ export class Game {
         if (free) position = { x: free.x, y: free.y };
       }
 
-      this.humans.push(
-        new Zombie(this, position, index >= 0 ? body.drop?.item : undefined),
-      );
-
+      this.humans.push(new Zombie(this, position));
       this.corpses.splice(i, 1);
     }
 
@@ -1165,16 +1195,16 @@ export class Game {
 
     this.humans = this.humans.filter((h) => {
       if (!h.dead) return true;
-      if (madness && !h.destroyed) return true;
 
       const weapon = h.inventory.active;
 
-      if (weapon) h.inventory.body.remove(weapon);
-
-      const drop = weapon ? this.dropWeapon(h.position, weapon) : undefined;
+      if (weapon) {
+        h.inventory.body.remove(weapon);
+        this.dropWeapon(h.position, weapon);
+      }
 
       if (h.destroyed) gore(this.hall, h.position, h.fluid);
-      else this.corpses.push({ ...h.position, name: h.name, drop });
+      else this.corpses.push({ ...h.position, name: h.name });
 
       if (this.sight.sees(h.position)) this.log(h.name + " died.");
 

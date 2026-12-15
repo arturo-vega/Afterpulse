@@ -17,7 +17,11 @@ export interface FireMode {
   stress?: number;
 }
 
+// recovery is measured in simulation ticks between swings.
+export const brassKnuckles = { damage: 18, recovery: 6 };
+
 export interface WeaponDefinition {
+  melee: { damage: number; recovery: number };
   name: string;
   family: WeaponFamily;
   grams: number;
@@ -44,6 +48,7 @@ const shotgunVolley = { spacing: 0.025, damage: 2 };
 
 const plainRifle = {
   name: "3.7 mm rifle",
+  melee: { damage: 32, recovery: 9 },
   family: "caseless",
   grams: 2700,
   volume: 2100,
@@ -69,6 +74,7 @@ export const enemyRifle = {
 export const weapons = {
   caster: {
     name: "Pulse caster",
+    melee: { damage: 39, recovery: 11 },
     family: "energy",
     grams: 3600,
     volume: 3500,
@@ -82,6 +88,7 @@ export const weapons = {
   rifle: {
     ...plainRifle,
     name: "3.7 mm rifle + GL",
+    melee: { damage: 36, recovery: 10 },
     launcher: true,
     grams: 3100,
     volume: 2400,
@@ -89,6 +96,7 @@ export const weapons = {
 
   shotgun: {
     name: "Shotgun",
+    melee: { damage: 35, recovery: 10 },
     family: "brass",
     grams: 3000,
     volume: 2800,
@@ -108,6 +116,7 @@ export const weapons = {
   archaic: {
     ...plainRifle,
     name: "Archaic rifle",
+    melee: { damage: 42, recovery: 12 },
     family: "brass",
     caliber: "7.62x39mm",
     sound: "archaic",
@@ -123,6 +132,7 @@ export const weapons = {
   standard: {
     ...plainRifle,
     name: "Standard",
+    melee: { damage: 21, recovery: 6 },
     carry: "holstered",
     caliber: "3.0 mm",
     grams: 700,
@@ -137,6 +147,7 @@ export const weapons = {
 
   dirty: {
     name: "Dirty Gun",
+    melee: { damage: 26, recovery: 7 },
     family: "brass",
     carry: "holstered",
     caliber: ".44",
@@ -151,6 +162,7 @@ export const weapons = {
 
   hunter: {
     name: "Hunter",
+    melee: { damage: 35, recovery: 10 },
     family: "brass",
     carry: "slung",
     grams: 2900,

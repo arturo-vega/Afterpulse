@@ -50,6 +50,12 @@ export class Endurance {
     this.strideTicks += ticksPerSecond / speed;
   }
 
+  // use the stride timer so a held direction repeats only after recovery.
+  swing(ticks: number) {
+    this.sprinting = false;
+    this.strideTicks = ticks;
+  }
+
   // update fatigue and balance even when the actor is standing still.
   step(player: Player) {
     if (player.health.effectivePain < 60) this.painTicks = 0;

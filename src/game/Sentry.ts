@@ -16,6 +16,7 @@ export class Sentry {
   spillOnDeath = 8;
 
   readonly weapon: Weapon;
+  private integrity = 60;
 
   constructor(position: Point, energy = false) {
     this.weapon = new Weapon(
@@ -24,6 +25,12 @@ export class Sentry {
     );
 
     this.position = position;
+  }
+
+  // accumulate melee damage until the chassis gives way.
+  meleeHit(damage: number) {
+    this.integrity -= damage;
+    return this.integrity <= 0;
   }
 
   step(game: Game) {

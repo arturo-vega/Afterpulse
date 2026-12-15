@@ -105,7 +105,7 @@ Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/rig
 
 In the Dance Club, kill the DJ **J** in the north booth and leave through the east exit **>**. The loop hallway runs behind the booth and past seven side rooms. Guards **H** patrol some rooms. Neutral Civillians **C** wander and flee danger without dancing.
 
-The DJ’s death cuts the music and starts **MADNESS MODE**. Everyone else in the club turns, and intact bodies rise, including the DJ. Zombies **Z** pursue you through doors. Armed zombies keep their original weapons if unlooted and sometimes fire automatic bursts. They spill green ichor on impact and never bleed out.
+The DJ’s death cuts the music and starts **MADNESS MODE**. Everyone else in the club turns, and intact bodies rise, including the DJ. Zombies **Z** pursue you through doors. Only people still alive when the DJ dies keep their weapons. Corpses rise unarmed, and dropped gear stays on the floor. Armed zombies sometimes fire automatic bursts. They spill green ichor on impact and never bleed out.
 
 Walk east from the entrance to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
 
@@ -114,6 +114,8 @@ The procedural starship starts at the boarding collar after the drill has sealed
 To add a level, register its name, layout builder and population function in `src/game/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and gear. Registered levels appear in the debug menu.
 
 ## Exploration
+
+Move into an enemy to strike with your active gun or brass knuckles if unarmed. Hold the direction to keep swinging. Attacks use no ammunition. Inspect a gun to see its melee damage and recovery time. Bumping a neutral character prompts a reply.
 
 Press X to examine the map. The camera follows the cursor and the description stays in the upper right. Visibility still comes from your character. Move the cursor with the direction keys to read about visible actors, objects, loose gear, and terrain. Press X or Escape to return.
 

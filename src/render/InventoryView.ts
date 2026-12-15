@@ -165,7 +165,15 @@ export class InventoryView extends Drawing {
       ]);
 
     if (item.kind === "armor") facts.push(["CONDITION", item.condition + "%"]);
-    if (item.kind === "gun") facts.push(["MODE", item.fireMode.label]);
+    if (item.kind === "gun") {
+      const { damage, recovery } = item.definition.melee;
+
+      this.line("MELEE DAMAGE", 40, 320, Dim);
+      this.line(String(damage), 40, 352, Bright);
+      this.line("SWING RECOVERY", 318, 320, Dim);
+      this.line(recovery * 50 + " ms", 318, 352, Bright);
+      facts.push(["MODE", item.fireMode.label]);
+    }
 
     facts.forEach(([label, value], i) => {
       const x = 40 + i * 278;
