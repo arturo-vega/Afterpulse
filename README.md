@@ -1,4 +1,4 @@
-# Afterpulse
+# Life
 
 Use Node 24 and run `npm ci` to install dependencies.
 

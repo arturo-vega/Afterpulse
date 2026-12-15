@@ -1,10 +1,10 @@
-# Afterpulse UI
+# Life UI
 
 Use the sidebar's shared uiFont for all interface text, including overlays and item inspection. Keep ordinary interface elements in the existing green palette. Reserve other colors for important state or warnings. Avoid decorative color accents and redundant headings.
 
 ## Clarifying names
 
-When a request sounds similar to anything already in Afterpulse, check the project for the existing name. Before creating something new, ask whether the user means the existing item, mechanic, or feature by that name or wants a separate addition. Wait for their answer on that part of the request.
+When a request sounds similar to anything already in Life, check the project for the existing name. Before creating something new, ask whether the user means the existing item, mechanic, or feature by that name or wants a separate addition. Wait for their answer on that part of the request.
 
 ## Code readability
 

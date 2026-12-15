@@ -71,7 +71,7 @@ export class Renderer extends Drawing {
       ctx.fillText(text, x, y);
     };
 
-    line("A F T E R P U L S E", 240, 152, Bright);
+    line("L I F E", 240, 152, Bright);
     line("SELECT LOADOUT", 849, 152);
     this.rect(240, 180, 800, 1, Rule);
 
