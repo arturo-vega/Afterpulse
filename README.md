@@ -93,7 +93,7 @@ The chance-to-hit readout estimates the next round’s chance against a stationa
 
 The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with a full 50-round magazine, a separate chambered round and a full 50-round spare.
 
-- Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Semi fires once and burst fires twice. In full-auto, press F to aim, then hold F to fire every 100 ms. Release F to stop. Holding F after a kill selects the closest visible threat to you.
+- Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Semi fires once and burst fires twice. In full-auto, press F to aim, then hold F to fire every 100 ms. Release F to stop. Holding F after a kill keeps firing at the last aimed tile until you release F or the weapon stops firing.
 - Rifle heat is hidden. During an overheat the held rifle name flashes red. A cook-off empties the chamber and magazine at four times normal speed, even after releasing F. Inserting a magazine alone is safe in-game. Cycling it with C while the name still flashes triggers another cook-off.
 - On the map, U removes the fitted magazine and R fits the fullest spare on the body only when the magazine slot is empty. Pressing R with a magazine already fitted smacks it into the well. If the removed magazine cannot fit, it drops on the current tile and a white notice appears for three seconds.
 - C cycles the rifle in game. An ejected round appears as loose ammo at your feet. After running empty, the HUD shows when C is needed. The caster keeps its original sync action.
@@ -121,7 +121,7 @@ Tap a direction to move immediately. Releasing it advances the remaining travel 
 
 The 65 × 35 viewport follows the player through a 109 × 57 hall. The HUD shows local brightness and movement speed. Unseen tiles stay black. Gray tiles show the last terrain observed there. Lost contacts leave a grey marker at their last observed position.
 
-Visibility depends on light at the destination. A clear line through darkness still reveals distant lit areas. Dim, dark and pitch-black destinations have sight limits of 10, 5 and 2 tiles respectively. Lamps appear as L and turn off on the first hit. Firing and explosions briefly illuminate the map.
+Visibility depends on light at the destination. A clear line through darkness still reveals distant lit areas. Dim, dark and pitch-black destinations have sight limits of 10, 5 and 2 tiles respectively. Characters, sight and light pass through all lamp tiles. Standard lamps appear as L and turn off on the first hit. Firing and explosions briefly illuminate the map.
 
 ## Additional game controls
 

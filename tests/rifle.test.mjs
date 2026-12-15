@@ -82,7 +82,8 @@ test("a short volley spends only the remaining rounds and keeps the last aim poi
     impact: true,
   });
 
-  assert.equal(g.player.target, undefined);
+  assert.deepEqual(g.player.target, { x: 25, y: 14 });
+  assert.equal(g.triggerHeld, false);
   assert.equal(g.impact.message, "Sentry disabled.");
 
   for (let i = 0; i < 9; i++) g.step();
@@ -857,7 +858,7 @@ test("heat is probabilistic and cools while the rifle is dropped", (t) => {
   assert.equal(g.rifle.heat, 0);
 });
 
-test("held auto switches to the nearest visible sentry while burst releases lock", async (t) => {
+test("held auto stays on the defeated sentry’s tile while burst releases aim", async (t) => {
   const { Sentry } = await import("../src/game/Sentry.ts");
   t.mock.method(Math, "random", () => 0);
 
@@ -877,7 +878,53 @@ test("held auto switches to the nearest visible sentry while burst releases lock
     g.step();
 
     assert.equal(g.enemies.length, 2);
-    assert.equal(g.player.target?.x, auto ? 15 : undefined);
+    assert.equal(g.player.target?.x, auto ? 12 : undefined);
+    assert.equal(g.targeting.tracking, false);
     assert.equal(g.triggerHeld, auto);
+  }
+});
+
+test("held auto spends rounds on an empty tile after the last target dies", async (t) => {
+  const { Sentry } = await import("../src/game/Sentry.ts");
+  const { Human } = await import("../src/game/Human.ts");
+  t.mock.method(Math, "random", () => 0);
+
+  for (const human of [false, true]) {
+    const g = start();
+    const tile = { x: 12, y: 14 };
+
+    if (human) {
+      const guard = new Human(g.hall, tile, true);
+      guard.blood = 2001;
+      g.humans.push(guard);
+    } else {
+      g.enemies.push(new Sentry(tile));
+    }
+
+    g.rifle.selectMode("auto");
+    g.pressTrigger();
+
+    assert.ok(g.targeting.tracking);
+
+    g.pressTrigger();
+    g.step();
+    g.step();
+
+    assert.equal(g.humans.length + g.enemies.length, 0);
+    assert.equal(g.targeting.tracking, false);
+
+    const afterKill = g.rifle.charge;
+
+    for (let i = 0; i < 6; i++) g.step();
+
+    assert.deepEqual(g.player.target, tile);
+    assert.equal(g.rifle.charge, afterKill - 3);
+    assert.ok(g.triggerHeld);
+
+    g.triggerHeld = false;
+
+    for (let i = 0; i < 4; i++) g.step();
+
+    assert.equal(g.rifle.charge, afterKill - 3);
   }
 });

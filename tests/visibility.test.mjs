@@ -22,6 +22,27 @@ function dark() {
 
 const point = (x) => ({ x, y: 14 });
 
+test("characters, sight and light pass through every lamp type", () => {
+  for (const glyph of ["L", "P", "F"]) {
+    const { hall, sight } = dark();
+    const fixture = point(10);
+
+    hall.place(fixture, glyph);
+
+    assert.ok(hall.canMove(point(9), fixture));
+    assert.ok(hall.canMove(fixture, point(11)));
+    assert.ok(hall.clear(point(8), point(12)));
+
+    // isolate light coming from behind the fixture.
+    hall.setPower(fixture, false);
+    sight.flash([point(8)], 24, 2);
+    sight.update(point(8), 1);
+
+    assert.equal(sight.highlight(point(12)), 4);
+    assert.ok(sight.sees(point(12)));
+  }
+});
+
 test("a dark observer sees distant light, but not intervening darkness", () => {
   const g = dark();
   const { sight, hall } = g;
@@ -41,8 +62,8 @@ test("a dark observer sees distant light, but not intervening darkness", () => {
     [4, 3, 2, 1, 0],
   );
 
-  assert.equal(sight.sees(point(40)), false);
-  assert.equal(sight.remembered(point(40)), undefined);
+  assert.equal(sight.sees(point(40)), true);
+  assert.equal(sight.remembered(point(40)), ".");
 
   hall.damage(point(39));
   sight.update(g.player.position, 1);

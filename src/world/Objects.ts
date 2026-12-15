@@ -32,6 +32,13 @@ const wall = {
   projectileBlock: 1,
 };
 
+// fixtures leave the floor and sight lines clear even when powered off.
+const lamp = {
+  ...wall,
+  blocksMovement: false,
+  blocksVision: false,
+};
+
 const crate = {
   ...wall,
   name: "Crate",
@@ -57,7 +64,7 @@ export const objects = {
   "!": { ...barrel, name: "Volatile barrel", glyph: "!", explosive: true },
   "=": { ...wall, name: "Glass", material: "glass", glyph: "=", maxHp: 1 },
   L: {
-    ...wall,
+    ...lamp,
     name: "Lamp",
     material: "ceramic",
     glyph: "L",
@@ -67,13 +74,11 @@ export const objects = {
   },
 
   F: {
-    ...wall,
+    ...lamp,
     name: "Floor light",
     material: "polymer",
     glyph: "F",
     maxHp: 1,
-    blocksMovement: false,
-    blocksVision: false,
     projectileBlock: 0,
     lightSource: { radius: 12 },
   },
@@ -91,7 +96,7 @@ export const objects = {
   },
 
   P: {
-    ...wall,
+    ...lamp,
     name: "Club lamp",
     glyph: "P",
     material: "glass",

@@ -1068,14 +1068,13 @@ export class Game {
     if (typeof impact !== "string") {
       if (!this.disable(impact)) return;
 
-      if (this.player.target && same(this.player.target, point)) {
+      // held fire keeps its aim point even after the sentry disappears.
+      if (
+        !this.triggerHeld &&
+        this.player.target &&
+        same(this.player.target, point)
+      )
         this.player.target = undefined;
-
-        if (this.triggerHeld && this.inventory.active?.mode === "auto") {
-          this.targeting.select();
-          if (!this.targeting.tracking) this.player.target = undefined;
-        }
-      }
 
       return this.reportImpact(impact.name + " disabled.");
     }

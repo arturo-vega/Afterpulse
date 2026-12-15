@@ -97,22 +97,13 @@ export class Targeting {
     const down = "endurance" in this.locked && this.locked.endurance.collapsed;
 
     if (removed || !this.visible(this.locked)) {
-      // the reticle already holds a copy of the last visible position.
-      const previous = player.target;
+      // release the lock without moving the reticle or seeking another target.
       this.locked = undefined;
-
-      if (
-        (removed || down) &&
-        this.game.triggerHeld &&
-        this.game.inventory.active?.mode === "auto"
-      ) {
-        this.select();
-        if (this.locked) return;
-        player.target = previous;
-      }
-
-      this.game.triggerHeld = false;
       player.focus = 0;
+
+      // losing sight of a moving actor still interrupts fire.
+      if (!removed && !down) this.game.triggerHeld = false;
+
       return;
     }
 
