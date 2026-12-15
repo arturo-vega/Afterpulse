@@ -125,8 +125,8 @@ Visibility depends on light at the destination. A clear line through darkness st
 
 ## Additional game controls
 
-- G picks up a single item, opens a transfer list for a pile, or readies a carried hand grenade on an empty tile. Shift+G followed by a direction opens the ground list for that adjacent tile. Choose your own tile with Numpad 5, Space, Enter or G to perform the normal G action. Use Up/Down and Enter to take items, Tab to switch sides, and Escape to close. N readies a grenade over loot. Move the reticle, then press F to throw. Escape cancels. The two-second countdown keeps running in inventory.
-- T toggles the rifle's launcher mode. The HUD shows the payload state. R loads a carried rifle grenade. Impacts within five tiles produce a thump. More distant impacts start a 0.3-second countdown on landing. Terrain changes on detonation.
+- G picks up a single item, opens a transfer list for a pile, or readies a carried hand grenade on an empty tile. Shift+G followed by a direction opens the ground list for that adjacent tile. Choose your own tile with Numpad 5, Space, Enter or G to perform the normal G action. Use Up/Down and Enter to take items, Tab to switch sides, and Escape to close. N readies a grenade over loot. Move the reticle, then press F to throw. Hand throws use your aim spread and have a 20-tile limit. If a grenade hits something early, it can bounce up to half the remaining distance. Escape cancels. The two-second countdown keeps running in inventory.
+- T toggles the rifle's launcher mode. Launched grenades use your aim spread. The HUD shows the payload state. R loads a carried rifle grenade. Impacts within five tiles produce a thump. More distant impacts start a 0.3-second countdown on landing. Terrain changes on detonation.
 - The shotgun starts west of the player, with shells one tile south of it. V toggles pump and semi-auto. R adds one shell to the tube. C cycles the chamber and U empties it. Ejected shells appear on the map.
 
 ## Fluid trails

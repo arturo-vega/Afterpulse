@@ -53,8 +53,10 @@ export class Pulse {
     } = {},
   ) {
     this.game = game;
-    this.coverHit =
-      coverHit ?? (game.hall.at(target).cover ? target : undefined);
+    // a scattered throw can aim beyond the hull.
+    const targetsCover =
+      game.hall.contains(target) && game.hall.at(target).cover;
+    this.coverHit = coverHit ?? (targetsCover ? target : undefined);
     this.origin = { ...origin };
 
     this.direction = direction ?? {
@@ -81,11 +83,12 @@ export class Pulse {
     game: Game,
     target: Point,
     direction: Direction,
+    spacing: number,
     coverHit?: Point,
   ) {
     const { dx, dy, rise } = direction;
 
-    return [-0.24, -0.12, 0, 0.12, 0.24].map(
+    return [-2 * spacing, -spacing, 0, spacing, 2 * spacing].map(
       (offset) =>
         new Pulse(game, target, {
           flight: true,

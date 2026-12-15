@@ -2,8 +2,76 @@ import { gore } from "../world/Fluids.ts";
 import { Zombie } from "./Zombie.ts";
 import type { Game } from "./Game.ts";
 import { distance, same, type Point } from "../world/geometry.ts";
+import { shotDirection } from "./Aim.ts";
 import { Pulse } from "./Pulse.ts";
 import { ProjectileFlight } from "./ProjectileFlight.ts";
+
+const throwRange = 20;
+
+// keep the rounded landing tile inside the throw radius.
+function landingTile(origin: Point, offset: Point) {
+  const length = Math.hypot(offset.x, offset.y) || 1;
+  const tileAt = (range: number) => ({
+    x: origin.x + Math.round((offset.x / length) * range),
+    y: origin.y + Math.round((offset.y / length) * range),
+  });
+
+  const tile = tileAt(Math.min(length, throwRange));
+  if (distance(origin, tile) <= throwRange) return tile;
+
+  // allow for rounding by half a tile on both axes.
+  return tileAt(throwRange - Math.SQRT1_2);
+}
+
+// trace one leg and keep solid impact tiles out of the visible path.
+function traceThrow(game: Game, path: Point[], target: Point) {
+  const pulse = new Pulse(game, target, {
+    origin: path.at(-1)!,
+    preview: true,
+  });
+
+  const hit = pulse.path.at(-1);
+  if (pulse.impact === "tile") pulse.path.pop();
+  path.push(...pulse.path);
+
+  if (pulse.impact !== "reticle") return hit;
+}
+
+// turn vertical aim error into a long or short throw on the deck.
+function throwPath(game: Game, target: Point) {
+  const { position, spread } = game.player;
+  const aimDistance = distance(position, target);
+  const range = Math.min(throwRange, aimDistance);
+  const { dx, dy, rise } = shotDirection(position, target, spread);
+  const drift = (rise * range) / aimDistance;
+  const destination = landingTile(position, {
+    x: dx * range + (target.x - position.x) * drift,
+    y: dy * range + (target.y - position.y) * drift,
+  });
+
+  const path = [{ ...position }];
+  const hit = traceThrow(game, path, destination);
+  if (!hit || same(hit, destination)) return path;
+
+  // keep half the unused distance, reversing both axes on actors and corners.
+  const last = path.at(-1)!;
+  const reverse = same(last, hit);
+  const reflectX = reverse || hit.x !== last.x;
+  const reflectY = reverse || hit.y !== last.y;
+  const remaining = distance(hit, destination) / 2;
+  const scale = remaining / distance(position, destination);
+  const offsetX = destination.x - position.x;
+  const offsetY = destination.y - position.y;
+  const travelX = Math.sign(offsetX) * Math.round(Math.abs(offsetX) * scale);
+  const travelY = Math.sign(offsetY) * Math.round(Math.abs(offsetY) * scale);
+
+  traceThrow(game, path, {
+    x: last.x + (reflectX ? -travelX : travelX),
+    y: last.y + (reflectY ? -travelY : travelY),
+  });
+
+  return path;
+}
 
 export interface Fuse {
   path: Point[];
@@ -59,16 +127,9 @@ export class Explosions {
     if (same(target, game.player.position))
       return game.feedback("Move the reticle first.");
 
-    const pulse = new Pulse(game, target, { preview: true });
-    const last =
-      pulse.impact === "tile" ? pulse.path.length - 2 : pulse.path.length - 1;
-    const position = pulse.path[last] ?? { ...game.player.position };
+    const path = throwPath(game, target);
+    const position = path.at(-1)!;
     body.remove(item);
-
-    const path = [
-      { ...game.player.position },
-      ...pulse.path.slice(0, last + 1),
-    ];
 
     const duration = Math.min(14, 4 + Math.ceil(path.length / 2));
 
@@ -118,13 +179,23 @@ export class Explosions {
     launcher.loaded = false;
     game.emit("launcher", game.player.position);
 
+    const direction = shotDirection(
+      game.player.position,
+      target,
+      game.player.spread,
+    );
+
     const coverHit = game.hall.intercepted(
       game.player.position,
       target,
       Math.random(),
     );
 
-    const pulse = new Pulse(game, target, { flight: true, coverHit });
+    const pulse = new Pulse(game, target, {
+      flight: true,
+      coverHit,
+      direction,
+    });
 
     game.flights.push(
       new ProjectileFlight(pulse, game.tick + 1, { ...game.player.position }),

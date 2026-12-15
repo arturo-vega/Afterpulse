@@ -31,7 +31,7 @@ export interface WeaponDefinition {
   magazine?: () => Magazine;
   tube?: { rounds: number; capacity: number };
   launcher?: boolean;
-  volley?: boolean;
+  volley?: { spacing: number; damage: number };
 
   caliber?: Caliber;
   damage?: number;
@@ -39,6 +39,8 @@ export interface WeaponDefinition {
   autoHeat?: number;
   breech?: "Cylinder" | "Barrels";
 }
+
+const shotgunVolley = { spacing: 0.025, damage: 2 };
 
 const plainRifle = {
   name: "3.7 mm rifle",
@@ -94,7 +96,7 @@ export const weapons = {
     accuracy: 85,
     sound: "shotgun",
     tube: { rounds: 5, capacity: 6 },
-    volley: true,
+    volley: shotgunVolley,
     modes: [
       { id: "semi", label: "SEMI-AUTO", count: 1, penalty: 16 },
       { id: "pump", label: "PUMP", count: 1, penalty: 16, manual: true },
@@ -155,7 +157,7 @@ export const weapons = {
     volume: 2600,
     accuracy: 85,
     sound: "shotgun",
-    volley: true,
+    volley: shotgunVolley,
     breech: "Barrels",
     modes: [{ id: "single", label: "SINGLE", count: 1, penalty: 18 }],
   },

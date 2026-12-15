@@ -921,10 +921,26 @@ export class Game {
 
       this.player.disturbAim(penalty);
 
-      if (weapon.definition.volley) {
-        for (const pellet of Pulse.volley(this, target, direction, coverHit))
+      const volley = weapon.definition.volley;
+
+      if (volley) {
+        const pellets = Pulse.volley(
+          this,
+          target,
+          direction,
+          volley.spacing,
+          coverHit,
+        );
+
+        for (const pellet of pellets)
           this.flights.push(
-            new ProjectileFlight(pellet, this.tick + 1, undefined, "pellet"),
+            new ProjectileFlight(
+              pellet,
+              this.tick + 1,
+              undefined,
+              "pellet",
+              volley.damage,
+            ),
           );
 
         continue;

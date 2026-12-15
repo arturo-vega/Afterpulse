@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
+import { Weapon } from "../src/game/Weapon.ts";
+import { weapons } from "../src/game/weaponCatalog.ts";
+import { Human } from "../src/game/Human.ts";
 import { Sentry } from "../src/game/Sentry.ts";
 import { grenade, shells } from "../src/inventory/Item.ts";
 
@@ -11,7 +14,8 @@ function step(game, n) {
 function armed(kind) {
   const game = new Game(undefined, "relay");
   game.enemies = [];
-  game.inventory.body.add(game[kind]);
+  const weapon = game[kind] ?? new Weapon(weapons[kind], game.inventory.body);
+  game.inventory.body.add(weapon);
 
   return game;
 }
@@ -88,7 +92,9 @@ test("shotgun modes, individual shell loads, ejection and empty tube", (t) => {
   assert.equal(item.chambered, true);
 });
 
-test("hand grenade consumes one item, waits two seconds, damages cover and emits light", () => {
+test("hand grenade consumes one item, waits two seconds, damages cover and emits light", (t) => {
+  t.mock.method(Math, "random", () => 0);
+
   const game = new Game(undefined, "relay");
   game.enemies = [new Sentry({ x: 17, y: 14 })];
   game.player.position = { x: 8, y: 13 };
@@ -124,7 +130,9 @@ test("hand grenade consumes one item, waits two seconds, damages cover and emits
   assert.ok(game.sight.level({ x: 18, y: 14 }) < 4);
 });
 
-test("blast can wound the player and destroy lamps while the inventory is open", () => {
+test("blast can wound the player and destroy lamps while the inventory is open", (t) => {
+  t.mock.method(Math, "random", () => 0);
+
   const game = new Game(undefined, "relay");
   game.inventory.body.add(grenade());
   game.action("Grenade");
@@ -139,7 +147,9 @@ test("blast can wound the player and destroy lamps while the inventory is open",
   assert.equal(game.incoming, "hit");
 });
 
-test("launcher checks distance from the launch tile at impact and preserves the rifle mode", () => {
+test("launcher checks distance from the launch tile at impact and preserves the rifle mode", (t) => {
+  t.mock.method(Math, "random", () => 0);
+
   for (const distance of [5, 6]) {
     const game = armed("rifle");
     game.inventory.body.add(grenade(true));
@@ -178,7 +188,9 @@ test("launcher checks distance from the launch tile at impact and preserves the 
   }
 });
 
-test("launcher landing leaves terrain unchanged until the delayed blast", () => {
+test("launcher landing leaves terrain unchanged until the delayed blast", (t) => {
+  t.mock.method(Math, "random", () => 0);
+
   const game = armed("rifle");
   game.inventory.body.add(grenade(true));
 
@@ -207,7 +219,9 @@ test("launcher landing leaves terrain unchanged until the delayed blast", () => 
   assert.equal(game.explosions.bursts.length, 1);
 });
 
-test("hand grenade travels before landing and briefly bounces on the landing tile", async () => {
+test("hand grenade travels before landing and briefly bounces on the landing tile", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+
   const { MapView } = await import("../src/render/MapView.ts");
   const game = new Game(undefined, "relay");
   game.enemies = [];
@@ -249,34 +263,59 @@ test("hand grenade travels before landing and briefly bounces on the landing til
   assert.equal(game.explosions.bursts.length, 0);
 });
 
-test("one sampled direction sends five pellets out together in a widening fan", (t) => {
-  const game = armed("shotgun");
-  const roll = t.mock.method(Math, "random", () => 0);
-  game.player.target = { x: 18, y: 14 };
-  game.action("KeyF");
+for (const kind of ["shotgun", "hunter"]) {
+  test(`a centered ${kind} blast kills an unarmored guard five tiles away`, (t) => {
+    const game = armed(kind);
+    const guard = new Human(game.hall, { x: 13, y: 14 }, true);
+    const hits = t.mock.method(guard, "receiveHit");
+    game.humans = [guard];
+    game.player.target = guard.position;
 
-  assert.equal(roll.mock.callCount(), 3);
+    // center the shot and isolate solid torso hits from random glances.
+    const roll = t.mock.method(Math, "random", () => 0.25);
+    roll.mock.mockImplementationOnce(() => 0);
 
-  for (const rows of [
-    [14, 14, 14, 14, 14],
-    [13, 14, 14, 14, 15],
-    [12, 13, 14, 15, 16],
-  ]) {
-    game.step();
+    game.action("KeyF");
+    step(game, 3);
 
-    const points = game.flights.map((f) => f.frame(game.tick).point);
+    assert.equal(hits.mock.callCount(), 5);
+    assert.equal(guard.dead, true);
+    assert.ok(!game.humans.includes(guard));
+  });
 
-    assert.equal(new Set(points.map((p) => p.x)).size, 1);
+  test(`${kind} pellets stay together at close range and fan out farther away`, (t) => {
+    const game = armed(kind);
+    game.hall.box(9, 11, 20, 7, ".");
+    game.humans = [];
 
-    assert.deepEqual(
-      points.map((p) => p.y),
-      rows,
-    );
-  }
-});
+    const roll = t.mock.method(Math, "random", () => 0);
+    game.player.target = { x: 18, y: 14 };
+    game.action("KeyF");
 
-test("two copies of one definition keep independent mode, attachment and ammo state", async () => {
-  const { Weapon } = await import("../src/game/Weapon.ts");
+    assert.equal(roll.mock.callCount(), 3);
+
+    for (const rows of [
+      [14, 14, 14, 14, 14],
+      [14, 14, 14, 14, 14],
+      [14, 14, 14, 14, 14],
+      [14, 14, 14, 14, 14],
+      [13, 14, 14, 14, 15],
+    ]) {
+      game.step();
+
+      const points = game.flights.map((f) => f.frame(game.tick).point);
+
+      assert.equal(new Set(points.map((p) => p.x)).size, 1);
+
+      assert.deepEqual(
+        points.map((p) => p.y),
+        rows,
+      );
+    }
+  });
+}
+
+test("two copies of one definition keep independent mode, attachment and ammo state", () => {
   const game = armed("rifle");
   const first = game.rifle;
   const copy = new Weapon(first.definition, game.inventory.body);
