@@ -2,6 +2,7 @@ import { Weapon } from "./Weapon.ts";
 import { weapons } from "./weaponCatalog.ts";
 import type { Game } from "./Game.ts";
 import { Sentry } from "./Sentry.ts";
+import { RentDue, rentLayout } from "./RentDue.ts";
 import { Human } from "./Human.ts";
 import { starshipLayout } from "../world/Starship.ts";
 import { relayLayout, clubLayout } from "../world/Layouts.ts";
@@ -24,6 +25,13 @@ export const maps = {
     name: "Procedural Starship",
     layout: starshipLayout,
     populate: populateShip,
+  },
+  rent: {
+    name: "Rent's Due",
+    layout: rentLayout,
+    populate(game: Game) {
+      game.rent = new RentDue(game);
+    },
   },
 };
 

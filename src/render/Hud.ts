@@ -109,6 +109,13 @@ export class Hud extends Drawing {
         "OBJECTIVE",
         game.madness ? "EXIT EAST >" : "KILL DJ [J] NORTH",
       );
+    } else if (game.rent) {
+      this.field(30, "RENT'S DUE", game.rent.escaping ? "UNPAID" : "COLLECT");
+      this.field(
+        31,
+        "OBJECTIVE",
+        game.rent.escaping ? "EXIT WEST >" : "FIND GANDERE [G] EAST",
+      );
     } else if (game.objective) {
       this.field(
         30,

@@ -28,11 +28,12 @@ export function spotChance(light: number, range: number) {
 
 // share movement, perception, and injury handling across nonplayer roles.
 export class Human extends Player {
-  readonly name: "Dancer" | "Guard" | "Civillian" | "DJ" | "Zombie";
+  readonly name: "Dancer" | "Guard" | "Civillian" | "DJ" | "Gandere" | "Zombie";
   destroyed = false;
   readonly hostile: boolean;
 
   state:
+    | "waiting"
     | "wandering"
     | "mixing"
     | "hunting"
@@ -58,12 +59,13 @@ export class Human extends Player {
   constructor(
     hall: RelayHall,
     position: Point,
-    role: boolean | "Civillian" | "DJ" | "Zombie" = false,
+    role: boolean | "Civillian" | "DJ" | "Gandere" | "Zombie" = false,
   ) {
     super(hall);
     this.name = typeof role === "string" ? role : role ? "Guard" : "Dancer";
     this.hostile = role === true || role === "Zombie";
 
+    if (role === "Gandere") this.state = "waiting";
     if (role === "DJ") this.state = "mixing";
     if (role === "Civillian") this.state = "wandering";
 
@@ -123,7 +125,7 @@ export class Human extends Player {
   }
 
   frighten(tick: number) {
-    if (this.name === "DJ") return;
+    if (this.name === "DJ" || this.name === "Gandere") return;
 
     if (this.hostile) {
       this.stress = 55;
@@ -400,6 +402,8 @@ export class Human extends Player {
       this.target = undefined;
       return;
     }
+
+    if (this.name === "Gandere") return;
 
     if (this.name === "DJ") {
       // work back and forth across the decks on the lighting beat.

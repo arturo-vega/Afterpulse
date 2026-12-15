@@ -6,6 +6,7 @@ import { shotDirection } from "./Aim.ts";
 import { panelPhase } from "../world/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
 import { Zombie } from "./Zombie.ts";
+import type { RentDue } from "./RentDue.ts";
 import { Human } from "./Human.ts";
 import { maps, type LevelId } from "./Levels.ts";
 import { leaveTrail, gore, splatter } from "../world/Fluids.ts";
@@ -63,6 +64,7 @@ export class Game {
   impact?: { message: string; until: number };
   examine?: Point;
   objective?: Item;
+  rent?: RentDue;
 
   get carryingObjective() {
     const item = this.objective;
@@ -120,7 +122,7 @@ export class Game {
 
   readonly level: LevelId;
 
-  constructor(sound: Play = () => {}, level: LevelId = "club") {
+  constructor(sound: Play = () => {}, level: LevelId = "rent") {
     this.sound = sound;
     this.level = level;
 
@@ -219,6 +221,7 @@ export class Game {
       this.log(this.player.health.breakBandages(0.015));
 
     this.player.position = p;
+    this.rent?.enter(this);
 
     const pile = this.pileSummary(p);
 
@@ -230,6 +233,9 @@ export class Game {
     this.refreshSight();
 
     if (same(p, this.hall.exit)) {
+      if (this.rent && !this.rent.escaping)
+        return this.log("You still have to collect from Gandere. Head east.");
+
       if (this.level === "club" && !this.madness)
         return this.log("Exit locked. The DJ is still alive.");
 
@@ -349,6 +355,11 @@ export class Game {
       );
 
     if (this.inventory.atPack(p)) return "A rucksack lies here.";
+    if (same(this.hall.exit, p) && this.rent)
+      return this.rent.escaping
+        ? "Way out to the street."
+        : "Visit Gandere first.";
+
     if (same(this.hall.exit, p) && this.level === "club")
       return this.madness ? "East exit unlocked." : "Locked until the DJ dies.";
 

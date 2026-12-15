@@ -16,7 +16,7 @@ test("debug level loads are fresh and both Shift door commands preserve sprint s
 
   const controls = new Keyboard();
 
-  assert.equal(controls.game.level, "club");
+  assert.equal(controls.game.level, "rent");
 
   const down = (code) => window.onkeydown({ code, preventDefault() {} });
   const up = (code) => window.onkeyup({ code });

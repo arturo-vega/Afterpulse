@@ -97,6 +97,12 @@ export class MapView extends Drawing {
         if (symbol === ".") {
           this.rect(px, py, 8, 10, deck);
 
+          // mark the seams between concrete slabs in the courtyard.
+          if (visible && tile.floor.material === "concrete") {
+            if (p.x % 4 === 0) this.rect(px, py, 1, 10, decks[0]);
+            if (p.y % 3 === 0) this.rect(px, py, 8, 1, decks[0]);
+          }
+
           if (visible && tile.room) {
             const plate = [
               "#101517",
@@ -220,6 +226,7 @@ export class MapView extends Drawing {
         const p = this.screen(human.position);
 
         if (human.name === "Zombie") draw(human.position, "Z", Bright);
+        else if (human.name === "Gandere") draw(human.position, "G", Bright);
         else if (human.name === "DJ") draw(human.position, "J", Gold);
         else if (human.name === "Civillian") draw(human.position, "C", Green);
         else if (human.hostile) draw(human.position, "H", Red);

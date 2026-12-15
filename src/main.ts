@@ -1,4 +1,5 @@
 import { Soundscape } from "./audio/Soundscape.ts";
+import { maps, type LevelId } from "./game/Levels.ts";
 import { Keyboard } from "./input/Keyboard.ts";
 import { Renderer } from "./render/Renderer.ts";
 
@@ -9,7 +10,10 @@ window.addEventListener("keydown", audio.unlock, true);
 window.addEventListener("pointerdown", audio.unlock);
 document.addEventListener("visibilitychange", audio.visibility);
 
-const input = new Keyboard(audio.play, true);
+// let a shared link open the selected level at the loadout screen.
+const requested = new URLSearchParams(location.search).get("level");
+const level = (Object.keys(maps) as LevelId[]).find((id) => id === requested);
+const input = new Keyboard(audio.play, true, level);
 const tickMs = 50;
 let last = performance.now();
 
