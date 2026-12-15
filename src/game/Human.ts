@@ -1,5 +1,5 @@
 import { Weapon } from "./Weapon.ts";
-import { weapons } from "./weaponCatalog.ts";
+import { enemyRifle, weapons } from "./weaponCatalog.ts";
 import { attack } from "./Sentry.ts";
 import { Player } from "./Player.ts";
 import type { Game } from "./Game.ts";
@@ -45,6 +45,7 @@ export class Human extends Player {
   private calmAt = 0;
   private home: Point;
   private nextMove: number;
+  private pauseUntil = 0;
   private careDelay = 15;
 
   private lastContact?: Point;
@@ -72,10 +73,7 @@ export class Human extends Player {
       const body = this.inventory.body;
 
       body.add(
-        new Weapon(
-          Math.random() < 0.5 ? weapons.plainRifle : weapons.shotgun,
-          body,
-        ),
+        new Weapon(Math.random() < 0.5 ? enemyRifle : weapons.shotgun, body),
       );
     }
 
@@ -243,9 +241,16 @@ export class Human extends Player {
       this.route.push(p);
   }
 
+  // changing targets can reset the route timer but should preserve a pause.
+  private readyToMove(tick: number) {
+    return (
+      !this.endurance.moving && tick >= this.nextMove && tick >= this.pauseUntil
+    );
+  }
+
   // reuse the planned route until movement is blocked or the goal shifts.
   protected follow(game: Game, goal: Point, sprint: boolean) {
-    if (this.endurance.moving || game.tick < this.nextMove) return;
+    if (!this.readyToMove(game.tick)) return;
 
     const destination = this.route[0];
 
@@ -259,7 +264,7 @@ export class Human extends Player {
 
     if (next && this.name === "Zombie" && game.hall.setDoor(next, true)) {
       this.route.push(next);
-      this.nextMove = game.tick + 7;
+      this.endurance.stride(false, this.inventory.loadFactor);
       return;
     }
 
@@ -338,7 +343,7 @@ export class Human extends Player {
 
   // keep idle movement close to the actor's home tile.
   private wander(game: Game) {
-    if (this.endurance.moving || game.tick < this.nextMove) return;
+    if (!this.readyToMove(game.tick)) return;
 
     const nearby = this.neighbors(game, this.position).filter(
       (p) => distance(p, this.home) <= 2,
@@ -346,7 +351,7 @@ export class Human extends Player {
 
     this.nextMove = game.tick + 60 + Math.floor(Math.random() * 100);
 
-    if (nearby.length)
+    if (nearby.length && Math.random() < 0.8)
       this.walk(game, nearby[Math.floor(Math.random() * nearby.length)], false);
   }
 
@@ -367,8 +372,14 @@ export class Human extends Player {
       this.careDelay = 15;
     }
 
+    const wasMoving = this.endurance.moving;
+
     this.step();
     leaveTrail(game.hall, this);
+
+    // roll once per completed stride so a pause lasts a predictable six ticks.
+    if (wasMoving && !this.endurance.moving && Math.random() >= 0.8)
+      this.pauseUntil = game.tick + 6;
 
     if (this.dead) return;
 
@@ -413,7 +424,7 @@ export class Human extends Player {
     }
 
     if (this.state !== "frightened") return this.wander(game);
-    if (this.endurance.moving || game.tick < this.nextMove) return;
+    if (!this.readyToMove(game.tick)) return;
 
     const next = this.escape(game);
 

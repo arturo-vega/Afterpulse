@@ -124,6 +124,7 @@ export type Item =
   | Weapon
   | Magazine
   | (Gear & { kind: "shells"; rounds: number })
+  | (Gear & { kind: "casing"; rounds: number })
   | LooseAmmo
   | (Gear & { kind: "cargo" | "grenade" | "payload" });
 
@@ -150,7 +151,7 @@ export function patch(): Supply {
 }
 
 export function rifleMagazine(
-  capacity: 30 | 50,
+  capacity: 30 | 50 = 50,
   rounds: number = capacity,
 ): Magazine {
   return {
@@ -207,6 +208,24 @@ export function kg(grams: number) {
 
 export function liters(volume: number) {
   return Number((volume / 1000).toFixed(3)) + " L";
+}
+
+// spent cases stack like loose ammunition but cannot be loaded.
+export function casing(name: string): Item {
+  return {
+    kind: "casing",
+    name,
+    symbol: ",",
+    rounds: 1,
+
+    get grams() {
+      return this.rounds * 5;
+    },
+
+    get volume() {
+      return this.rounds * 5;
+    },
+  };
 }
 
 export function shells(rounds: number): Item {

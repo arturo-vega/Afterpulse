@@ -34,13 +34,13 @@ test("auto taps fire once and cost more aim than semi, less than a two-round bur
     const grams = g.inventory.grams;
     g.action("KeyF");
 
-    assert.equal(g.rifle.magazine.rounds, 30 - count);
+    assert.equal(g.rifle.magazine.rounds, 50 - count);
     assert.equal(g.inventory.grams, grams - count * 10);
 
     losses.push(before - g.player.accuracy);
     g.action("KeyF");
 
-    assert.equal(g.rifle.magazine.rounds, 30 - count);
+    assert.equal(g.rifle.magazine.rounds, 50 - count);
   }
 
   assert.ok(losses[0] <= 4 && losses[0] < losses[2] && losses[2] < losses[1]);
@@ -95,6 +95,10 @@ test("a short volley spends only the remaining rounds and keeps the last aim poi
 
 test("inventory U and R transfer rounds between sizes without changing carried mass", () => {
   const g = start();
+  // exercise a transfer between different sizes with space in the spare.
+  g.rifle.magazine = rifleMagazine(30);
+  g.rifle.spares[0].rounds = 20;
+
   const mass = g.inventory.grams;
   const body = g.inventory.body;
   const spare = g.rifle.spares[0];
@@ -204,7 +208,7 @@ test("cycling weapons preserves separate modes, magazine state and energy charge
 
   g.action("KeyR");
 
-  assert.equal(g.rifle.magazine.rounds, 30);
+  assert.equal(g.rifle.magazine.rounds, 50);
 });
 
 test("movement and sustained strain limit aim even with full focus", () => {
@@ -271,14 +275,15 @@ test("HUD and inventory show the selected mode, magazine counts and loose rounds
     g.action("KeyV");
   }
 
-  assert.ok(labels.includes("30/30"));
+  assert.ok(labels.includes("50/50"));
+  labels.length = 0;
 
   g.action("KeyI");
   g.menu.index = g.inventory.body.items.indexOf(g.rifle);
   view.draw(g);
 
   assert.ok(labels.some((text) => text.includes("PROJECTILE / CASELESS")));
-  assert.ok(labels.some((text) => text.includes("20/50")));
+  assert.ok(labels.some((text) => text.includes("50/50")));
 
   g.action("KeyU");
   g.menu.index = g.inventory.body.items.length - 1;
@@ -463,27 +468,27 @@ test("empty chamber stays empty across reload until C, and C drops a live round"
   g.action("KeyU");
   g.action("KeyR");
 
-  assert.equal(rifle.magazine.rounds, 20);
+  assert.equal(rifle.magazine.rounds, 50);
 
   for (let i = 0; i < 13; i++) g.step();
 
   g.action("KeyF");
 
   assert.equal(g.flights.length, 0);
-  assert.equal(rifle.magazine.rounds, 20);
+  assert.equal(rifle.magazine.rounds, 50);
 
   const before = g.inventory.grams;
   const count = g.items.length;
   g.action("KeyC");
 
   assert.equal(rifle.chambered, true);
-  assert.equal(rifle.magazine.rounds, 19);
+  assert.equal(rifle.magazine.rounds, 49);
   assert.equal(g.inventory.grams, before);
   assert.equal(g.items.length, count);
 
   g.action("KeyC");
 
-  assert.equal(rifle.magazine.rounds, 18);
+  assert.equal(rifle.magazine.rounds, 48);
   assert.equal(g.items.at(-1).item.rounds, 1);
   assert.equal(g.inventory.grams, before - 10);
 
@@ -643,7 +648,7 @@ test("R smacks the fitted magazine on the map and in inventory without changing 
     assert.equal(g.rifle.magazine, fitted);
     assert.equal(fitted.rounds, 7);
     assert.equal(g.rifle.spares[0], spare);
-    assert.equal(spare.rounds, 20);
+    assert.equal(spare.rounds, 50);
     assert.deepEqual(body.items, stored);
     assert.equal(g.inventory.grams, weight);
     assert.equal(g.items.length, drops);
@@ -723,7 +728,7 @@ test("held auto runs on simulation ticks and stops on release or blur", async (t
 
   for (let i = 0; i < 13; i++) input.step();
 
-  assert.equal(g.rifle.magazine.rounds, 23);
+  assert.equal(g.rifle.magazine.rounds, 43);
 
   const during = g.player.accuracy;
 
@@ -733,7 +738,7 @@ test("held auto runs on simulation ticks and stops on release or blur", async (t
 
   for (let i = 0; i < 20; i++) input.step();
 
-  assert.equal(g.rifle.magazine.rounds, 23);
+  assert.equal(g.rifle.magazine.rounds, 43);
   assert.ok(g.player.accuracy > during);
 
   window.onkeydown(key);
@@ -741,7 +746,7 @@ test("held auto runs on simulation ticks and stops on release or blur", async (t
 
   for (let i = 0; i < 5; i++) input.step();
 
-  assert.equal(g.rifle.magazine.rounds, 22);
+  assert.equal(g.rifle.magazine.rounds, 42);
 });
 
 test("aim settles over fifteen seconds and close targets stay hittable under strain", () => {
@@ -787,7 +792,8 @@ test("sustained heat can force two rounds per tick, including a hot reload", (t)
   assert.equal(g.triggerHeld, false);
 
   g.action("Escape");
-  g.step();
+
+  for (let i = 0; i < 11; i++) g.step();
 
   assert.equal(g.rifle.charge, 2);
 
@@ -800,18 +806,18 @@ test("sustained heat can force two rounds per tick, including a hot reload", (t)
   g.action("KeyU");
   g.action("KeyR");
 
-  assert.equal(g.rifle.charge, 20);
+  assert.equal(g.rifle.charge, 50);
 
   g.step();
 
-  assert.equal(g.rifle.charge, 20);
+  assert.equal(g.rifle.charge, 50);
 
   g.action("KeyC");
 
   assert.equal(g.rifle.cooking, true);
-  assert.equal(g.rifle.charge, 19);
+  assert.equal(g.rifle.charge, 49);
 
-  for (let i = 0; i < 9; i++) g.step();
+  for (let i = 0; i < 24; i++) g.step();
 
   assert.equal(g.rifle.charge, 2);
 

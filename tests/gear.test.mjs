@@ -159,11 +159,11 @@ test("guard and robot drops retain the fired weapon and use player storage after
     assert.ok(gun.equipped);
 
     if (roll < 0.5) {
-      assert.equal(gun.charge, 29);
+      assert.equal(gun.charge, 3);
 
       g.action("KeyU");
 
-      assert.equal(gun.spares[0].rounds, 29);
+      assert.equal(gun.spares[0].rounds, 3);
     } else assert.equal(gun.tube.rounds, 4);
 
     const robot = new Sentry({ x: 13, y: 15 }, roll > 0.5);
@@ -174,5 +174,54 @@ test("guard and robot drops retain the fired weapon and use player storage after
     assert.equal(g.dropsAt(robot.position).length, roll < 0.25 ? 2 : 1);
 
     stub.mock.restore();
+  }
+});
+
+test("unfired enemy rifles drop full in either magazine size", async (t) => {
+  const { Sentry } = await import("../src/game/Sentry.ts");
+  const game = new Game();
+  let roll = 0;
+
+  t.mock.method(Math, "random", () => roll);
+
+  for (const [sample, capacity] of [
+    [0.19, 30],
+    [0.2, 50],
+    [0.99, 50],
+  ]) {
+    roll = sample;
+
+    const enemy = new Sentry({ x: 14, y: 24 });
+    game.enemies = [enemy];
+    game.disable(enemy);
+
+    assert.equal(enemy.weapon.magazine.capacity, capacity);
+    assert.equal(enemy.weapon.charge, capacity);
+  }
+});
+
+test("fired rifle drops vary without refilling depleted magazines", async (t) => {
+  const { Sentry } = await import("../src/game/Sentry.ts");
+  const game = new Game();
+  let roll = 0.5;
+
+  t.mock.method(Math, "random", () => roll);
+
+  for (const [shots, sample, expected] of [
+    [2, 0, 1],
+    [2, 0.5, 25],
+    [2, 0.999, 48],
+    [51, 0.5, 0],
+  ]) {
+    roll = 0.5;
+    const enemy = new Sentry({ x: 14, y: 24 });
+    game.enemies = [enemy];
+
+    for (let i = 0; i < shots; i++) enemy.weapon.spend();
+
+    roll = sample;
+    game.disable(enemy);
+
+    assert.equal(enemy.weapon.charge, expected);
   }
 });

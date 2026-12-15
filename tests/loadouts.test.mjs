@@ -17,6 +17,13 @@ test("Operator carries matching spares and can refill a used medkit", () => {
 
   assert.ok(armor.plated);
 
+  const rifle = weapons[0];
+
+  for (const mag of [rifle.magazine, ...rifle.spares]) {
+    assert.equal(mag.capacity, 50);
+    assert.equal(mag.rounds, 50);
+  }
+
   assert.deepEqual(
     weapons.map((w) => w.spares.length),
     [4, 1],
@@ -192,4 +199,55 @@ test("Standard cook-off consumes ammunition without leaving a casing", (t) => {
   assert.equal(pistol.cooking, true);
   assert.equal(pistol.cookOff(), 2);
   assert.equal(g.items.length, before);
+});
+
+test("spent cases stack by type across pile pickups and pack transfers", () => {
+  const g = start(1);
+  const { body, pack, weapons } = g.inventory;
+  const [hunter, dirty] = weapons;
+  const rifle = g.items.find((d) => d.item.name === "Archaic rifle").item;
+
+  g.items = [];
+  g.action("KeyQ");
+
+  for (let i = 0; i < 6; i++) dirty.spend();
+
+  g.action("KeyC");
+  g.action("KeyU");
+  hunter.dropCases(g, 2);
+  rifle.dropCases(g, 3);
+
+  g.action("KeyG");
+
+  for (let i = 0; i < 11; i++) g.action("Enter");
+
+  g.action("Escape");
+
+  const cases = body.items.filter((item) => item.kind === "casing");
+
+  assert.deepEqual(
+    cases.map((item) => [item.name, item.rounds]),
+    [
+      [".44 casing", 6],
+      ["Spent shell", 2],
+      ["7.62x39mm casing", 3],
+    ],
+  );
+
+  assert.equal(cases[0].grams, 30);
+  assert.equal(cases[0].volume, 30);
+  assert.equal(body.items.find((item) => item.kind === "ammo").rounds, 24);
+  assert.equal(body.items.find((item) => item.kind === "shells").rounds, 12);
+
+  body.transfer(cases[0], pack);
+  dirty.dropCases(g, 1);
+  g.action("KeyG");
+
+  const extra = body.items.find((item) => item.name === ".44 casing");
+  body.transfer(extra, pack);
+
+  assert.equal(pack.items.length, 1);
+  assert.equal(pack.items[0].rounds, 7);
+  assert.equal(pack.grams, 35);
+  assert.equal(pack.volume, 35);
 });

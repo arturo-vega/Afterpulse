@@ -17,7 +17,7 @@ export const loadouts = [
     name: "Operator",
     quote: "We're not here to be a hero.",
     gear: [
-      "3.7 mm rifle + GL      5 magazines",
+      "3.7 mm rifle + GL      5 magazines of 50",
       "Standard              2 magazines",
       "Kevlar, plates and helmet",
       "Medkit",
@@ -59,7 +59,7 @@ export function deploy(inv: Inventory, index: number) {
       add(new Weapon(weapons.rifle, body));
       add(new Weapon(weapons.standard, body));
 
-      for (let i = 0; i < 4; i++) add(rifleMagazine(30));
+      for (let i = 0; i < 4; i++) add(rifleMagazine());
 
       add(magazine("3.0 mm"));
       add(medkit());

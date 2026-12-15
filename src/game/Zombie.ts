@@ -13,6 +13,7 @@ export class Zombie extends Human {
   constructor(game: Game, position: Point, weapon?: Weapon) {
     super(game.hall, { ...position }, "Zombie");
 
+    this.endurance.speedFactor = 0.5;
     this.state = "hunting";
     this.fluid = "ichor";
     this.nextAttack = game.tick + 20 + (position.x % 12);
@@ -51,6 +52,9 @@ export class Zombie extends Human {
     if (this.dead) return;
 
     this.endurance.step(this);
+
+    // finish the current stride before choosing another action.
+    if (this.endurance.moving || this.endurance.collapsed) return;
 
     const p = game.player.position;
     const range = distance(this.position, p);

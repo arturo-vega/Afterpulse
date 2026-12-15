@@ -48,13 +48,19 @@ const plainRifle = {
   carry: "slung",
   accuracy: 94,
   sound: "rifle",
-  magazine: () => rifleMagazine(30),
+  magazine: () => rifleMagazine(),
 
   modes: [
     { id: "semi", label: "SEMI-AUTO", count: 1, penalty: 2 },
     { id: "burst", label: "BURST", count: 2, penalty: 3 },
     { id: "auto", label: "FULL-AUTO", count: 1, penalty: 4 },
   ],
+} satisfies WeaponDefinition;
+
+// roll the magazine size separately for each enemy rifle.
+export const enemyRifle = {
+  ...plainRifle,
+  magazine: () => rifleMagazine(Math.random() < 0.2 ? 30 : 50),
 } satisfies WeaponDefinition;
 
 // share the fixed stats and create fresh ammunition for each instance.

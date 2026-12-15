@@ -1,7 +1,7 @@
 import { splatter } from "../world/Fluids.ts";
 import { Container } from "../inventory/Container.ts";
 import { Weapon } from "./Weapon.ts";
-import { weapons } from "./weaponCatalog.ts";
+import { enemyRifle, weapons } from "./weaponCatalog.ts";
 import type { Fluid } from "../world/Fluids.ts";
 import { distance, ray, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
@@ -19,7 +19,7 @@ export class Sentry {
 
   constructor(position: Point, energy = false) {
     this.weapon = new Weapon(
-      energy ? weapons.caster : weapons.plainRifle,
+      energy ? weapons.caster : enemyRifle,
       new Container(8000, 4000),
     );
 

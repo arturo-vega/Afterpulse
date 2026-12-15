@@ -54,7 +54,7 @@ Repeated medication can cause a fatal overdose. Watch the active effects and pul
 
 Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. They become more frequent as pain rises. A flinch can trigger collapse at 80 or more pain. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Automatic targeting skips downed humans. Shift and direction keys still move the reticle freely.
 
-Unarmored guards lose more blood on impact than the player, and unarmored civilians are more vulnerable still. Guards start with a shotgun or a plain 3.7 mm rifle. The plain rifle shares the firing modes of the launcher variant. Guards and sentries drop their weapon with its remaining ammunition and sometimes drop a matching spare supply.
+Unarmored guards lose more blood on impact than the player, and unarmored civilians are more vulnerable still. Guards start with a shotgun or a plain 3.7 mm rifle. The plain rifle shares the firing modes of the launcher variant. Guards and sentries with 3.7 mm rifles start with a full 50-round magazine 80% of the time and a full 30-round magazine otherwise. Unfired rifles drop full. After firing, the magazine drops with a random count from one through the remaining rounds, or stays empty if depleted.
 
 Gunshots can graze or land solidly. Bleeding depends on the projectile and body region. Both Kevlar and plated Kevlar include a helmet and cover the head, torso and stomach. A stop causes pain without bleeding. Partial protection reduces bleeding. Each covered hit wears down the kit, and its remaining condition determines protection.
 
@@ -91,7 +91,7 @@ The chance-to-hit readout estimates the next round’s chance against a stationa
 
 ## Equipment controls
 
-The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with 30/30, a separate chambered round and a 20/50 spare.
+The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with a full 50-round magazine, a separate chambered round and a full 50-round spare.
 
 - Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Semi fires once and burst fires twice. In full-auto, press F to aim, then hold F to fire every 100 ms. Release F to stop. Holding F after a kill selects the closest visible threat to you.
 - Rifle heat is hidden. During an overheat the held rifle name flashes red. A cook-off empties the chamber and magazine at four times normal speed, even after releasing F. Inserting a magazine alone is safe in-game. Cycling it with C while the name still flashes triggers another cook-off.

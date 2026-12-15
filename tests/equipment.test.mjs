@@ -174,7 +174,7 @@ test("launcher checks distance from the launch tile at impact and preserves the 
     game.action("KeyT");
 
     assert.equal(game.rifle.launcher.active, false);
-    assert.equal(game.rifle.magazine.rounds, 30);
+    assert.equal(game.rifle.magazine.rounds, 50);
   }
 });
 
@@ -298,5 +298,5 @@ test("two copies of one definition keep independent mode, attachment and ammo st
   game.action("KeyU");
 
   assert.equal(copy.magazine, undefined);
-  assert.equal(first.magazine.rounds, 30);
+  assert.equal(first.magazine.rounds, 50);
 });

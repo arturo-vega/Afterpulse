@@ -248,3 +248,31 @@ test("club HUD changes objectives and auto-targets the DJ", () => {
   assert.ok(labels.includes("MADNESS MODE"));
   assert.ok(labels.includes("EXIT EAST >"));
 });
+
+test("ordinary zombies walk at half player speed and finish moving before striking", () => {
+  const g = club();
+  const walker = new Zombie(g, { x: 14, y: 24 });
+  g.humans = [walker];
+
+  for (const load of [1, 1.2]) {
+    const playerSpeed = g.player.endurance.speed(false, load);
+
+    assert.equal(walker.endurance.speed(false, load), playerSpeed / 2);
+  }
+
+  g.tick = 100;
+  g.step();
+
+  assert.equal(walker.position.x, 13);
+
+  const pace = walker.endurance.speed(false, walker.inventory.loadFactor);
+  const strideTicks = Math.ceil(20 / pace);
+
+  for (let i = 1; i < strideTicks; i++) g.step();
+
+  assert.equal(g.player.blood, 5000);
+
+  g.step();
+
+  assert.ok(g.player.blood < 5000);
+});

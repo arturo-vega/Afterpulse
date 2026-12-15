@@ -7,6 +7,8 @@ const depletionRate = 0.04;
 // track available effort, movement timing, and recovery from collapse.
 export class Endurance {
   readonly circulation = new Circulation();
+  speedFactor = 1;
+
   private reserve = 1;
   private strideTicks = 0;
   private sprinting = false;
@@ -33,9 +35,9 @@ export class Endurance {
     if (this.collapsed) return 0;
 
     const walk = 1.4 + 1.6 * this.reserve;
-    if (!sprint) return walk / loadFactor;
+    const boost = sprint ? 3 * (1 - (1 - this.reserve) ** 3) : 0;
 
-    return (walk + 3 * (1 - (1 - this.reserve) ** 3)) / loadFactor;
+    return ((walk + boost) * this.speedFactor) / loadFactor;
   }
 
   // charge movement time when the actor starts a step.

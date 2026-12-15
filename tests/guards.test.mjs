@@ -128,3 +128,28 @@ test("audible gunfire prompts a dark-room search, not a lock or live tracking", 
   assert.equal(human.state, "patrolling");
   assert.ok(distance(human.position, { x: 22, y: 14 }) <= 2);
 });
+
+test("a pursuing human can pause between strides without losing the route", (t) => {
+  const { g, human } = scene(22);
+  t.mock.method(g.sight, "level", () => 0);
+  t.mock.method(Math, "random", () => 0.9);
+
+  human.hear(0, { x: 10, y: 14 });
+
+  for (let i = 0; i < 6; i++) g.step();
+
+  assert.ok(human.endurance.moving);
+
+  const first = human.position;
+
+  while (human.endurance.moving) g.step();
+
+  for (let i = 0; i < 5; i++) g.step();
+
+  assert.deepEqual(human.position, first);
+  assert.equal(human.state, "investigating");
+
+  g.step();
+
+  assert.notDeepEqual(human.position, first);
+});

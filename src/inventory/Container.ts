@@ -31,7 +31,11 @@ export class Container {
       return "Not enough free volume.";
     if (this.contents.includes(item)) return "Already stored.";
 
-    if (item.kind === "ammo" || item.kind === "shells") {
+    if (
+      item.kind === "ammo" ||
+      item.kind === "shells" ||
+      item.kind === "casing"
+    ) {
       for (const stack of this.contents) {
         if (stack.kind !== item.kind || stack.name !== item.name) continue;
         if (stack.volume + item.volume > this.maxItem) continue;

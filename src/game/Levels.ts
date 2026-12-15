@@ -59,7 +59,7 @@ function populateRelay(game: Game) {
     { x: 72, y: 40, item: grenade(true) },
     { x: 40, y: 34, item: shells(8) },
     { x: 9, y: 14, item: game.rifle },
-    { x: 10, y: 14, item: rifleMagazine(50, 20) },
+    { x: 10, y: 14, item: rifleMagazine() },
     { x: 10, y: 12, item: cell() },
     { x: 11, y: 12, item: new Weapon(weapons.archaic, game.inventory.body) },
     { x: 12, y: 12, item: magazine("7.62x39mm") },

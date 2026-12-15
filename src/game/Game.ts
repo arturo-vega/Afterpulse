@@ -1006,6 +1006,7 @@ export class Game {
 
   private dropWeapon(position: Point, weapon: Weapon) {
     const { x, y } = position;
+    weapon.prepareEnemyDrop();
     weapon.changeOwner(this.inventory.body);
 
     const drop = { x, y, item: weapon };
@@ -1016,7 +1017,7 @@ export class Game {
         ? shells(5)
         : weapon.family === "energy"
           ? cell()
-          : rifleMagazine(30);
+          : rifleMagazine();
 
       this.items.push({ x, y, item: spare });
     }

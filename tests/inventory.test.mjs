@@ -275,6 +275,7 @@ test("inventory flashes on incoming fire, prioritizes hits and fades out", async
 
   const renderer = new Renderer(canvas);
   const rolls = [0.8, 0.1, 0.2, 0.4, 0.8, 0.8];
+  const second = new Sentry({ x: 11, y: 14 });
   const game = new Game(undefined, "relay");
   t.mock.method(Math, "random", () => rolls.shift());
   game.humans = [];
@@ -299,7 +300,7 @@ test("inventory flashes on incoming fire, prioritizes hits and fades out", async
   assert.equal(flashes.length, 2);
 
   game.tick = 279;
-  game.enemies.push(new Sentry({ x: 11, y: 14 }));
+  game.enemies.push(second);
   game.step();
   renderer.draw(game);
 

@@ -16,7 +16,7 @@ const visibleRows = 12;
 function description(item: Item, body: boolean, aiming: boolean) {
   if (item.kind === "armor")
     return item.name + " + helmet " + item.condition + "%";
-  if (item.kind === "ammo" || item.kind === "shells")
+  if (item.kind === "ammo" || item.kind === "shells" || item.kind === "casing")
     return item.name + "   x" + item.rounds;
   if (item.kind === "cell" || item.kind === "magazine")
     return item.name + "   " + item.rounds + "/" + item.capacity;
@@ -160,7 +160,7 @@ export class InventoryView extends Drawing {
 
     if ("rounds" in item)
       facts.push([
-        "ROUNDS",
+        item.kind === "casing" ? "COUNT" : "ROUNDS",
         String(item.rounds) + ("capacity" in item ? " / " + item.capacity : ""),
       ]);
 

@@ -1,6 +1,6 @@
 import type { Play } from "../audio/Effects.ts";
 import { eject, fit, type Overflow } from "../inventory/Ammo.ts";
-import { looseAmmo, shells, type Magazine } from "../inventory/Item.ts";
+import { casing, looseAmmo, shells, type Magazine } from "../inventory/Item.ts";
 import type { Container } from "../inventory/Container.ts";
 import type { Game } from "./Game.ts";
 import type { WeaponDefinition } from "./weaponCatalog.ts";
@@ -69,6 +69,7 @@ export class Weapon {
     return count;
   }
 
+  private firedSinceDrop = false;
   private modeIndex = 0;
   #body: Container;
 
@@ -200,7 +201,7 @@ export class Weapon {
     for (let i = 0; i < count; i++)
       game.items.push({
         ...game.player.position,
-        item: { kind: "cargo", name, symbol: ",", grams: 5, volume: 5 },
+        item: casing(name),
       });
   }
 
@@ -277,7 +278,20 @@ export class Weapon {
       count++;
     }
 
+    if (count) this.firedSinceDrop = true;
+
     return count;
+  }
+
+  // a revived enemy can drop the same rifle again. only reroll after a new shot.
+  prepareEnemyDrop() {
+    const mag = this.magazine;
+
+    if (this.firedSinceDrop && mag?.caliber === "3.7 mm" && mag.rounds > 0) {
+      mag.rounds = 1 + Math.floor(Math.random() * mag.rounds);
+    }
+
+    this.firedSinceDrop = false;
   }
 
   private feed() {
