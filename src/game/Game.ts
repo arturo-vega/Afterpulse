@@ -233,8 +233,8 @@ export class Game {
     this.refreshSight();
 
     if (same(p, this.hall.exit)) {
-      if (this.rent && !this.rent.escaping)
-        return this.log("You still have to collect from Gandere. Head east.");
+      if (this.rent && !this.carryingObjective)
+        return this.log("You need the Rent Money to leave.");
 
       if (this.level === "club" && !this.madness)
         return this.log("Exit locked. The DJ is still alive.");
@@ -251,7 +251,11 @@ export class Game {
   private bump(actor: Human | Sentry) {
     if (actor instanceof Human && actor.dead) return;
 
-    if (actor instanceof Human && !actor.hostile) {
+    if (
+      actor instanceof Human &&
+      !actor.hostile &&
+      !this.rent?.isTarget(actor)
+    ) {
       if (this.lastReply?.actor === actor && this.tick < this.lastReply.until)
         return;
 
@@ -356,9 +360,9 @@ export class Game {
 
     if (this.inventory.atPack(p)) return "A rucksack lies here.";
     if (same(this.hall.exit, p) && this.rent)
-      return this.rent.escaping
+      return this.carryingObjective
         ? "Way out to the street."
-        : "Visit Gandere first.";
+        : "You need the Rent Money to leave.";
 
     if (same(this.hall.exit, p) && this.level === "club")
       return this.madness ? "East exit unlocked." : "Locked until the DJ dies.";
@@ -1218,6 +1222,8 @@ export class Game {
       else this.corpses.push({ ...h.position, name: h.name });
 
       if (this.sight.sees(h.position)) this.log(h.name + " died.");
+
+      this.rent?.dropMoney(this, h);
 
       return false;
     });

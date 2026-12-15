@@ -109,7 +109,7 @@ The DJ’s death cuts the music and starts **MADNESS MODE**. Everyone else in th
 
 Walk east from the entrance to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
 
-Choose **Rent's Due** under Enter → Debug → Levels or append `?level=rent` to the game URL. Cross the courtyard and head east through the apartment hallway. Gandere [G] lives behind the last door. Once he refuses to pay, fight back through the hall and leave by the west street exit [>].
+Choose **Rent's Due** under Enter → Debug → Levels or append `?level=rent` to the game URL. Cross the courtyard and head east through the apartment hallway. Gandere [G] lives behind the last door. When Gandere dies, he drops Rent Money [$]. Press G to pick it up and carry it back through the hall to the west street exit [>].
 
 The procedural starship starts at the boarding collar after the drill has sealed the breach. Explore the small compartments and branching service passages, collect the flight recorder on the bridge with G, and carry it back to the boarding airlock. Each run grows a new network of furnished rooms, with the bridge at the end of a long branch. The hull separates pressurized decks from exterior vacuum.
 

@@ -67,7 +67,7 @@ export function rentLayout(hall: RelayHall) {
 
 // keep the encounter tied to the apartment, even if Gandere dies early.
 export class RentDue {
-  escaping = false;
+  entered = false;
   private tenant: Human;
 
   constructor(game: Game) {
@@ -106,21 +106,41 @@ export class RentDue {
     );
 
     game.log("RENT'S DUE. Gandere hasn't paid in three months.");
-    game.log('A guy in the courtyard says "Tell him I need my couch back."');
     game.log("Head east. Gandere [G] lives at the end of the hall.");
   }
 
-  // entering the flat opens the side rooms once and unlocks the street.
-  enter(game: Game) {
-    if (this.escaping || game.player.position.x <= apartmentDoor.x) return;
+  // allow melee and automatic targeting after Gandere answers.
+  isTarget(actor: Human) {
+    return this.entered && actor === this.tenant;
+  }
 
-    this.escaping = true;
+  // leave the cash on the death tile even if a blast destroys the body.
+  dropMoney(game: Game, actor: Human) {
+    if (actor !== this.tenant) return;
+
+    game.objective = {
+      kind: "cargo",
+      name: "Rent Money",
+      symbol: "$",
+      grams: 50,
+      volume: 50,
+    };
+
+    game.items.push({ ...actor.position, item: game.objective });
+    game.log("Gandere dropped the Rent Money [$]. Press G to collect it.");
+  }
+
+  // entering the flat opens the side rooms once.
+  enter(game: Game) {
+    if (this.entered || game.player.position.x <= apartmentDoor.x) return;
+
+    this.entered = true;
 
     if (this.tenant.dead) {
-      game.log("Gandere's dead. There isn't a cent in the apartment.");
+      game.log("Gandere's dead. Grab the Rent Money [$].");
     } else {
       game.log('You say "Rent is due, Gandere."');
-      game.log('Gandere says "I\'m not paying shit. Boys, show him out!"');
+      game.log('Gandere says "I litererally paid rent last week"');
     }
 
     for (const door of sideDoors) {
@@ -135,6 +155,6 @@ export class RentDue {
       game.humans.push(guard);
     }
 
-    game.log("Doors fly open behind you. Get back to the street [>] west!");
+    game.log("Doors fly open behind you. Get the rent and escape west [>]!");
   }
 }

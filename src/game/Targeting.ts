@@ -53,7 +53,10 @@ export class Targeting {
         ? [...enemies, ...this.game.humans]
         : [
             ...enemies,
-            ...this.game.humans.filter((h) => h.hostile || h.name === "DJ"),
+            ...this.game.humans.filter(
+              (h) =>
+                h.hostile || h.name === "DJ" || this.game.rent?.isTarget(h),
+            ),
           ]) {
         const d = distance(origin, enemy.position);
         if (!d || d >= nearest) continue;

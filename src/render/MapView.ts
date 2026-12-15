@@ -197,7 +197,8 @@ export class MapView extends Drawing {
       this.text(symbol, x + 1, y + 1, color);
     };
 
-    for (const drop of game.items) overlay(drop, drop.item.symbol, Gold);
+    for (const drop of game.items)
+      if (drop.item !== game.objective) overlay(drop, drop.item.symbol, Gold);
 
     if (game.inventory.ground) overlay(game.inventory.ground, "R", Cyan);
 
@@ -213,6 +214,12 @@ export class MapView extends Drawing {
       this.rect(x + 3, y + 3, 2, 1, "#d6b8ad");
       this.rect(x + 5, y + 4, 3, 1, "#a58f89");
       this.rect(x + 5, y + 6, 2, 1, "#a58f89");
+    }
+
+    // keep mission items visible over bodies and other drops.
+    if (game.objective) {
+      const drop = game.items.find((d) => d.item === game.objective);
+      if (drop) draw(drop, drop.item.symbol, Gold);
     }
 
     if (!edit)
