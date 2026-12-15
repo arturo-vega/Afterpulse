@@ -11,12 +11,14 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
   });
+
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
   await page.goto("http://localhost:5173");
   await page.waitForTimeout(700);
   await page.screenshot({ path: "/tmp/play.png" });
+  await page.keyboard.press("Enter");
 
   for (const key of [
     "m",
@@ -31,6 +33,7 @@ try {
   ]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(90);
+
     if (key === "m" || key === "Shift+Slash" || key === "ArrowRight")
       await page.screenshot({ path: "/tmp/afterpulse-" + key + ".png" });
   }
@@ -40,6 +43,8 @@ try {
 
   await page.waitForTimeout(150);
   await page.reload();
+  await page.keyboard.press("Enter");
+
   for (const key of [
     "ArrowRight",
     "Numpad3",
@@ -54,7 +59,9 @@ try {
     await page.keyboard.press(key);
     await page.waitForTimeout(85);
   }
+
   await page.screenshot({ path: "/tmp/afterpulse-treatment.png" });
+
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

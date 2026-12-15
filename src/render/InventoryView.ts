@@ -1,10 +1,18 @@
 import { descriptions } from "../inventory/descriptions.ts";
 import type { Game } from "../game/Game.ts";
-import { families, kg, liters, weight, type Item } from "../inventory/Item.ts";
+import {
+  limits,
+  families,
+  kg,
+  liters,
+  weight,
+  type Item,
+} from "../inventory/Item.ts";
 import { uiFont, Drawing, Black, Bright, Green, Dim, Rule } from "./Drawing.ts";
 
 const visibleRows = 12;
 
+// summarize an item's contents and how it is carried.
 function description(item: Item, body: boolean, aiming: boolean) {
   if (item.kind === "armor")
     return item.name + " + helmet " + item.condition + "%";
@@ -15,6 +23,19 @@ function description(item: Item, body: boolean, aiming: boolean) {
   if (item.kind !== "gun") return item.name;
 
   const carry = body && !aiming ? " (" + item.carry + ")" : "";
+
+  if (item.breech)
+    return (
+      item.name +
+      carry +
+      "  [" +
+      item.breech.rounds +
+      "/" +
+      item.breech.capacity +
+      (item.breech.open ? " open" : "") +
+      "]"
+    );
+
   if (item.tube)
     return (
       item.name +
@@ -25,9 +46,11 @@ function description(item: Item, body: boolean, aiming: boolean) {
       item.tube.capacity +
       "]"
     );
+
   return item.name + carry + (item.magazine ? "  [mag fitted]" : "  [no mag]");
 }
 
+// draw storage columns and the selected item's inspection screen.
 export class InventoryView extends Drawing {
   draw(game: Game) {
     this.ink.font = uiFont;
@@ -35,6 +58,7 @@ export class InventoryView extends Drawing {
     this.ink.textBaseline = "top";
 
     if (game.menu.inspecting) return this.inspect(game.menu.inspecting);
+
     this.column(game, "body", 20);
     this.column(game, "pack", 468);
     this.rect(449, 18, 1, 507, Rule);
@@ -50,22 +74,31 @@ export class InventoryView extends Drawing {
         552,
         Bright,
       );
+
       this.line(
         "[P] BODY/PACK   [TAB] SIDE   [ENTER] MOVE   [R/U] LOAD/UNLOAD   [?] INSPECT   [ESC] CLOSE",
         20,
         580,
       );
+
       return;
     }
+
     const selected = game.inventory[game.menu.side].items[game.menu.index];
     let hint = "Only gear on the body is ready for use.";
+
+    if (selected?.kind === "medkit")
+      hint = "[R] PACK ONE   [U] REMOVE LAST   [?] CONTENTS";
+
     if (selected?.kind === "armor") hint = "[/] WEAR ARMOR AND HELMET";
     if (selected?.kind === "magazine")
       hint = "[U] UNLOAD ONE ROUND   [R] LOAD ONE ROUND";
+
     if (
       selected?.kind === "gun" &&
       selected.family !== "energy" &&
-      !selected.tube
+      !selected.tube &&
+      !selected.breech
     )
       hint = selected.magazine ? "[U] EJECT MAGAZINE" : "[R] FIT MAGAZINE";
 
@@ -78,6 +111,7 @@ export class InventoryView extends Drawing {
       552,
       game.menu.message ? Bright : Dim,
     );
+
     this.line(
       "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [D] DROP   [?] DESCRIPTION   [I/ESC] CLOSE",
       20,
@@ -85,16 +119,20 @@ export class InventoryView extends Drawing {
     );
   }
 
+  // show item details and the remaining stock of each medical supply.
   private inspect(item: Item) {
     this.line(item.name.toUpperCase(), 40, 42, Bright);
+
     this.line(
       item.kind === "gun" ? families[item.family] : item.kind.toUpperCase(),
       40,
       70,
       Green,
     );
+
     this.rect(32, 110, 840, 1, Rule);
     this.ink.fillStyle = Bright;
+
     this.paragraph(
       descriptions[item.name] ?? "No description available.",
       40,
@@ -102,25 +140,43 @@ export class InventoryView extends Drawing {
       808,
       21,
     );
+
+    if (item.kind === "medkit")
+      Object.entries(limits).forEach(([name, max], index) => {
+        this.line(name, 40, 220 + index * 26, Green);
+
+        this.line(
+          item.contents.filter((i) => i.name === name).length + " / " + max,
+          260,
+          220 + index * 26,
+          Bright,
+        );
+      });
+
     const facts = [
       ["WEIGHT", kg(weight(item))],
       ["VOLUME", liters(item.volume)],
     ];
+
     if ("rounds" in item)
       facts.push([
         "ROUNDS",
         String(item.rounds) + ("capacity" in item ? " / " + item.capacity : ""),
       ]);
+
     if (item.kind === "armor") facts.push(["CONDITION", item.condition + "%"]);
     if (item.kind === "gun") facts.push(["MODE", item.fireMode.label]);
+
     facts.forEach(([label, value], i) => {
       const x = 40 + i * 278;
       this.line(label, x, 414, Dim);
       this.line(value, x, 446, Bright);
     });
+
     this.rect(32, 536, 840, 1, Rule);
   }
 
+  // scroll the active list while keeping its selection visible.
   private column(game: Game, side: "body" | "pack", x: number) {
     const { inventory, menu } = game;
     const slot = menu.pile && side === "body" ? menu.destination : side;
@@ -128,13 +184,17 @@ export class InventoryView extends Drawing {
     const active = menu.side === side;
     const body = slot === "body";
     const pile = side === "pack" && menu.pile;
+
     const title = pile
       ? "GROUND / " + pile.x + "," + pile.y
       : body
         ? "BODY / UNIFORM"
-        : inventory.ground
-          ? "RUCKSACK (GROUND)"
-          : "RUCKSACK (WORN)";
+        : !inventory.packGrams
+          ? "NO RUCKSACK"
+          : inventory.ground
+            ? "RUCKSACK (GROUND)"
+            : "RUCKSACK (WORN)";
+
     this.line((active ? "> " : "  ") + title, x, 22, active ? Bright : Dim);
 
     if (
@@ -150,6 +210,7 @@ export class InventoryView extends Drawing {
     if (!pile) {
       const mass = container.grams + (body ? 0 : inventory.packGrams);
       this.right(kg(mass), x, 22);
+
       this.line(
         liters(container.volume) +
           " / " +
@@ -160,25 +221,32 @@ export class InventoryView extends Drawing {
         51,
       );
     }
+
     this.rect(x, 78, 412, 1, Rule);
 
     const items = pile
       ? game.dropsAt(pile).map((d) => d.item)
       : container.items;
+
     const start = active ? Math.max(0, menu.index - visibleRows + 1) : 0;
+
     if (!items.length) this.line("(empty)", x, 98, Dim);
 
     items.slice(start, start + visibleRows).forEach((item, row) => {
       const y = 94 + row * 34;
       const selected = active && row + start === menu.index;
+
       if (selected) this.rect(x - 4, y - 5, 420, 26, Bright);
+
       const color = selected ? Black : Green;
+
       this.line(
         description(item, body && !pile, !!game.player.target),
         x,
         y,
         color,
       );
+
       this.right(kg(weight(item)), x - 64, y, color);
       this.right(liters(item.volume), x, y, color);
     });
@@ -186,6 +254,7 @@ export class InventoryView extends Drawing {
     if (!active || !items.length) return;
 
     const selected = items[menu.index];
+
     this.line(
       menu.index +
         1 +

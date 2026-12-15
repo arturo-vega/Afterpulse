@@ -1,9 +1,11 @@
 export type Point = { x: number; y: number };
+
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
 export const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 
+// sample a line of tiles from just beyond the origin through the endpoint.
 export function ray(a: Point, b: Point) {
   const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
 

@@ -1,6 +1,7 @@
 import type { Point } from "../world/geometry.ts";
 import type { Pulse } from "./Pulse.ts";
 
+// track a moving shot from its first visible frame through impact.
 export class ProjectileFlight {
   private pulse: Pulse;
   private start: number;
@@ -8,6 +9,13 @@ export class ProjectileFlight {
   private checked = -1;
   private previous = -1;
   private landed?: { tick: number; point: Point };
+
+  readonly damage: number;
+  readonly splatterRange: number;
+
+  get origin() {
+    return this.pulse.origin;
+  }
 
   readonly source: "rifle" | "pellet";
   readonly launcherOrigin?: Point;
@@ -17,9 +25,13 @@ export class ProjectileFlight {
     start: number,
     origin?: Point,
     source: "rifle" | "pellet" = "rifle",
+    damage = 1,
+    splatterRange = source === "pellet" ? 1 : 2,
   ) {
     this.launcherOrigin = origin;
     this.source = source;
+    this.damage = damage;
+    this.splatterRange = splatterRange;
     this.pulse = pulse;
     this.start = start;
   }
@@ -32,28 +44,35 @@ export class ProjectileFlight {
     const frames = this.pulse.frames;
     if (!this.launcherOrigin)
       return frames[Math.min(tick - this.start, frames.length - 1)];
+
     const duration = Math.max(3, Math.ceil(this.pulse.path.length / 2));
+
     return Math.floor(
       ((tick - this.start) / duration) * (this.pulse.path.length - 1),
     );
   }
 
+  // resolve collisions in travel order even when a frame spans several tiles.
   advance(tick: number) {
     if (tick < this.start || this.landed) return;
 
     // check every crossed tile even if a frame covers several
     this.previous = this.checked;
+
     const last = Math.min(this.index(tick), this.pulse.path.length - 1);
+
     while (this.checked < last) {
       const index = ++this.checked;
       const hit = this.pulse.collision(index);
       if (!hit) continue;
 
       this.landed = { tick, point: hit.point };
+
       return hit;
     }
   }
 
+  // yield only the part of the path crossed since the previous update.
   *trail() {
     for (let i = Math.max(0, this.previous); i < this.checked; i++) {
       yield { tile: this.pulse.path[i], position: this.pulse.samples[i] };

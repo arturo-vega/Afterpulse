@@ -7,6 +7,7 @@ import { Inventory } from "../inventory/Inventory.ts";
 import { Endurance } from "./Endurance.ts";
 import { distance, same, type Point } from "../world/geometry.ts";
 
+// combine health, movement, carried gear, and aim for a single actor.
 export class Player {
   readonly endurance = new Endurance();
   position = { x: 8, y: 14 };
@@ -15,6 +16,8 @@ export class Player {
   readonly health = new Health();
 
   fluid: Fluid = "blood";
+  dripDelay = 0;
+
   get leakRate() {
     return this.health.bleeding;
   }
@@ -22,6 +25,7 @@ export class Player {
   get wound() {
     return this.health.bleeding;
   }
+
   blood = 5000;
   stress = 0;
   focus = 0;
@@ -43,6 +47,7 @@ export class Player {
   }
 
   private hall: RelayHall;
+
   constructor(hall: RelayHall) {
     this.hall = hall;
   }
@@ -57,15 +62,18 @@ export class Player {
       : this.aimQuality;
   }
 
+  // combine exertion, injury, and stress into a single aim modifier.
   get readiness() {
     const strain = this.endurance.circulation.strain;
     const bloodLoss = Math.max(0, 4200 - this.blood) * 0.036;
+
     const condition =
       100 -
       this.stress * 0.45 -
       bloodLoss -
       this.health.effectivePain * 0.5 -
       Math.min(25, this.health.injury * 0.1);
+
     return Math.max(
       0,
       Math.min(
@@ -81,6 +89,7 @@ export class Player {
     // 300 simulation ticks to settle, with diminishing gains.
     const settled = 1 - (1 - this.focus / 300) ** 2;
     const quality = (base * (0.62 + 0.38 * settled) * this.readiness) / 100;
+
     return Math.max(6, quality - this.firingPenalty);
   }
 
@@ -88,6 +97,7 @@ export class Player {
     return aimSpread(this.aimQuality);
   }
 
+  // apply the cover penalty only when the obstacle is closer than the target.
   accuracyAt(point: Point, cover?: Tile) {
     const range = distance(this.position, point);
     const accuracy = hitChance(range, this.spread);
@@ -100,17 +110,21 @@ export class Player {
     this.firingPenalty = Math.min(48, this.firingPenalty + amount);
   }
 
+  // smooth changes in movement and let the last shot's penalty fade.
   private updateAim() {
     const pace = this.endurance.pace;
+
     const target =
       pace === "SPRINTING" || pace === "COLLAPSED"
         ? 1
         : pace === "WALKING"
           ? 0.45
           : 0;
+
     const ticks = target > this.movementPenalty ? 16 : 32;
 
     this.movementPenalty += (target - this.movementPenalty) / ticks;
+
     this.firingPenalty = Math.max(
       0,
       this.firingPenalty - (0.45 + 0.35 * this.health.stimEffect),
@@ -121,11 +135,19 @@ export class Player {
     return 16;
   }
 
-  receiveHit(source: "rifle" | "pellet" | "energy") {
-    const hit = this.health.gunshot(source, this.inventory.armor);
+  // apply immediate blood loss separately from continued bleeding.
+  receiveHit(source: "rifle" | "pellet" | "energy", damage = 1) {
+    const hit = this.health.gunshot(
+      source,
+      this.inventory.armor,
+      undefined,
+      damage,
+    );
+
     const exposed = hit.outcome === "solid" || hit.outcome === "glancing";
     this.blood -= hit.rate * (exposed ? this.unarmoredLoss : 16);
     this.stress = 55;
+
     return hit;
   }
 
@@ -133,19 +155,25 @@ export class Player {
     return this.blood <= 2000 || this.health.fatalOverdose;
   }
 
+  // advance recovery, blood volume, and aim together each tick.
   step() {
+    if (this.dripDelay) this.dripDelay--;
+
     this.stress = Math.max(0, this.stress - 0.22);
+
     if (this.target && !same(this.target, this.position))
       this.focus = Math.min(300, this.focus + 1);
     else this.focus = 0;
 
     if (!this.dead && this.health.infusion)
       this.blood = Math.min(5000, this.blood + 2.5);
+
     this.blood -= this.wound / 20;
     this.endurance.step(this);
     this.updateAim();
 
     if (this.dead) return;
+
     return this.health.step(this.inventory, this.pulse);
   }
 }

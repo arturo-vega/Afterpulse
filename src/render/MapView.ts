@@ -16,6 +16,7 @@ const faded = {
   drop: "#444444",
   speck: "#393939",
 };
+
 const decks = ["#030403", "#040705", "#07100a", "#0c1a10", "#152718"];
 const floor = ["#383838", "#48504b", "#627864", "#8caa93", "#c3e6ca"];
 const glow = ["", "#232319", "#403820", "#69572a", "#a38240"];
@@ -25,12 +26,15 @@ function aimColor(accuracy: number) {
   if (accuracy >= 85) return "#599cff";
   if (accuracy >= 60) return Green;
   if (accuracy >= 35) return "#ffde54";
+
   return Red;
 }
 
+// draw the visible map, remembered terrain, actors, and transient effects.
 export class MapView extends Drawing {
   private origin = { x: 0, y: 0 };
 
+  // translate a world tile into a position relative to the camera.
   private screen(p: Point) {
     return {
       x: p.x - this.origin.x + halfWidth,
@@ -45,6 +49,7 @@ export class MapView extends Drawing {
   draw(game: Game) {
     const edit = game.system.open ? game.system.debug.cursor : undefined;
     const player = game.player.position;
+
     this.origin = edit
       ? {
           x: Math.min(
@@ -57,8 +62,10 @@ export class MapView extends Drawing {
           ),
         }
       : (game.examine ?? player);
+
     const sight = game.sight;
     game.refreshSight();
+
     this.rect(
       8,
       10,
@@ -73,6 +80,7 @@ export class MapView extends Drawing {
           x: this.origin.x + x - halfWidth,
           y: this.origin.y + y - halfHeight,
         };
+
         if (!game.hall.contains(p)) continue;
 
         const tile = game.hall.at(p);
@@ -88,6 +96,7 @@ export class MapView extends Drawing {
 
         if (symbol === ".") {
           this.rect(px, py, 8, 10, deck);
+
           if (visible && tile.room) {
             const plate = [
               "#101517",
@@ -96,12 +105,16 @@ export class MapView extends Drawing {
               "#304348",
               "#40565a",
             ][level];
+
             this.rect(px, py, 7, 1, plate);
             this.rect(px, py, 1, 9, plate);
+
             if ((p.x + p.y) % 4 === 0) this.rect(px + 5, py + 7, 1, 1, plate);
           }
+
           if (visible && tile.floor.material === "light panel") {
             const phase = panelPhase(tile.x, tile.y, game.tick);
+
             this.rect(
               px,
               py,
@@ -110,6 +123,7 @@ export class MapView extends Drawing {
               ["#192136", "#283b63", "#594072", "#28746e"][phase],
             );
           }
+
           this.rect(
             px + 3,
             py + 4,
@@ -117,13 +131,17 @@ export class MapView extends Drawing {
             1,
             flash ? "#fff5cf" : visible ? floor[level] : "#343434",
           );
+
           const stains = visible ? tile.stains : sight.rememberedStains(p);
+
           if (stains) this.stain(px, py, tile, stains, visible);
+
           continue;
         }
 
         if (symbol === "X") {
           this.rect(px, py, 7, 9, visible ? wall[level] : "#484848");
+
           this.rect(
             px + 1,
             py + 1,
@@ -131,11 +149,14 @@ export class MapView extends Drawing {
             7,
             flash ? glow[flash] : visible ? "#263a36" : "#202020",
           );
+
           continue;
         }
 
         this.rect(px, py, 8, 10, deck);
+
         if (drawTileArt(this.ink, symbol, px, py, level, visible)) continue;
+
         const colors: Record<string, string> = {
           "+": Gold,
           O: "#ff9461",
@@ -149,6 +170,7 @@ export class MapView extends Drawing {
           "/": "#7891a3",
           "!": "#ff6e44",
         };
+
         this.glyph(
           { x, y },
           symbol,
@@ -162,15 +184,20 @@ export class MapView extends Drawing {
       if (this.inside(p) && (edit || sight.sees(p)))
         this.glyph(this.screen(p), symbol, color);
     };
+
     const overlay = (p: Point, symbol: string, color: string) => {
       if (!this.inside(p) || (!edit && !sight.sees(p))) return;
       const { x, y } = this.screen(p);
       this.text(symbol, x + 1, y + 1, color);
     };
+
     for (const drop of game.items) overlay(drop, drop.item.symbol, Gold);
+
     if (game.inventory.ground) overlay(game.inventory.ground, "R", Cyan);
+
     for (const body of game.corpses) {
       if (!this.inside(body) || (!edit && !sight.sees(body))) continue;
+
       const pos = this.screen(body);
       const x = (pos.x + 1) * 8,
         y = (pos.y + 1) * 10;
@@ -181,15 +208,21 @@ export class MapView extends Drawing {
       this.rect(x + 5, y + 4, 3, 1, "#a58f89");
       this.rect(x + 5, y + 6, 2, 1, "#a58f89");
     }
+
     if (!edit)
       for (const [enemy, point] of game.lastSeen) {
         if (this.inside(point) && !sight.sees(point))
           this.glyph(this.screen(point), enemy.glyph, "#878787", "#070707");
       }
+
     for (const human of game.humans)
       if (this.inside(human.position) && (edit || sight.sees(human.position))) {
         const p = this.screen(human.position);
-        if (human.hostile) draw(human.position, "H", Red);
+
+        if (human.name === "Zombie") draw(human.position, "Z", Bright);
+        else if (human.name === "DJ") draw(human.position, "J", Gold);
+        else if (human.name === "Civillian") draw(human.position, "C", Green);
+        else if (human.hostile) draw(human.position, "H", Red);
         else
           drawTileArt(
             this.ink,
@@ -200,27 +233,34 @@ export class MapView extends Drawing {
             true,
           );
       }
+
     for (const enemy of game.enemies) draw(enemy.position, enemy.glyph, Red);
 
     if (edit) {
       if (this.inside(player))
         this.glyph(this.screen(player), "@", Black, Bright);
+
       const p = this.screen(edit);
       this.ink.strokeStyle = Bright;
       this.ink.strokeRect((p.x + 1) * 8 - 1, (p.y + 1) * 10 - 1, 10, 12);
       return;
     }
+
     const target = game.player.target;
+
     if (target) {
       const cover = game.player.cover;
       const path = ray(this.origin, target);
+
       for (const [i, p] of path.entries()) {
         if (!this.inside(p)) break;
         if (sight.sees(p) && (game.hall.at(p).solid || game.occupied(p))) break;
+
         const fraction = (i + 1) / path.length;
         const x = halfWidth + (target.x - this.origin.x) * fraction;
         const y = halfHeight + (target.y - this.origin.y) * fraction;
         const accuracy = game.player.accuracyAt(p, cover);
+
         this.rect(
           Math.round(x * 8 + 11),
           Math.round(y * 10 + 14),
@@ -234,7 +274,9 @@ export class MapView extends Drawing {
     if (game.flash && game.pulseTrace?.path === game.trace) {
       for (const [i, tile] of game.trace.entries()) {
         if (!this.inside(tile) || !sight.sees(tile)) continue;
+
         const p = this.screen(game.pulseTrace.samples[i]);
+
         this.rect(
           Math.round(p.x * 8 + 11),
           Math.round(p.y * 10 + 14),
@@ -244,13 +286,17 @@ export class MapView extends Drawing {
         );
       }
     } else if (game.flash) for (const p of game.trace) draw(p, "*", Gold);
+
     for (const flight of game.flights) {
       const frame = flight.frame(game.tick);
       if (!frame) continue;
+
       if (!flight.launcherOrigin)
         for (const { tile, position } of flight.trail()) {
           if (!this.inside(tile) || !sight.sees(tile)) continue;
+
           const dot = this.screen(position);
+
           this.rect(
             Math.round(dot.x * 8 + 11),
             Math.round(dot.y * 10 + 14),
@@ -263,10 +309,13 @@ export class MapView extends Drawing {
                 : "#98b8c9",
           );
         }
+
       if (!this.inside(frame.point) || !sight.sees(frame.point)) continue;
+
       const p = this.screen(flight.visualPosition() ?? frame.point);
       const x = Math.round(p.x * 8 + 11),
         y = Math.round(p.y * 10 + 14);
+
       if (flight.launcherOrigin) {
         this.grenade(x, y, 2, frame.impact ? Red : Gold);
         continue;
@@ -274,7 +323,9 @@ export class MapView extends Drawing {
 
       this.rect(x - 2, y - 2, 6, 6, Black);
       this.rect(x - 1, y - 1, 4, 4, "#ffffff");
+
       if (!frame.impact) continue;
+
       this.rect(x - 4, y, 2, 2, "#ffffff");
       this.rect(x + 4, y, 2, 2, "#ffffff");
       this.rect(x, y - 4, 2, 2, "#ffffff");
@@ -282,6 +333,7 @@ export class MapView extends Drawing {
     }
 
     for (const fuse of game.explosions.fuses) this.drawFuse(game, fuse);
+
     for (const burst of game.explosions.bursts) {
       for (const point of burst.area)
         draw(point, "*", game.tick % 2 ? Gold : Red);
@@ -289,6 +341,7 @@ export class MapView extends Drawing {
 
     if (!game.player.dead && this.inside(player))
       this.glyph(this.screen(player), "@", Black, Bright);
+
     for (const actor of [game.player, ...game.humans]) {
       if (
         actor.dead ||
@@ -297,6 +350,7 @@ export class MapView extends Drawing {
         !sight.sees(actor.position)
       )
         continue;
+
       const p = this.screen(actor.position);
       const x = (p.x + 2) * 8 - 2,
         y = (p.y + 1) * 10 - 2;
@@ -304,11 +358,13 @@ export class MapView extends Drawing {
       this.rect(x, y, 2, 4, Red);
       this.rect(x, y + 5, 2, 2, Red);
     }
+
     const focus = game.examine ?? target;
     if (!focus || !this.inside(focus)) return;
 
     const cursor = this.screen(focus);
     this.ink.strokeStyle = game.examine ? Bright : Cyan;
+
     this.ink.strokeRect(
       (cursor.x + 1) * 8 - 0.5,
       (cursor.y + 1) * 10 - 0.5,
@@ -317,6 +373,7 @@ export class MapView extends Drawing {
     );
   }
 
+  // fit overlapping fluids into one tile while preserving their colors.
   private stain(
     x: number,
     y: number,
@@ -326,6 +383,7 @@ export class MapView extends Drawing {
   ) {
     const flip = (tile.x + tile.y) % 2 === 0 ? 1 : -1;
     let i = 0;
+
     for (const [fluid, amount] of stains) {
       const color = visible ? fluids[fluid] : faded;
       const size = Math.min(3, 1 + Math.floor(amount / 6));
@@ -337,6 +395,7 @@ export class MapView extends Drawing {
       const end = Math.min(right, center + size + 1);
       this.rect(x + start, y + 4 - size, end - start, size * 2 + 1, color.pool);
       this.rect(x + center, y + 4, 2, 2, color.center);
+
       this.rect(
         x + center + flip * Math.min(3, center - left),
         y + 2,
@@ -344,6 +403,7 @@ export class MapView extends Drawing {
         2,
         color.drop,
       );
+
       this.rect(
         x + center - flip * Math.min(2, center - left),
         y + 7,
@@ -363,36 +423,44 @@ export class MapView extends Drawing {
 
   private drawFuse(game: Game, fuse: Fuse) {
     const age = game.tick - fuse.landing;
+
     if (age < 0) {
       const progress = (game.tick - fuse.start) / (fuse.landing - fuse.start);
       const step = progress * (fuse.path.length - 1);
       const from = fuse.path[Math.floor(step)];
       const to = fuse.path[Math.ceil(step)];
       const fraction = step - Math.floor(step);
+
       const point = {
         x: from.x + (to.x - from.x) * fraction,
         y: from.y + (to.y - from.y) * fraction,
       };
+
       const tile = fuse.path[Math.round(step)];
       if (!this.inside(tile) || !game.sight.sees(tile)) return;
 
       const screen = this.screen(point);
       const lift = Math.round(12 * Math.sin(Math.PI * progress));
+
       this.grenade(
         Math.round(screen.x * 8 + 11),
         Math.round(screen.y * 10 + 14),
         lift,
         Gold,
       );
+
       return;
     }
 
     if (!this.inside(fuse.position) || !game.sight.sees(fuse.position)) return;
+
     const p = this.screen(fuse.position);
     const x = p.x * 8 + 11,
       y = p.y * 10 + 14;
+
     if (age < 4) {
       this.grenade(x, y, [0, 3, 1, 0][age], Gold);
+
       const radius = age + 2;
       this.rect(x - radius, y, 1, 1, "#ffffff");
       this.rect(x + radius, y, 1, 1, "#ffffff");
@@ -402,8 +470,10 @@ export class MapView extends Drawing {
     this.glyph(p, "G", game.tick % 6 < 3 ? Red : Gold);
   }
 
+  // draw a single map symbol using the bitmap font.
   private glyph(p: Point, symbol: string, color: string, background = Black) {
     this.rect((p.x + 1) * 8, (p.y + 1) * 10, 8, 10, background);
+
     if (symbol === "@" && background === Bright) {
       drawTileArt(
         this.ink,
@@ -413,8 +483,10 @@ export class MapView extends Drawing {
         4,
         true,
       );
+
       return;
     }
+
     this.text(symbol, p.x + 1, p.y + 1, color);
   }
 
@@ -427,6 +499,7 @@ export class MapView extends Drawing {
 
       const width = char === "#" || char === "@" ? 1 : 2;
       const glyph = font[char] ?? font["?"];
+
       for (let y = 0; y < glyph.length; y++) {
         for (let bit = 0; bit < 5; bit++) {
           if (glyph[y] & (16 >> bit))

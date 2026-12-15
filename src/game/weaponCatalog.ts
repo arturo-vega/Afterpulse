@@ -1,5 +1,7 @@
 import {
   cell,
+  magazine,
+  type Caliber,
   rifleMagazine,
   type Magazine,
   type WeaponFamily,
@@ -12,6 +14,7 @@ export interface FireMode {
   count: number;
   penalty: number;
   manual?: boolean;
+  stress?: number;
 }
 
 export interface WeaponDefinition {
@@ -19,14 +22,22 @@ export interface WeaponDefinition {
   family: WeaponFamily;
   grams: number;
   volume: number;
+
   accuracy: number;
   sound: keyof typeof loudness;
   carry: "slung" | "holstered";
   modes: readonly [FireMode, ...FireMode[]];
+
   magazine?: () => Magazine;
   tube?: { rounds: number; capacity: number };
   launcher?: boolean;
   volley?: boolean;
+
+  caliber?: Caliber;
+  damage?: number;
+  heat?: number;
+  autoHeat?: number;
+  breech?: "Cylinder" | "Barrels";
 }
 
 const plainRifle = {
@@ -46,6 +57,7 @@ const plainRifle = {
   ],
 } satisfies WeaponDefinition;
 
+// share the fixed stats and create fresh ammunition for each instance.
 export const weapons = {
   caster: {
     name: "Pulse caster",
@@ -58,6 +70,7 @@ export const weapons = {
     magazine: cell,
     modes: [{ id: "semi", label: "SEMI-AUTO", count: 1, penalty: 0 }],
   },
+
   rifle: {
     ...plainRifle,
     name: "3.7 mm rifle + GL",
@@ -65,6 +78,7 @@ export const weapons = {
     grams: 3100,
     volume: 2400,
   },
+
   shotgun: {
     name: "Shotgun",
     family: "brass",
@@ -80,5 +94,63 @@ export const weapons = {
       { id: "pump", label: "PUMP", count: 1, penalty: 16, manual: true },
     ],
   },
+
   plainRifle,
+
+  archaic: {
+    ...plainRifle,
+    name: "Archaic rifle",
+    family: "brass",
+    caliber: "7.62x39mm",
+    sound: "archaic",
+    damage: 2,
+    grams: 3800,
+    magazine: () => magazine("7.62x39mm"),
+    modes: [
+      { id: "semi", label: "SEMI-AUTO", count: 1, penalty: 22, stress: 22 },
+      { id: "auto", label: "FULL-AUTO", count: 1, penalty: 38, stress: 38 },
+    ],
+  },
+
+  standard: {
+    ...plainRifle,
+    name: "Standard",
+    carry: "holstered",
+    caliber: "3.0 mm",
+    grams: 700,
+    volume: 650,
+    accuracy: 83,
+    damage: 0.75,
+    heat: 5,
+    autoHeat: 6,
+    magazine: () => magazine("3.0 mm"),
+    modes: [plainRifle.modes[0], plainRifle.modes[2]],
+  },
+
+  dirty: {
+    name: "Dirty Gun",
+    family: "brass",
+    carry: "holstered",
+    caliber: ".44",
+    grams: 1150,
+    volume: 850,
+    accuracy: 82,
+    sound: "rifle",
+    damage: 1.5,
+    breech: "Cylinder",
+    modes: [{ id: "single", label: "SINGLE", count: 1, penalty: 14 }],
+  },
+
+  hunter: {
+    name: "Hunter",
+    family: "brass",
+    carry: "slung",
+    grams: 2900,
+    volume: 2600,
+    accuracy: 85,
+    sound: "shotgun",
+    volley: true,
+    breech: "Barrels",
+    modes: [{ id: "single", label: "SINGLE", count: 1, penalty: 18 }],
+  },
 } satisfies Record<string, WeaponDefinition>;

@@ -6,11 +6,13 @@ import { Game } from "../src/game/Game.ts";
 import { MedicalView } from "../src/render/MedicalView.ts";
 
 function setup() {
-  const game = new Game();
+  const game = new Game(undefined, "relay");
   game.enemies = [];
   game.humans = [];
+
   const { player } = game;
   const { health } = player;
+
   return {
     game,
     player,
@@ -26,24 +28,35 @@ test("quick bandage suppresses the worst bleed and never restores blood", () => 
   const { game, player, health, parts, step } = setup();
   const accuracy = player.accuracy;
   health.hit(50, parts[2]);
+
   assert.ok(player.accuracy < accuracy);
+
   const injured = player.accuracy;
   game.action("KeyB");
   step(20);
+
   assert.equal(player.wound, 0);
   assert.equal(player.patches, 2);
   assert.equal(health.injury, 50);
   assert.ok(player.accuracy < injured);
+
   const blood = player.blood;
   step(1199);
+
   assert.equal(player.blood, blood);
   assert.ok(health.pain > 0);
+
   step(1);
+
   assert.equal(player.wound, 0);
+
   health.breakBandages(1);
+
   assert.equal(player.wound, 50);
+
   game.action("KeyB");
   step(20);
+
   assert.equal(player.wound, 0);
 });
 
@@ -53,13 +66,19 @@ test("medical menu treats one selected wound while time continues", () => {
   health.hit(70, parts[2]);
   game.action("KeyB");
   step(20);
+
   assert.equal(player.wound, 30);
+
   game.action("KeyM");
   game.move(1, 0);
+
   assert.equal(player.position.x, 8);
   assert.equal(game.medical.index, 1);
+
   game.action("ArrowDown");
+
   const labels = [];
+
   new MedicalView({
     getContext: () => ({
       fillRect() {},
@@ -68,23 +87,34 @@ test("medical menu treats one selected wound while time continues", () => {
       },
     }),
   }).draw(game);
+
   for (const part of parts) assert.ok(labels.includes(part.name));
+
   assert.ok(labels.includes("BANDAGED"));
   assert.ok(labels.includes("SEAL PATCH    x2"));
+
   game.action("Enter");
+
   assert.equal(game.medical.treatment, 0);
+
   game.action("Enter");
+
   const before = player.blood;
   step(40);
+
   assert.equal(player.blood, before - 60);
   assert.equal(player.patches, 1);
   assert.equal(parts[2].rate, 0);
   assert.equal(player.wound, 30);
+
   game.action("ArrowUp");
   game.action("KeyB");
   step(20);
+
   assert.equal(player.wound, 0);
+
   game.action("Escape");
+
   assert.equal(game.medical.open, false);
 });
 
@@ -95,18 +125,25 @@ test("sprinting and impacts can break bandages and a hit interrupts care", (t) =
   game.action("KeyB");
   step(20);
   game.move(1, 0, true);
+
   assert.equal(player.wound, 50);
+
   game.action("KeyB");
   step(20);
   health.hit(20, parts[3]);
+
   assert.equal(player.wound, 70);
+
   game.action("KeyM");
   game.action("Enter");
+
   assert.equal(game.medical.treatment, 0);
+
   game.action("Enter");
   step(10);
   health.hit(20, parts[3]);
   step(30);
+
   assert.equal(player.patches, 2);
   assert.equal(player.wound, 90);
 });
@@ -117,31 +154,46 @@ test("Nu-Flesh allows movement after application and heals after 90 seconds with
   health.hit(20, parts[3]);
   game.action("KeyM");
   game.action("Enter");
+
   assert.equal(game.medical.treatment, 0);
+
   game.action("Enter");
   step(40);
+
   assert.equal(parts[3].status, "SEALED");
+
   health.breakBandages(1);
+
   assert.equal(health.bleeding, 0);
   assert.equal(health.injury, 20);
+
   game.action("Enter");
   game.action("Enter");
   step(40);
+
   assert.equal(health.care, undefined);
   assert.equal(health.regrowth.ticks, 1760);
   assert.equal(health.injury, 20);
+
   game.action("Escape");
   game.move(1, 0);
+
   assert.equal(player.position.x, 9);
+
   step(1759);
+
   assert.equal(health.injury, 20);
   assert.ok(health.effectivePain < 20);
+
   const pain = health.effectivePain;
   step(1);
+
   assert.equal(health.injury, 0);
   assert.equal(health.regrowth, undefined);
   assert.ok(health.effectivePain <= pain);
+
   step(200);
+
   assert.equal(health.pain, 0);
 });
 
@@ -154,8 +206,11 @@ test("Re-Blood continues outside medical and caps at full blood", () => {
   game.action("Enter");
   game.action("Escape");
   step(50);
+
   assert.ok(player.blood > 4500 && player.blood < 5000);
+
   step(350);
+
   assert.equal(player.blood, 5000);
   assert.equal(player.health.infusion, 0);
 });
@@ -166,18 +221,27 @@ test("severe pain can interrupt activity, medical access remains and relief allo
   t.mock.method(Math, "random", () => 0);
   health.pain = 85;
   step(1);
+
   assert.ok(player.endurance.collapsed);
+
   game.move(1, 0);
+
   assert.equal(player.position.x, 8);
+
   game.action("KeyM");
   game.action("Enter");
   game.action("Enter");
   step(1);
+
   assert.ok(player.endurance.collapsed);
+
   step(75);
+
   assert.ok(!player.endurance.collapsed);
   assert.ok(health.effectivePain < health.pain);
+
   step(900);
+
   assert.equal(health.painkillers.length, 0);
 });
 
@@ -189,25 +253,36 @@ test("stimulants boost readiness and pulse, and overlapping excess medication ca
     const { game, player, step } = setup();
     const h = player.health;
     h.pain = 50;
+
     const before = player.readiness;
     game.action("KeyM");
+
     for (let i = 0; i < uses; i++) {
       player.inventory.body.add(medicine(name));
       game.action("Enter");
       game.action("Enter");
+
       if (!i) {
         assert.equal(h.overdose, false);
         assert.equal(player.readiness, before);
+
         step(100);
+
         assert.ok(player.readiness > before);
         assert.ok(h.effectivePain < 50);
       }
     }
+
     assert.equal(h.overdose, false);
+
     step(name === "Stimpack" ? 60 : 100);
+
     assert.ok(h.overdose);
+
     if (name === "Stimpack") assert.ok(player.pulse > 200);
+
     step(125);
+
     assert.ok(player.dead);
     assert.equal(game.end, "SIGNAL LOST");
   }
@@ -219,47 +294,70 @@ test("a collapsed guard loses lock, can still be manually targeted and recovers 
   game.humans = [guard];
   game.action("KeyG");
   game.action("KeyF");
+
   assert.equal(game.targeting.tracking, true);
+
   t.mock.method(Math, "random", () => 0.5);
   guard.health.gunshot("rifle", undefined, guard.health.parts[1]);
   guard.health.gunshot("rifle", undefined, guard.health.parts[1]);
   guard.health.hit(5, guard.health.parts[1], 50);
   step(1);
+
   assert.ok(guard.endurance.collapsed);
   assert.equal(guard.health.care, undefined);
+
   step(15);
+
   assert.ok(guard.health.care);
   assert.equal(game.targeting.tracking, false);
+
   game.targeting.select();
+
   assert.deepEqual(player.target, player.position);
+
   game.move(1, 0, true);
   game.move(1, 0, true);
+
   assert.deepEqual(player.target, guard.position);
   assert.equal(game.targeting.tracking, false);
+
   step(20);
+
   assert.equal(guard.wound, 0);
+
   step(170);
+
   assert.ok(!guard.endurance.collapsed);
+
   game.targeting.select();
+
   assert.equal(game.targeting.tracking, true);
 });
 
 test("an upright human waits to lose sight before starting care and stops if combat resumes", (t) => {
   t.mock.method(Math, "random", () => 0.2);
+
   const { game, step } = setup();
   const human = new Human(game.hall, { x: 9, y: 14 }, true);
   game.humans = [human];
   human.health.hit(8);
   step(1);
+
   assert.equal(human.health.care, undefined);
+
   game.player.position = { x: 43, y: 14 };
   step(15);
+
   assert.ok(human.health.care);
+
   game.player.position = { x: 8, y: 14 };
   step(1);
+
   assert.equal(human.health.care, undefined);
+
   game.player.position = { x: 43, y: 14 };
   step(36);
+
   assert.equal(human.wound, 0);
 });
 
@@ -270,22 +368,30 @@ test("wound selection opens only usable treatments and legacy item keys do nothi
   player.inventory.body.add(medicine("Re-Blood"));
   health.hit(20, parts[1]);
   game.action("KeyM");
+
   for (const key of ["KeyF", "KeyR", "KeyP", "KeyT"]) game.action(key);
+
   assert.equal(health.care, undefined);
   assert.equal(health.painkillers.length, 0);
   assert.equal(health.infusion, 0);
+
   game.action("Enter");
+
   assert.deepEqual(
     game.medical.options.map((o) => o.name),
     ["Seal Patch", "Nu-Flesh", "Painkillers", "Bandage"],
   );
+
   game.action("ArrowDown");
   game.action("Escape");
+
   assert.equal(game.medical.index, 1);
   assert.equal(game.medical.treatment, undefined);
+
   game.action("Enter");
   game.action("ArrowDown");
   game.action("Enter");
+
   assert.equal(health.care.label, "REGROWING");
   assert.equal(health.care.part, parts[1]);
 });
@@ -294,17 +400,26 @@ test("pain flinches are brief, more likely at high pain and cannot cause collaps
   const { game, player, health, parts, step } = setup();
   t.mock.method(Math, "random", () => 0.01);
   health.hit(10, parts[1]);
+
   assert.ok(health.flinchTicks);
+
   step(21);
+
   assert.equal(health.flinchTicks, 0);
+
   health.pain = 79;
   game.step();
+
   assert.ok(health.flinchTicks);
   assert.equal(player.endurance.collapsed, false);
+
   health.pain = 85;
   game.step();
+
   assert.equal(player.endurance.collapsed, false);
+
   step(20);
+
   assert.equal(player.endurance.collapsed, true);
 });
 
@@ -316,16 +431,21 @@ test("sealed injuries keep hurting but an empty reserve at normal pulse cannot d
   game.action("Enter");
   game.action("Escape");
   step(800);
+
   assert.ok(health.effectivePain > 0);
+
   player.inventory.body.add(medicine("Stimpack"));
   player.inventory.body.add(medicine("Painkillers"));
   health.use("Painkillers", player.inventory, parts[2]);
   health.use("Stimpack", player.inventory, parts[2]);
   step(100);
+
   assert.equal(health.effectivePain, 0);
+
   player.endurance.reserve = 0;
   game.move(1, 0, true);
   game.step();
+
   assert.ok(player.pulse < 130);
   assert.equal(player.endurance.collapsed, false);
 });
@@ -334,22 +454,33 @@ test("guards lose more blood on impact but share wound and bandage rules", (t) =
   const { game, player, step } = setup();
   const guard = new Human(game.hall, { x: 41, y: 14 }, true);
   game.humans = [guard];
+
   let roll = 0.8;
   t.mock.method(Math, "random", () => roll);
+
   for (const actor of [player, guard]) actor.receiveHit("rifle");
+
   assert.ok(guard.blood < player.blood);
   assert.equal(guard.health.pain, player.health.pain);
   assert.equal(guard.wound, player.wound);
+
   step(15);
+
   assert.equal(guard.health.care, undefined);
+
   roll = 0.4;
   step(30);
   game.action("KeyB");
+
   assert.equal(guard.health.care.ticks, 20);
   assert.equal(guard.health.care.ticks, player.health.care.ticks);
+
   step(19);
+
   assert.ok(guard.wound && player.wound);
+
   step(1);
+
   assert.equal(guard.wound + player.wound, 0);
 });
 
@@ -361,16 +492,26 @@ test("medicine strength rises and fades smoothly across the full duration", () =
     const { health, player, parts, step } = setup();
     player.inventory.body.add(medicine(name));
     health.use(name, player.inventory, parts[1]);
+
     const effect = () =>
       name === "Painkillers" ? health.painkillerEffect : health.stimEffect;
+
     assert.equal(effect(), 0);
+
     step(onset / 2);
+
     assert.equal(effect(), 0.5);
+
     step(onset / 2);
+
     assert.equal(effect(), 1);
+
     step(duration - onset - fade / 2);
+
     assert.equal(effect(), 0.5);
+
     step(fade / 2);
+
     assert.equal(effect(), 0);
   }
 });
@@ -380,11 +521,15 @@ test("solid unarmored hits are more consequential for guards and civilians", (t)
   const guard = new Human(game.hall, { x: 10, y: 14 }, true);
   const civilian = new Human(game.hall, { x: 11, y: 14 });
   t.mock.method(Math, "random", () => 0.25);
+
   for (const actor of [player, guard, civilian]) actor.receiveHit("rifle");
+
   assert.ok(civilian.dead);
   assert.ok(!guard.dead);
+
   guard.receiveHit("rifle");
   player.receiveHit("rifle");
+
   assert.ok(guard.dead);
   assert.ok(!player.dead);
 });
@@ -396,10 +541,13 @@ test("Nu-Flesh does not repair later injuries to the same part", () => {
   health.hit(25, part);
   health.use("Nu-Flesh", player.inventory, part);
   step(40);
+
   assert.equal(health.bleeding, 0);
+
   health.hit(12, part);
   health.start(part, true, player.inventory);
   step(1760);
+
   assert.equal(health.injury, 12);
   assert.equal(part.status, "SEALED");
 });

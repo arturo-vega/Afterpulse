@@ -4,6 +4,7 @@ import type { Player } from "./Player.ts";
 const ticksPerSecond = 20;
 const depletionRate = 0.04;
 
+// track available effort, movement timing, and recovery from collapse.
 export class Endurance {
   readonly circulation = new Circulation();
   private reserve = 1;
@@ -30,29 +31,37 @@ export class Endurance {
 
   speed(sprint: boolean, loadFactor: number) {
     if (this.collapsed) return 0;
+
     const walk = 1.4 + 1.6 * this.reserve;
     if (!sprint) return walk / loadFactor;
 
     return (walk + 3 * (1 - (1 - this.reserve) ** 3)) / loadFactor;
   }
 
+  // charge movement time when the actor starts a step.
   stride(sprint: boolean, loadFactor: number) {
     const speed = this.speed(sprint, loadFactor);
     if (!speed) return;
+
     this.sprinting = sprint;
     // carry fractional ticks across strides to preserve the average speed
     this.strideTicks += ticksPerSecond / speed;
   }
 
+  // update fatigue and balance even when the actor is standing still.
   step(player: Player) {
     if (player.health.effectivePain < 60) this.painTicks = 0;
     else if (this.painTicks) this.painTicks--;
+
     if (player.health.painStep()) this.painTicks = 80;
     if (this.painTicks) this.strideTicks = 0;
+
     this.active = this.moving;
+
     const demand = this.active
       ? (this.sprinting ? 1.35 : 0.35) * player.inventory.loadFactor
       : 0;
+
     const injury = Math.min(1, player.health.injury / 120);
     const loss = 1 - player.blood / 5000;
     this.circulation.step(demand, loss, injury, player.stress);
@@ -70,12 +79,14 @@ export class Endurance {
     const ceiling = capacity * (1 - 0.55 * strain);
     const gap = ceiling - this.reserve;
     const recovery = (this.active ? 0.035 : 0.12) * ceiling;
+
     const change =
       surplus < 0
         ? depletionRate * surplus
         : Math.min(recovery, gap * 0.18, surplus * 0.14);
 
     this.reserve = Math.max(0, this.reserve + change / ticksPerSecond);
+
     if (this.collapsed) {
       this.balance = Math.min(1, this.balance + ceiling / (3 * ticksPerSecond));
       return;

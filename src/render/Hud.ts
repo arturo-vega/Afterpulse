@@ -17,6 +17,7 @@ const left = 922;
 const right = 1262;
 const lineHeight = 18;
 
+// show the current run, player condition, equipment, and action prompts.
 export class Hud extends Drawing {
   draw(game: Game) {
     this.ink.font = uiFont;
@@ -24,23 +25,30 @@ export class Hud extends Drawing {
 
     const { position } = game.player;
     this.field(1, "TIME", game.time);
+
     const light = game.sight.level(position);
     this.meter(5, "LIGHT", light / 4, levels[light]);
+
     const sound = game.acoustics.levelAt(position, game.tick);
     this.meter(4, "SOUND", sound / 60, String(Math.round(sound)));
+
     const speed = game.player.endurance.speed(
       game.sprintSelected,
       game.inventory.loadFactor,
     );
+
     this.field(6, "SPEED", speed.toFixed(2) + " TILES/S");
 
     this.separator(6.5);
     this.vitals(game);
     this.separator(12.5);
     this.equipment(game);
+
     const ready = game.player.readiness;
     this.meter(3, "READINESS", ready / 100, Math.round(ready) + "%");
+
     const armor = game.inventory.armor;
+
     this.field(
       20,
       "ARMOR [/]",
@@ -48,15 +56,19 @@ export class Hud extends Drawing {
         ? armor.name.toUpperCase() + " + HELMET " + armor.condition + "%"
         : "NONE",
     );
+
     const grenades = game.inventory.body.items.filter(
       (i) => i.kind === "grenade",
     ).length;
+
     this.field(
       21,
       "GRENADES [G]",
       game.explosions.ready ? "READY" : String(grenades),
     );
+
     const fuse = game.explosions.nextFuse;
+
     if (fuse)
       this.field(
         22,
@@ -66,27 +78,51 @@ export class Hud extends Drawing {
       );
 
     this.separator(23);
+
     const { grams, ground } = game.inventory;
     const loadColor = grams >= 16000 ? Red : grams >= 10000 ? "#ffde54" : Green;
     this.field(24, "WEIGHT", kg(grams), loadColor);
-    this.field(25, "RUCKSACK", ground ? "OFF" : "WORN");
+
+    this.field(
+      25,
+      "RUCKSACK",
+      !game.inventory.packGrams ? "NONE" : ground ? "OFF" : "WORN",
+    );
 
     this.field(26, "[I] INVENTORY", "");
+
     if (game.player.health.overdose)
       this.field(27, "OVERDOSE", "CRITICAL", Red);
+
     this.field(28, "[ENTER] MENU", "");
-    if (game.objective) {
+
+    if (game.level === "club") {
+      this.field(
+        30,
+        "DANCE CLUB",
+        game.madness ? "MADNESS MODE" : "DJ SET",
+        game.madness ? Red : Green,
+      );
+
+      this.field(
+        31,
+        "OBJECTIVE",
+        game.madness ? "EXIT EAST >" : "KILL DJ [J] NORTH",
+      );
+    } else if (game.objective) {
       this.field(
         30,
         "SECTION",
         game.hall.at(position).room?.toUpperCase() ?? "BULKHEAD DOOR",
       );
+
       this.field(
         31,
         "OBJECTIVE",
         game.carryingObjective ? "RETURN TO AIRLOCK" : "BRIDGE FLIGHT RECORDER",
       );
     }
+
     this.log(game);
   }
 
@@ -110,6 +146,7 @@ export class Hud extends Drawing {
     color = Green,
   ) {
     this.field(row, name, value);
+
     for (let i = 0; i < 12; i++)
       this.rect(
         left + 84 + i * 12,
@@ -135,17 +172,22 @@ export class Hud extends Drawing {
     const warning = blood < 3000 ? blink : wound || blood < 3500 ? Red : Bright;
 
     const collapsed = player.endurance.collapsed;
+
     const pace = collapsed
       ? "COLLAPSED"
       : sprintSelected
         ? "SPRINTING"
         : "WALKING";
+
     this.field(2, "PACE", pace, collapsed ? blink : Bright);
+
     const pain = Math.ceil(player.health.effectivePain);
     this.field(7, "PAIN", pain + " / 100", painColor(pain));
+
     const pulseColor =
       player.pulse >= 180 ? blink : player.pulse >= 160 ? Red : Bright;
     this.field(8, "PULSE", player.pulse + " BPM", pulseColor);
+
     this.field(
       9,
       "PRESSURE",
@@ -154,7 +196,9 @@ export class Hud extends Drawing {
 
     const loss = wound ? `(-${wound} ML/S)  ` : "";
     this.field(10, "BLOOD", loss + Math.ceil(blood) + " ML", warning);
+
     const filled = Math.ceil((34 * blood) / 5000);
+
     for (let i = 0; i < 34; i++) {
       this.rect(
         left + i * 10,
@@ -168,8 +212,10 @@ export class Hud extends Drawing {
     this.field(12, "[M] MEDICAL", "");
   }
 
+  // reserve the same rows for the active item's controls and status.
   private equipment({ player, inventory, tick }: Game) {
     const active = inventory.active;
+
     this.field(
       13,
       "HELD",
@@ -179,16 +225,46 @@ export class Hud extends Drawing {
 
     this.field(
       14,
-      active?.definition.volley ? "CENTER PELLET" : "CHANCE TO HIT",
+      "TO HIT",
       player.target && !same(player.target, player.position)
         ? (player.accuracy < 0.1 ? "<0.1" : player.accuracy.toFixed(1)) + "%"
         : "--",
     );
 
-    if (active?.tube) {
+    if (active?.breech) {
+      const b = active.breech;
+
+      this.field(
+        15,
+        active.definition.breech!.toUpperCase() + " [C]",
+        b.open ? "OPEN" : "CLOSED",
+      );
+
+      this.field(16, "LOADED [R]", b.rounds + "/" + b.capacity);
+      this.field(17, "SPENT [U]", String(b.spent));
+
+      this.field(
+        19,
+        "RESERVE",
+        String(
+          inventory.body.items.reduce(
+            (n, i) =>
+              n +
+              ((active.definition.volley && i.kind === "shells") ||
+              (!active.definition.volley &&
+                i.kind === "ammo" &&
+                i.caliber === active.caliber)
+                ? i.rounds
+                : 0),
+            0,
+          ),
+        ),
+      );
+    } else if (active?.tube) {
       const tube = active.tube;
       this.field(15, "MODE [V]", active.fireMode.label);
       this.field(16, "TUBE [R]", tube.rounds + "/" + tube.capacity);
+
       this.field(
         17,
         "SHELLS",
@@ -199,14 +275,17 @@ export class Hud extends Drawing {
           ),
         ),
       );
+
       this.field(19, "CHAMBER [C] [U]", active.chambered ? "LOADED" : "EMPTY");
     } else if (active?.launcher?.active) {
       this.field(15, "MODE [T]", "LAUNCHER");
+
       this.field(
         16,
         "PAYLOAD [R]",
         active.launcher.loaded ? "LOADED" : "EMPTY",
       );
+
       this.field(
         17,
         "RESERVE",
@@ -219,30 +298,44 @@ export class Hud extends Drawing {
           "LAUNCHER [T]",
           active.launcher?.loaded ? "LOADED" : "EMPTY",
         );
+
+      if (!active.launcher && active.family === "caseless")
+        this.field(
+          18,
+          "HEAT",
+          Math.round(active.heat) + "%",
+          active.heat >= 76 ? Red : Bright,
+        );
+
       const mag = active.magazine;
       const count = active.spares.length;
 
       this.field(15, "MODE [V]", active.fireMode.label);
+
       this.field(
         16,
         mag ? "MAGAZINE [U]" : "MAGAZINE [R]",
         mag ? mag.rounds + "/" + mag.capacity : "--",
       );
+
       this.field(
         19,
         "CHAMBER [C]",
         active.chambered ? "LOADED" : "EMPTY",
         active.chambered ? Bright : "#ffde54",
       );
+
       this.field(17, "RESERVE", count + (count === 1 ? " MAG" : " MAGS"));
     } else if (active) {
       const { equipped, phase, charge, cells } = active;
       this.field(15, "LINK", equipped ? phase.toUpperCase() : "--");
+
       this.field(
         16,
         "CHARGE",
         equipped ? charge + "/" + (active.magazine?.capacity ?? "--") : "--",
       );
+
       this.field(
         17,
         "RESERVE",
@@ -274,17 +367,21 @@ export class Hud extends Drawing {
 
     const prompt = "> " + this.prompt(game);
     this.label(prompt, 16, 699, game.end === "SIGNAL LOST" ? Red : Bright);
+
     if (game.tick % 20 >= 12) return;
 
     this.rect(22 + this.ink.measureText(prompt).width, 699, 7, 13, Bright);
   }
 
+  // show the most urgent available action in the command line.
   private prompt(game: Game) {
     const { player } = game;
     if (game.awaitingComplaint) return "AWAITING RESPONSE";
     if (game.end && !game.canRestart) return game.end;
     if (game.end) return game.end + "   [ENTER] RESTART";
+
     const care = player.health.care;
+
     if (care)
       return (
         care.label +
@@ -294,6 +391,7 @@ export class Hud extends Drawing {
         (care.ticks / 20).toFixed(1) +
         " S"
       );
+
     if (game.examine) return "[DIRECTIONS] EXAMINE   [X/ESC] CLOSE";
     if (game.adjacentPickup)
       return "[DIRECTION] ADJACENT   [5/SPACE/G] HERE   [ESC] CANCEL";
@@ -302,48 +400,73 @@ export class Hud extends Drawing {
     if (game.medical.open) return "MEDICAL";
     if (game.menu.open)
       return "[/] WEAR / DROP PACK OR ARMOR   [G] PICK UP LOOSE ITEM";
+
     if (game.explosions.ready)
       return player.target && same(player.position, player.target)
         ? "MOVE RETICLE   [ESC] CANCEL"
         : "[F] THROW    [ESC] CANCEL";
+
     if (player.endurance.collapsed)
       return "COLLAPSED   [B] BANDAGE   [M] MEDICAL";
     if (game.impact && game.tick < game.impact.until)
       return game.impact.message.toUpperCase();
     if (player.target && same(player.target, player.position))
       return "MOVE RETICLE   [SHIFT] FREE AIM   [ESC] CANCEL";
+    if (game.inventory.active?.breech?.open)
+      return "[R] LOAD   [U] CLEAR   [C] CLOSE";
+
     const pile = game.pileSummary(player.position);
     if (pile) return pile + "  [G] TRANSFER";
     if (game.inventory.atPack(player.position))
       return "[G] OPEN RUCKSACK   [/] WEAR";
     if (player.wound) return "[B] BANDAGE   [M] MEDICAL";
+
     const drop = game.items.find((item) => same(player.position, item));
+
     if (drop?.item.kind === "armor" && !game.inventory.armor)
       return (
         "[/] WEAR " + drop.item.name.toUpperCase() + " + HELMET   [G] STORE"
       );
+
     if (drop) return "[G] PICK UP " + drop.item.name.toUpperCase();
 
     const active = game.inventory.active;
     if (!active) return "FIND WEAPON";
+
+    if (active.breech) {
+      if (!active.breech.rounds)
+        return active.definition.volley
+          ? "[U] EMPTY & OPEN"
+          : "[C] OPEN CYLINDER";
+
+      return player.target
+        ? "[F] FIRE   [ESC] CANCEL"
+        : "[F] AIM   [C] OPEN   [Q] SWITCH";
+    }
+
     if (active.tube) {
       if (!active.chambered)
         return active.tube.rounds ? "[C] CYCLE" : "[R] RELOAD";
+
       return player.target
         ? "[F] FIRE   [ESC] CANCEL"
         : "[F] AIM   [V] MODE   [R] LOAD";
     }
+
     if (active.launcher?.active) {
       if (!active.launcher.loaded) return "[R] LOAD   [T] RIFLE";
+
       return player.target
         ? "[F] LAUNCH   [ESC] CANCEL"
         : "[F] AIM   [T] RIFLE";
     }
+
     if (active.family !== "energy") {
       if (!active.chambered) {
         if (active.magazine?.rounds) return "[C] CYCLE";
         return active.magazine ? "[U]   [I] INVENTORY" : "[R]   [I] INVENTORY";
       }
+
       return player.target
         ? "[F] FIRE   [V] MODE   [ESC] CANCEL"
         : "[F] AIM   [V] MODE   [Q] SWITCH";

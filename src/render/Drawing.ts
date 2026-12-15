@@ -10,6 +10,7 @@ export const Black = "#030704",
   Cyan = "#58ddff",
   Gold = "#ffbd51";
 
+// share canvas primitives and text layout across the interface.
 export class Drawing {
   protected ink: CanvasRenderingContext2D;
 
@@ -17,6 +18,7 @@ export class Drawing {
     this.ink = canvas.getContext("2d", { alpha: false })!;
   }
 
+  // wrap at word boundaries using the current font's measured width.
   protected paragraph(
     text: string,
     x: number,
@@ -25,14 +27,17 @@ export class Drawing {
     lineHeight: number,
   ) {
     let line = "";
+
     for (const word of text.split(/\s+/)) {
       const next = line ? line + " " + word : word;
+
       if (line && this.ink.measureText(next).width > width) {
         this.ink.fillText(line, x, y);
         y += lineHeight;
         line = word;
       } else line = next;
     }
+
     this.ink.fillText(line, x, y);
   }
 

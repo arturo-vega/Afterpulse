@@ -17,6 +17,18 @@ Use Node 24 and run `npm ci` to install dependencies.
 - `src/render/` draws the map and HUD at display resolution with bitmap map symbols and monospace HUD text.
 - `tests/` contains the gameplay tests and browser smoke check.
 
+## Starting a run
+
+New runs start in the Dance Club. Use Up and Down to pick a loadout and Enter to deploy. Q switches weapons. Magazine totals include the fitted magazines.
+
+- Operator carries the launcher rifle with five magazines, the Standard with two, plated Kevlar, a helmet and a medkit. The Standard uses its own 20-round magazines. V toggles automatic fire, which builds heat faster.
+- Cowboy carries the Hunter, Dirty Gun, 12 spare shells, 24 spare .44 rounds and unplated Kevlar with a helmet. C opens or closes the selected weapon. The Hunter drops both shells when opened. U opens and empties the Hunter. On the Dirty Gun, open the cylinder with C before pressing U to empty it. R adds one round while open.
+- Naked starts with empty pockets and no rucksack or armor.
+
+In Relay Hall the Archaic rifle is three tiles east and two north of spawn. Its spare magazine is one tile farther east. Automatic fire rapidly drains readiness.
+
+M shows medkit stock and lets you use supplies carried on your body. In inventory select the kit and press R to pack one compatible supply from the same container, U to remove the last supply or ? to inspect limits.
+
 ## Menu and debug tools
 
 Enter pauses the map. Choose Keybinds, Debug, or Restart with Up/Down and Enter. Escape goes back. Edit the physical key codes in `src/input/bindings.ts` to change the keyboard mappings and the key reference.
@@ -27,7 +39,7 @@ In Debug, Tab or Left/Right switches between Items, Objects, Actors and Levels. 
 
 Each tile stores its floor, blood stains and one optional world object. Object definitions live in `src/world/Objects.ts`. Destroying an object preserves the floor. Volatile barrels detonate when destroyed during play. Removing one in Debug is silent.
 
-Bleeding leaves permanent stains for the current run. Press M, select a wound with Up/Down and press Enter to highlight an available treatment. Choose with Up/Down and press Enter again to use it. Escape returns to the wound list. B is the only treatment shortcut. It bandages the selected wound in the menu or the worst bleed on the map. Time continues during treatment. Only supplies carried on the body are available. Look for + at (10,15) in Relay Hall or (12,25) in the Dance Club.
+Open wounds leave intermittent drops that persist for the run. Shots can spray blood beyond the target, with larger calibers leaving longer sprays. Close explosions can destroy living enemies and corpses. Press M, select a wound with Up/Down and press Enter to highlight an available treatment. Choose with Up/Down and press Enter again to use it. Escape returns to the wound list. B is the only treatment shortcut. It bandages the selected wound in the menu or the worst bleed on the map. Time continues during treatment. Only supplies carried on the body are available. Look for + at (10,15) in Relay Hall or (12,25) in the Dance Club.
 
 | Treatment | Effect |
 | --- | --- |
@@ -91,7 +103,11 @@ The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east
 
 Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Dance Club**, **Relay Hall**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
 
-In the club, walk east from the hallway to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
+In the Dance Club, kill the DJ **J** in the north booth and leave through the east exit **>**. The loop hallway runs behind the booth and past seven side rooms. Guards **H** patrol some rooms. Neutral Civillians **C** wander and flee danger without dancing.
+
+The DJ’s death cuts the music and starts **MADNESS MODE**. Everyone else in the club turns, and intact bodies rise, including the DJ. Zombies **Z** pursue you through doors. Armed zombies keep their original weapons if unlooted and sometimes fire automatic bursts. They spill green ichor on impact and never bleed out.
+
+Walk east from the entrance to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
 
 The procedural starship starts at the boarding collar after the drill has sealed the breach. Explore the small compartments and branching service passages, collect the flight recorder on the bridge with G, and carry it back to the boarding airlock. Each run grows a new network of furnished rooms, with the bridge at the end of a long branch. The hull separates pressurized decks from exterior vacuum.
 

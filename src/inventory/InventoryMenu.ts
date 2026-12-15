@@ -4,6 +4,7 @@ import { manageAmmo, type Overflow } from "./Ammo.ts";
 import type { Inventory } from "./Inventory.ts";
 import type { Point } from "../world/geometry.ts";
 
+// manage selection and transfers between the body, pack, and ground.
 export class InventoryMenu {
   pile?: Point;
   inspecting?: Item;
@@ -41,9 +42,11 @@ export class InventoryMenu {
     source.remove(item);
     this.index = Math.max(0, Math.min(this.index, source.items.length - 1));
     this.message = "Dropped " + item.name + ".";
+
     return item;
   }
 
+  // keep inspection and item actions scoped to the selected column.
   input(key: string, position: Point, overflow: Overflow, sound: Play) {
     const inv = this.inventory;
     const available = !inv.ground || inv.atPack(position);
@@ -57,6 +60,7 @@ export class InventoryMenu {
     if (key === "Tab" || key === "ArrowLeft" || key === "ArrowRight") {
       const right =
         key === "ArrowRight" || (key === "Tab" && this.side === "body");
+
       if (right && !available) {
         this.message = "Rucksack out of reach.";
         return;
@@ -68,14 +72,19 @@ export class InventoryMenu {
     }
 
     const source = inv[this.side];
+
     if (key === "Inspect") {
       const item = source.items[this.index];
+
       if (item) this.inspecting = item;
       else this.message = "No item selected.";
+
       return;
     }
+
     if (key === "ArrowUp" || key === "KeyK")
       this.index = Math.max(0, this.index - 1);
+
     if (key === "ArrowDown" || key === "KeyJ")
       this.index = Math.max(
         0,
@@ -93,11 +102,13 @@ export class InventoryMenu {
         overflow,
         sound,
       );
+
       this.index = source.items.indexOf(selected);
       return;
     }
 
     if (!["Enter", "NumpadEnter", "KeyT"].includes(key)) return;
+
     if (!available) {
       this.message = "Rucksack out of reach.";
       return;

@@ -11,22 +11,27 @@ export const levels = [
   "PARTIALLY LIT",
   "FULLY LIT",
 ];
+
 const reach = [2, 5, 10, Infinity, Infinity];
 const index = (p: Point) => p.y * Width + p.x;
 
+// track current light and sight separately from remembered terrain.
 export class Visibility {
   private hall: RelayHall;
   private base = new Uint8Array(Width * Height);
   private ambient = this.base.slice();
   private light = this.base.slice();
   private glow = this.base.slice();
+
   private visible = new Uint8Array(Width * Height);
   private memory = new Map<number, string>();
   private stainMemory = new Map<number, Stains>();
+
   private hasPanels: boolean;
   private beat = -1;
   private observer?: Point;
   private revision = -1;
+
   private flashes: { points: Point[]; radius: number; until: number }[] = [];
 
   constructor(hall: RelayHall) {
@@ -54,19 +59,23 @@ export class Visibility {
     return this.memory.get(index(p));
   }
 
+  // keep a temporary light source active until its expiry tick.
   flash(points: Point[], radius: number, until: number) {
     this.flashes.push({
       points: points.map(({ x, y }) => ({ x, y })),
       radius,
       until,
     });
+
     this.observer = undefined;
   }
 
+  // refresh lighting and record the tiles the player can currently see.
   update(origin: Point, tick: number) {
     const changed = this.revision !== this.hall.revision;
     const expired = this.flashes.some((f) => f.until < tick);
     const beat = this.hasPanels ? Math.floor(tick / 12) : 0;
+
     if (
       this.beat === beat &&
       !changed &&
@@ -79,6 +88,7 @@ export class Visibility {
     if (changed) {
       this.revision = this.hall.revision;
       this.base.fill(0);
+
       for (const lamp of this.hall.tiles) {
         const light = lamp.object?.light;
         if (light) this.shine(this.base, lamp, light.radius);
@@ -87,33 +97,42 @@ export class Visibility {
 
     if (changed || beat !== this.beat) {
       this.ambient.set(this.base);
+
       if (this.hasPanels) {
         for (const tile of this.hall.tiles) {
           if (tile.floor.material !== "light panel") continue;
+
           const i = index(tile);
+
           this.ambient[i] = Math.max(
             this.ambient[i],
             panelPhase(tile.x, tile.y, tick) + 1,
           );
         }
       }
+
       this.spill(this.ambient);
     }
+
     this.beat = beat;
     this.observer = { ...origin };
     this.flashes = this.flashes.filter((f) => f.until >= tick);
     this.glow.fill(0);
+
     for (const flash of this.flashes) {
       for (const point of flash.points)
         this.shine(this.glow, point, flash.radius);
     }
 
     if (this.flashes.length) this.spill(this.glow);
+
     for (const tile of this.hall.tiles) {
       const i = index(tile);
       this.light[i] = Math.max(this.ambient[i], this.glow[i]);
+
       const adjacent =
         Math.abs(tile.x - origin.x) <= 1 && Math.abs(tile.y - origin.y) <= 1;
+
       if (
         !adjacent &&
         (distance(origin, tile) > reach[this.level(tile)] ||
@@ -121,6 +140,7 @@ export class Visibility {
       ) {
         if (this.visible[i] && tile.stains)
           this.stainMemory.set(i, new Map(tile.stains));
+
         this.visible[i] = 0;
         continue;
       }
@@ -137,10 +157,11 @@ export class Visibility {
   }
 
   private spill(buffer: Uint8Array) {
-    // Descending passes let newly lit tiles carry the next, weaker level.
+    // descending passes let newly lit tiles carry the next, weaker level.
     for (let level = levels.length - 1; level >= 2; level--) {
       for (const source of this.hall.tiles) {
         if (buffer[index(source)] !== level || source.opaque) continue;
+
         for (
           let y = Math.max(0, source.y - 1);
           y <= Math.min(Height - 1, source.y + 1);
@@ -161,6 +182,7 @@ export class Visibility {
     }
   }
 
+  // trace light from a source through the surrounding terrain.
   private shine(buffer: Uint8Array, source: Point, radius: number) {
     for (
       let y = Math.max(0, source.y - radius);
@@ -175,6 +197,7 @@ export class Visibility {
         const p = { x, y };
         const level = 4 - Math.floor((4 * distance(source, p)) / radius);
         if (level <= buffer[index(p)] || !this.hall.clear(source, p)) continue;
+
         buffer[index(p)] = level;
       }
     }

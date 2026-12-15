@@ -8,9 +8,11 @@ export interface ObjectDefinition extends Appearance {
   name: string;
   destructible: boolean;
   maxHp: number;
+
   blocksMovement: boolean;
   blocksVision: boolean;
   projectileBlock: number;
+
   lightSource?: { radius: number; humRadius?: number };
   requiresElectricity?: boolean;
   explosive?: boolean;
@@ -29,6 +31,7 @@ const wall = {
   blocksVision: true,
   projectileBlock: 1,
 };
+
 const crate = {
   ...wall,
   name: "Crate",
@@ -38,6 +41,7 @@ const crate = {
   blocksVision: false,
   projectileBlock: 0.25,
 };
+
 const barrel = {
   ...crate,
   name: "Barrel",
@@ -61,6 +65,7 @@ export const objects = {
     requiresElectricity: true,
     lightSource: { radius: 24, humRadius: 12 },
   },
+
   F: {
     ...wall,
     name: "Floor light",
@@ -72,6 +77,7 @@ export const objects = {
     projectileBlock: 0,
     lightSource: { radius: 12 },
   },
+
   D: { ...wall, name: "Metal door", glyph: "D", material: "steel", door: true },
   S: {
     ...wall,
@@ -83,6 +89,7 @@ export const objects = {
     requiresElectricity: true,
     speaker: true,
   },
+
   P: {
     ...wall,
     name: "Club lamp",
@@ -93,6 +100,8 @@ export const objects = {
     lightSource: { radius: 14 },
     pulsing: true,
   },
+
+  B: { ...crate, name: "Mixing console", material: "steel", glyph: "B" },
   T: { ...crate, name: "Bolt-down table", glyph: "T", material: "laminate" },
   C: { ...crate, name: "Swivel chair", glyph: "C", material: "vinyl" },
   K: {
@@ -102,6 +111,7 @@ export const objects = {
     material: "steel",
     maxHp: 3,
   },
+
   H: { ...crate, name: "Crew bunk", glyph: "H", material: "fabric" },
   A: { ...wall, name: "Air scrubber", glyph: "A", material: "steel" },
   E: {
@@ -111,6 +121,7 @@ export const objects = {
     material: "titanium",
     maxHp: 8,
   },
+
   W: { ...crate, name: "Work console", glyph: "W", material: "composite" },
   J: { ...wall, name: "Switchgear", glyph: "J", material: "ceramic", maxHp: 3 },
   X: {
@@ -125,6 +136,7 @@ export const objects = {
 
 export type ObjectId = keyof typeof objects;
 
+// keep damage, power, and door state local to one placed object.
 export class WorldObject {
   readonly definition: ObjectDefinition;
   hp: number;
@@ -140,6 +152,7 @@ export class WorldObject {
     const def = this.definition;
     if (this.hp < def.maxHp || (def.requiresElectricity && !this.powered))
       return;
+
     return def.lightSource;
   }
 }

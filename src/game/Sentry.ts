@@ -1,3 +1,4 @@
+import { splatter } from "../world/Fluids.ts";
 import { Container } from "../inventory/Container.ts";
 import { Weapon } from "./Weapon.ts";
 import { weapons } from "./weaponCatalog.ts";
@@ -5,6 +6,7 @@ import type { Fluid } from "../world/Fluids.ts";
 import { distance, ray, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
 
+// move toward the player and attack when there is a clear line of sight.
 export class Sentry {
   readonly name: string = "Sentry";
   readonly glyph: string = "d";
@@ -20,6 +22,7 @@ export class Sentry {
       energy ? weapons.caster : weapons.plainRifle,
       new Container(8000, 4000),
     );
+
     this.position = position;
   }
 
@@ -36,6 +39,7 @@ export class Sentry {
     if (tick % 14) return;
 
     const next = ray(this.position, player.position)[0];
+
     if (
       !next ||
       !hall.canMove(this.position, next, true) ||
@@ -44,10 +48,12 @@ export class Sentry {
       return;
 
     if (hall.setDoor(next, true)) return;
+
     this.position = next;
   }
 }
 
+// resolve an incoming attack and show the result to the player.
 export function attack(
   game: Game,
   position: Point,
@@ -55,16 +61,20 @@ export function attack(
   chance = 0.5,
 ) {
   if (!weapon.spend()) return;
+
   const energy = weapon.family === "energy";
   game.emit(weapon.definition.sound, position);
   game.flash = 5;
+
   const roll = Math.random();
   const cover = game.hall.firstCover(position, game.player.position);
   const coverChance = cover?.projectileBlock ?? 0;
   const intercepted = cover && roll >= 1 - coverChance;
   game.trace = ray(position, intercepted ? cover : game.player.position);
+
   const until = game.tick + 5;
   game.sight.flash([position], 8, until);
+
   if (energy) game.sight.flash(game.trace, 5, until);
 
   if (intercepted) {
@@ -82,18 +92,30 @@ export function attack(
   game.incoming = "hit";
 
   const source = energy ? "energy" : weapon.tube ? "pellet" : "rifle";
-  const hit = game.player.receiveHit(source);
+  const hit = game.player.receiveHit(source, weapon.definition.damage);
   let bleeding = hit.rate;
+
   if (weapon.tube) {
     for (let i = 1; i < 5; i++)
       if (Math.random() < chance && !game.player.dead)
         bleeding += game.player.receiveHit(source).rate;
   }
+
+  if (bleeding)
+    splatter(
+      game.hall,
+      position,
+      game.player.position,
+      game.player.fluid,
+      weapon.splatterRange,
+    );
+
   if (weapon.tube)
     return game.log(
       "Shotgun hit! " +
         (bleeding ? "-" + bleeding + " ML/S" : "Armor stopped."),
     );
+
   game.log(
     (hit.rate ? "Wounded! " : "Hit! ") +
       hit.part.name +

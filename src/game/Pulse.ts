@@ -9,17 +9,20 @@ type Direction = { dx: number; dy: number; rise: number };
 
 type Impact = "floor" | "ceiling" | "tile" | "reticle" | Sentry | Human;
 
+// trace a shot through the map for aiming previews and live collisions.
 export class Pulse {
   readonly path: Point[] = [];
   readonly samples: (Point & { z: number })[] = [];
   readonly frames: number[] = [];
   readonly impact: Impact;
+
   private game: Game;
   private coverHit?: Point;
-  private origin: Point;
+  readonly origin: Point;
   private direction: Direction;
   private entries: number[] = [];
   private surfaceTime: number;
+
   private position(t: number) {
     return {
       x: this.origin.x + this.direction.dx * t,
@@ -27,6 +30,7 @@ export class Pulse {
       z: this.direction.rise * t,
     };
   }
+
   private corners = new Map<number, [Point, Point]>();
 
   constructor(
@@ -52,11 +56,13 @@ export class Pulse {
     this.coverHit =
       coverHit ?? (game.hall.at(target).cover ? target : undefined);
     this.origin = { ...origin };
+
     this.direction = direction ?? {
       dx: target.x - this.origin.x,
       dy: target.y - this.origin.y,
       rise: 0,
     };
+
     const { dx, dy, rise } = this.direction;
     this.surfaceTime = rise ? 1 / Math.abs(rise) : Infinity;
 
@@ -70,6 +76,7 @@ export class Pulse {
     );
   }
 
+  // spread individual pellet paths around a shared aim direction.
   static volley(
     game: Game,
     target: Point,
@@ -77,6 +84,7 @@ export class Pulse {
     coverHit?: Point,
   ) {
     const { dx, dy, rise } = direction;
+
     return [-0.24, -0.12, 0, 0.12, 0.24].map(
       (offset) =>
         new Pulse(game, target, {
@@ -87,15 +95,18 @@ export class Pulse {
     );
   }
 
+  // test a path sample against cover and the actors currently on the tile.
   collision(index: number, checkSurface = true) {
     const point = this.path[index];
     const corner = this.corners.get(index);
+
     if (corner && corner.every((p) => this.game.hall.at(p).solid)) {
       this.samples[index] = this.position(this.entries[index]);
       return { point: corner[0], impact: "tile" as const };
     }
 
     const tile = this.game.hall.at(point);
+
     if (
       tile.solid ||
       (tile.cover && this.coverHit && same(point, this.coverHit))
@@ -103,9 +114,11 @@ export class Pulse {
       this.samples[index] = this.position(this.entries[index]);
       return { point, impact: "tile" as const };
     }
+
     const actor =
       this.game.enemies.find((e) => same(e.position, point)) ??
       this.game.humans.find((h) => same(h.position, point));
+
     if (actor) {
       const { dx, dy, rise } = this.direction;
       const x = point.x - this.origin.x,
@@ -113,8 +126,10 @@ export class Pulse {
       const speed2 = dx * dx + dy * dy + rise * rise;
       const along = x * dx + y * dy;
       const disc = along * along - speed2 * (x * x + y * y - actorRadius ** 2);
+
       if (disc >= 0) {
         const t = (along - Math.sqrt(disc)) / speed2;
+
         if (t >= this.entries[index] && t <= this.surfaceTime) {
           this.samples[index] = this.position(t);
           return { point, impact: actor };
@@ -130,6 +145,7 @@ export class Pulse {
       return { point, impact: this.impact };
   }
 
+  // record tile crossings and the frame in which each one occurs.
   private travel(
     dx: number,
     dy: number,
@@ -154,6 +170,7 @@ export class Pulse {
       const nextY = (crossedY + 0.5) / Math.abs(dy);
       const time = Math.min(nextX, nextY);
       const height = rise * time;
+
       if (Math.abs(height) >= 1) {
         if (!this.path.length) {
           this.path.push({ ...origin });
@@ -161,6 +178,7 @@ export class Pulse {
           this.samples.push(this.position(this.surfaceTime));
           this.frames.push(0);
         }
+
         return rise < 0 ? "floor" : "ceiling";
       }
 
@@ -174,6 +192,7 @@ export class Pulse {
         x += stepX;
         crossedX++;
       }
+
       if (nextY === time) {
         y += stepY;
         crossedY++;
@@ -181,29 +200,36 @@ export class Pulse {
 
       const point = { x, y };
       if (!this.game.hall.contains(point)) return "reticle";
+
       this.path.push(point);
       this.entries.push(time);
+
       const exit = Math.min(
         (crossedX + 0.5) / Math.abs(dx),
         (crossedY + 0.5) / Math.abs(dy),
         this.surfaceTime,
       );
+
       this.samples.push(
         this.position(exit === this.surfaceTime ? exit : (time + exit) / 2),
       );
+
       if (flight) {
         // group crossings by distance so distant walls never change the speed
         const frame = Math.max(0, Math.ceil((time * length - 1) / speed));
         this.frames[frame] = this.path.length - 1;
+
         if (
           this.game.hall.at(point).object?.definition.destructible === false &&
           this.game.hall.at(point).solid
         )
           return "tile";
+
         continue;
       }
 
       const hit = this.collision(this.path.length - 1, false);
+
       if (hit) {
         this.path[this.path.length - 1] = hit.point;
         return hit.impact;

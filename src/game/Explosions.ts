@@ -1,3 +1,5 @@
+import { gore } from "../world/Fluids.ts";
+import { Zombie } from "./Zombie.ts";
 import type { Game } from "./Game.ts";
 import { distance, same, type Point } from "../world/geometry.ts";
 import { Pulse } from "./Pulse.ts";
@@ -11,17 +13,22 @@ export interface Fuse {
   until: number;
 }
 
+// track thrown items, delayed detonations, and visible blast areas.
 export class Explosions {
   ready = false;
   fuses: Fuse[] = [];
   bursts: { area: Point[]; until: number }[] = [];
 
+  // spend a carried grenade and delay the restart until the blast clears.
   dropComplaint(game: Game) {
     const body = game.inventory.body;
     const grenade = body.items.find((i) => i.kind === "grenade");
     if (!grenade) return 0;
+
     body.remove(grenade);
+
     const until = game.tick + 40;
+
     this.fuses.push({
       position: { ...game.player.position },
       path: [],
@@ -29,7 +36,9 @@ export class Explosions {
       landing: game.tick,
       until,
     });
+
     game.log("Complaint filed.");
+
     return until;
   }
 
@@ -41,6 +50,7 @@ export class Explosions {
     game.targeting.select();
   }
 
+  // use the preview path to find where the grenade can land.
   throw(game: Game, target: Point) {
     const body = game.inventory.body;
     const item = body.items.find((i) => i.kind === "grenade");
@@ -54,11 +64,14 @@ export class Explosions {
       pulse.impact === "tile" ? pulse.path.length - 2 : pulse.path.length - 1;
     const position = pulse.path[last] ?? { ...game.player.position };
     body.remove(item);
+
     const path = [
       { ...game.player.position },
       ...pulse.path.slice(0, last + 1),
     ];
+
     const duration = Math.min(14, 4 + Math.ceil(path.length / 2));
+
     this.fuses.push({
       position,
       path,
@@ -66,6 +79,7 @@ export class Explosions {
       landing: game.tick + duration,
       until: game.tick + 40,
     });
+
     game.log("Grenade active.");
     this.ready = false;
     game.player.target = undefined;
@@ -74,8 +88,10 @@ export class Explosions {
   launcherInput(game: Game, key: string) {
     const launcher = game.inventory.active?.launcher;
     if (!launcher) return;
+
     if (key === "KeyT") {
       launcher.active = !launcher.active;
+
       return game.feedback(
         launcher.active ? "Launcher selected." : "Rifle selected.",
       );
@@ -101,23 +117,29 @@ export class Explosions {
 
     launcher.loaded = false;
     game.emit("launcher", game.player.position);
+
     const coverHit = game.hall.intercepted(
       game.player.position,
       target,
       Math.random(),
     );
+
     const pulse = new Pulse(game, target, { flight: true, coverHit });
+
     game.flights.push(
       new ProjectileFlight(pulse, game.tick + 1, { ...game.player.position }),
     );
+
     game.sight.flash([game.player.position], 8, game.tick + 1);
   }
 
+  // decide whether the projectile traveled far enough to detonate.
   impact(game: Game, origin: Point, point: Point) {
     if (distance(origin, point) <= 5) {
       game.log("Thump. No detonation.");
       return;
     }
+
     this.fuses.push({
       position: { ...point },
       path: [],
@@ -134,6 +156,7 @@ export class Explosions {
     );
   }
 
+  // defer secondary explosions until the next tick.
   queue(tick: number, { x, y }: Point) {
     this.fuses.push({
       position: { x, y },
@@ -146,19 +169,25 @@ export class Explosions {
 
   step(game: Game) {
     this.bursts = this.bursts.filter((b) => b.until >= game.tick);
+
     for (const fuse of this.fuses) {
       if (fuse.until === game.tick) this.blast(game, fuse.position);
     }
+
     this.fuses = this.fuses.filter((f) => f.until > game.tick);
   }
 
+  // resolve damage against the cover that existed at detonation.
   private blast(game: Game, center: Point) {
     game.emit("explosion", center);
+
     const { hall, player } = game;
+
     // snapshot cover before changing any tiles
     const area = hall.tiles.filter(
       (t) => distance(center, t) <= 4 && hall.clear(center, t),
     );
+
     const affected = (p: Point) => area.some((t) => same(t, p));
 
     for (const t of area) {
@@ -174,13 +203,45 @@ export class Explosions {
       )
         game.log(enemy.name + " disabled.");
     }
+
+    for (let i = game.corpses.length - 1; i >= 0; i--) {
+      const body = game.corpses[i];
+
+      if (
+        body.name === "Player" ||
+        !affected(body) ||
+        distance(center, body) > 2
+      )
+        continue;
+
+      game.corpses.splice(i, 1);
+      gore(hall, body, "blood");
+    }
+
     for (const human of game.humans) {
       if (!affected(human.position)) continue;
-      human.blood -= Math.round(3200 - distance(center, human.position) * 600);
+
+      const range = distance(center, human.position);
+
+      if (range <= 2) {
+        human.destroyed = true;
+        continue;
+      }
+
+      if (human instanceof Zombie) {
+        human.damage(175 - range * 30);
+        continue;
+      }
+
+      human.blood -= Math.round(3200 - range * 600);
+
       const wound = human.woundMessage(100);
+
       if (game.sight.sees(human.position)) game.log(wound);
+
       human.frighten(game.tick);
     }
+
     if (!player.dead && affected(player.position)) {
       player.blood -= Math.round(
         3200 - distance(center, player.position) * 600,

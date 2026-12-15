@@ -1,5 +1,18 @@
-// Edit the sentence beside an item's inventory name to change its inspection text.
+// edit the sentence beside an item's inventory name to change its inspection text.
 export const descriptions: Record<string, string> = {
+  "Archaic rifle":
+    "A loud 7.62x39mm rifle. Full auto burns through readiness. No heat buildup.",
+  Standard:
+    "Standard issue 3.0 mm caseless pistol. Its 20-round magazine empties fast on automatic. Watch for cook-off.",
+  "Dirty Gun":
+    "A six-shot .44 revolver. C toggles the cylinder. While open, U empties it and R adds one round.",
+  Hunter:
+    "A side-by-side shotgun. C or U opens it and drops both shells, including live ones. R adds one shell. C closes it.",
+  Medkit:
+    "Keep on your body for treatment with M. R packs one loose supply from the same container. U removes the last supply.",
+  ".44 loose": "Brass-jacketed .44 rounds for the Dirty Gun.",
+  "3.0 mm magazine": "A 20-round magazine for the Standard.",
+  "7.62x39mm magazine": "A 30-round magazine for the Archaic rifle.",
   "Nu-Flesh":
     "Closes a wound after application. Tissue regrows over 90 seconds with mild soreness.",
   "Re-Blood":

@@ -1,4 +1,4 @@
-// Eight-pixel silhouettes. s = shadow, m = metal, h = highlight, a = accent.
+// eight-pixel silhouettes. s = shadow, m = metal, h = highlight, a = accent.
 const patterns: Record<string, [string, string[]]> = {
   astronaut: [
     "#b8eea7",
@@ -93,6 +93,20 @@ const patterns: Record<string, [string, string[]]> = {
       ".mhhhhm.",
       ".ssssss.",
       ".m....m.",
+    ],
+  ],
+  B: [
+    "#73d9a0",
+    [
+      "........",
+      "smmmmmms",
+      "mahamham",
+      "msmsmsms",
+      "mhmsmsms",
+      "msmhmhms",
+      "msmsmsms",
+      "smmmmmms",
+      "ssssssss",
     ],
   ],
   T: [
@@ -235,9 +249,12 @@ const patterns: Record<string, [string, string[]]> = {
     ],
   ],
 };
+
 const palettes = ["#202d32", "#50636b", "#aabec1"];
+
 function tint(hex: string, amount: number) {
   const value = parseInt(hex.slice(1), 16);
+
   return (
     "rgb(" +
     [16, 8, 0]
@@ -246,7 +263,8 @@ function tint(hex: string, amount: number) {
     ")"
   );
 }
-// Precompute horizontal runs and lighting shades once for the canvas renderer.
+
+// precompute horizontal runs and lighting shades once for the canvas renderer.
 const sprites = new Map(
   Object.entries(patterns).map(([symbol, [accent, rows]]) => {
     const runs = rows.flatMap((row, y) =>
@@ -257,13 +275,16 @@ const sprites = new Map(
         ink: "smha".indexOf(match[0][0]),
       })),
     );
+
     const shades = [0.38, 0.55, 0.7, 0.86, 1].map((amount) =>
       [...palettes, accent].map((c) => tint(c, amount)),
     );
+
     return [symbol, { runs, shades }] as const;
   }),
 );
 
+// return false when the caller should fall back to a map glyph.
 export function drawTileArt(
   ctx: CanvasRenderingContext2D,
   symbol: string,
@@ -274,12 +295,15 @@ export function drawTileArt(
 ) {
   const sprite = sprites.get(symbol);
   if (!sprite) return false;
+
   const colors = visible
     ? sprite.shades[level]
     : ["#141414", "#2d2d2d", "#525252", "#383838"];
+
   for (const run of sprite.runs) {
     ctx.fillStyle = colors[run.ink];
     ctx.fillRect(x + run.x, y + run.y + 1, run.width, 1);
   }
+
   return true;
 }

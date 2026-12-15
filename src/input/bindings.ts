@@ -38,9 +38,13 @@ const lookup = new Map(
     codes.map((code) => [code, key] as const),
   ),
 );
+
+// look up the shared command for a physical key.
 export function command(code: string) {
   return lookup.get(code);
 }
+
+// turn configured key codes into readable menu labels.
 export function keyLabel(key: string) {
   return bindings[key]
     .map((c) =>
@@ -97,7 +101,7 @@ export const help = [
   ["KeyD", "Drop held / selected item"],
   ["KeyQ", "Switch held weapon"],
   ["KeyV", "Change mode"],
-  ["KeyC", "Cycle / sync"],
+  ["KeyC", "Cycle / open or close / sync"],
   ["KeyO", "Open nearest door", true],
   ["KeyC", "Close nearest door", true],
   ["KeyU", "Unload / remove one round"],

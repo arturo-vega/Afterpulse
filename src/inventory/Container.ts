@@ -1,5 +1,6 @@
 import { weight, type Item } from "./Item.ts";
 
+// store items within both the total volume and individual size limits.
 export class Container {
   readonly capacity: number;
   readonly maxItem: number;
@@ -23,6 +24,7 @@ export class Container {
     return this.contents.reduce((sum, item) => sum + weight(item), 0);
   }
 
+  // check available space before merging stacks or adding another item.
   add(item: Item) {
     if (item.volume > this.maxItem) return "Item too large.";
     if (this.volume + item.volume > this.capacity)
@@ -47,9 +49,11 @@ export class Container {
     if (index < 0) return false;
 
     this.contents.splice(index, 1);
+
     return true;
   }
 
+  // remove the original only after the destination accepts it.
   transfer(item: Item, destination: Container) {
     if (!this.contents.includes(item)) return "Item unavailable.";
 

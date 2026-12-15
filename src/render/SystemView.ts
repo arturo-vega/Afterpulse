@@ -2,36 +2,44 @@ import type { Game } from "../game/Game.ts";
 import { help, keyLabel } from "../input/bindings.ts";
 import { uiFont, Drawing, Black, Rule, Bright, Green, Dim } from "./Drawing.ts";
 
+// draw the pause menu, key reference, and debug tools.
 export class SystemView extends Drawing {
   draw(game: Game) {
     const menu = game.system;
     this.ink.textAlign = "left";
     this.ink.textBaseline = "top";
     this.ink.font = uiFont;
+
     if (menu.page === "keys") return this.keys();
     if (menu.page === "debug") return this.debug(game);
 
     this.panel(292, 192, "PAUSED");
+
     menu.rows.forEach((row, i) =>
       this.row(row, 326, 261 + i * 29, 252, i === menu.index),
     );
+
     this.line("[ENTER] SELECT   [ESC] BACK", 326, 365, Dim);
   }
 
   private keys() {
     this.panel(866, 536, "KEYBINDS");
     this.rect(452, 97, 1, 416, Rule);
+
     help.forEach(([key, description, shift], i) => {
       const x = i < 16 ? 40 : 472;
       const y = 100 + (i % 16) * 26;
+
       this.line(
         shift ? "SHIFT + " + keyLabel(key) : keyLabel(key),
         x,
         y,
         Bright,
       );
+
       this.line(description, x + 170, y, Green, 230);
     });
+
     this.line(
       "Directions move or aim. Hold to repeat.     [ESC] BACK",
       40,
@@ -40,21 +48,27 @@ export class SystemView extends Drawing {
     );
   }
 
+  // switch between the placement cursor and the list of available entries.
   private debug(game: Game) {
     const debug = game.system.debug;
+
     if (debug.cursor) {
       const { x, y } = debug.cursor;
       const tile = game.hall.at(debug.cursor);
+
       const enemy = game.enemies.find(
         (e) => e.position.x === x && e.position.y === y,
       );
+
       const occupant =
         enemy?.name ??
         game.humans.find((h) => h.position.x === x && h.position.y === y)
           ?.name ??
         tile.object?.definition.name ??
         tile.floor.material;
+
       this.rect(0, 610, 902, 110, Black);
+
       this.line(
         "DEBUG / " +
           debug.rows[debug.index].toUpperCase() +
@@ -68,7 +82,9 @@ export class SystemView extends Drawing {
         624,
         Bright,
       );
+
       const object = tile.object;
+
       const info = object
         ? [
             object.definition.destructible
@@ -86,15 +102,20 @@ export class SystemView extends Drawing {
             .join("  ")
             .toUpperCase()
         : "FLOOR / " + tile.floor.material.toUpperCase();
+
       this.line(debug.message || info, 18, 655, Bright);
+
       this.line(
         "[ARROWS] MOVE   [ENTER] APPLY   [DEL] REMOVE   [ESC] BACK",
         18,
         688,
       );
+
       return;
     }
+
     this.panel(432, 500, "DEBUG   /   PAUSED");
+
     debug.tabs.forEach((name, i) =>
       this.line(
         (debug.tab === i ? "> " : "  ") + name,
@@ -103,13 +124,17 @@ export class SystemView extends Drawing {
         debug.tab === i ? Bright : Dim,
       ),
     );
+
     this.rect(256, 134, 392, 1, Rule);
+
     const first = Math.max(0, debug.index - 12);
+
     debug.rows
       .slice(first, first + 13)
       .forEach((name, i) =>
         this.row(name, 256, 150 + i * 25, 392, first + i === debug.index),
       );
+
     this.line(
       debug.message ||
         (debug.tab === 3
@@ -122,6 +147,7 @@ export class SystemView extends Drawing {
       Bright,
       390,
     );
+
     this.line("[TAB] SWITCH   [ENTER] APPLY   [ESC] BACK", 256, 524, Dim);
   }
 
@@ -143,6 +169,7 @@ export class SystemView extends Drawing {
     selected: boolean,
   ) {
     if (selected) this.rect(x, y - 4, width, 23, Bright);
+
     this.line(
       (selected ? "> " : "  ") + label,
       x + 6,

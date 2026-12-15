@@ -1,11 +1,12 @@
 import { same, type Point } from "../world/geometry.ts";
 import { Container } from "./Container.ts";
-import { cell, patch, type Armor, type Weapon } from "./Item.ts";
+import { type Supply, cell, patch, type Armor, type Weapon } from "./Item.ts";
 
+// distinguish ready equipment from the contents of the rucksack.
 export class Inventory {
   readonly body = new Container(8000, 4000);
-  readonly pack = new Container(36000, 16000);
-  readonly packGrams = 1500;
+  pack = new Container(36000, 16000);
+  packGrams = 1500;
   ground?: Point;
   armor?: Armor;
   private selected?: Weapon;
@@ -14,6 +15,7 @@ export class Inventory {
     return this.body.items.filter((item) => item.kind === "gun");
   }
 
+  // fall back to the first available weapon if the selection was dropped.
   get active() {
     if (this.selected && this.body.items.includes(this.selected))
       return this.selected;
@@ -30,6 +32,7 @@ export class Inventory {
 
     this.selected =
       weapons[(weapons.indexOf(this.active) + 1) % weapons.length];
+
     return this.selected.name + " selected.";
   }
 
@@ -37,6 +40,7 @@ export class Inventory {
     this.body.add(cell());
     this.body.add(patch());
     this.body.add(patch());
+
     this.pack.add({
       kind: "cargo",
       name: "Field kit",
@@ -59,15 +63,41 @@ export class Inventory {
     return 1 + (this.grams - 5000) / 62500;
   }
 
+  // expose kit contents alongside loose supplies for the medical menu.
+  get supplies() {
+    return this.body.items.flatMap((i) =>
+      i.kind === "medkit" ? i.contents : [i],
+    );
+  }
+
+  // remove the exact supply used, including one stored inside a kit.
+  consume(item: Supply) {
+    if (this.body.remove(item)) return;
+
+    for (const kit of this.body.items) {
+      if (kit.kind !== "medkit") continue;
+
+      const index = kit.contents.indexOf(item);
+
+      if (index >= 0) {
+        kit.contents.splice(index, 1);
+        return;
+      }
+    }
+  }
+
   get patches() {
-    return this.body.items.filter((item) => item.kind === "patch");
+    return this.supplies.filter((item) => item.kind === "patch");
   }
 
   atPack(position: Point) {
     return !!this.ground && same(position, this.ground);
   }
 
+  // leave the rucksack at a fixed map position until it is retrieved.
   wear(position: Point) {
+    if (!this.packGrams) return "No rucksack.";
+
     if (!this.ground) {
       this.ground = { ...position };
       return "Rucksack dropped.";
@@ -76,6 +106,7 @@ export class Inventory {
     if (!this.atPack(position)) return "No rucksack here.";
 
     this.ground = undefined;
+
     return "Rucksack worn.";
   }
 }
