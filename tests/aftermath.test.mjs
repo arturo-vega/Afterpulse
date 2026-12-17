@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Human } from "../src/game/Human.ts";
+import { Human } from "../src/game/entities/Human.ts";
 import { Keyboard } from "../src/input/Keyboard.ts";
-import { grenade, patch } from "../src/inventory/Item.ts";
+import { grenade, patch } from "../src/game/items/Item.ts";
 import { uiFont } from "../src/render/Drawing.ts";
 import { Renderer } from "../src/render/Renderer.ts";
 

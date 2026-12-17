@@ -1,11 +1,11 @@
-import { aimSpread, hitChance } from "./Aim.ts";
-import type { Fluid } from "../world/Fluids.ts";
-import type { Tile } from "../world/Tile.ts";
-import { type RelayHall } from "../world/RelayHall.ts";
+import { aimSpread, hitChance } from "../Aim.ts";
+import type { Fluid } from "../../world/Fluids.ts";
+import type { Tile } from "../../world/Tile.ts";
+import { type RelayHall } from "../../world/RelayHall.ts";
 import { Health } from "./Health.ts";
-import { Inventory } from "../inventory/Inventory.ts";
+import { Inventory } from "../../inventory/Inventory.ts";
 import { Endurance } from "./Endurance.ts";
-import { distance, same, type Point } from "../world/geometry.ts";
+import { distance, same, type Point } from "../../world/geometry.ts";
 
 // combine health, movement, carried gear, and aim for a single actor.
 export class Player {

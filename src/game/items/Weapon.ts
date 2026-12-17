@@ -1,14 +1,13 @@
-import type { Play } from "../audio/Effects.ts";
-import { eject, fit, type Overflow } from "../inventory/Ammo.ts";
-import { casing, looseAmmo, shells, type Magazine } from "../inventory/Item.ts";
-import type { Container } from "../inventory/Container.ts";
-import type { Game } from "./Game.ts";
+import type { Play } from "../../audio/Effects.ts";
+import { eject, fit, type Overflow } from "./Ammo.ts";
+import { casing, looseAmmo, shells, type Magazine } from "./Item.ts";
+import type { Container } from "../../inventory/Container.ts";
+import type { Game } from "../Game.ts";
 import type { WeaponDefinition } from "./weaponCatalog.ts";
 
 // hold the changing state of one item independently of its catalog entry.
 export class Weapon {
   readonly kind = "gun";
-  readonly symbol = ")";
   readonly definition: WeaponDefinition;
   readonly tube?: { rounds: number; capacity: number };
   readonly launcher?: { active: boolean; loaded: boolean };
@@ -81,11 +80,11 @@ export class Weapon {
     this.chambered = definition.family !== "energy" && !definition.breech;
 
     if (definition.breech) {
-      const capacity = definition.volley ? 2 : 6;
+      const capacity = definition.capacity!;
       this.breech = { open: false, rounds: capacity, spent: 0, capacity };
     }
 
-    if (definition.caliber && this.magazine) this.magazine.rounds--;
+    if (definition.chamberFromMagazine && this.magazine) this.magazine.rounds--;
     if (definition.tube) this.tube = { ...definition.tube };
     if (definition.launcher) this.launcher = { active: false, loaded: false };
   }
@@ -111,6 +110,14 @@ export class Weapon {
       default:
         return 2;
     }
+  }
+
+  get symbol() {
+    return this.definition.symbol;
+  }
+
+  get description() {
+    return this.definition.description;
   }
 
   get name() {
@@ -195,14 +202,13 @@ export class Weapon {
   }
 
   dropCases(game: Game, count: number) {
-    const name = this.definition.volley
-      ? "Spent shell"
-      : this.caliber + " casing";
+    const id = this.definition.casing;
+    if (!id) return;
 
     for (let i = 0; i < count; i++)
       game.items.push({
         ...game.player.position,
-        item: casing(name),
+        item: casing(id),
       });
   }
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { grenade } from "../src/inventory/Item.ts";
+import { grenade } from "../src/game/items/Item.ts";
 import { distance } from "../src/world/geometry.ts";
 
 // clear enough space to isolate each throw from level geometry.

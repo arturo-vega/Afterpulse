@@ -11,7 +11,10 @@ Use Node 24 and run `npm ci` to install dependencies.
 
 - `src/main.ts` runs the fixed 20 Hz loop.
 - `src/game/` contains the simulation. Game coordinates players, weapons, and enemies.
-- `src/inventory/` defines gear, storage, carried weight and inventory navigation.
+- `src/game/entities/` contains the player, NPCs, sentries, projectiles and shared physiology.
+- `src/game/items/` defines pickups, weapon behavior and ammunition handling.
+- `src/game/levels/` contains map builders, starting gear, pickup locations and scripted encounters.
+- `src/inventory/` handles storage, carried weight and inventory navigation.
 - `src/world/` defines the relay hall, tile materials, grid visibility and grid geometry.
 - `src/input/` handles keyboard events, held keys and restarts.
 - `src/render/` draws the map and HUD at display resolution with bitmap map symbols and monospace HUD text.
@@ -29,11 +32,35 @@ In Relay Hall the Archaic rifle is three tiles east and two north of spawn. Its 
 
 M shows medkit stock and lets you use supplies carried on your body. In inventory select the kit and press R to pack one compatible supply from the same container, U to remove the last supply or ? to inspect limits.
 
+## Adding pickups
+
+Each key in [items.json](src/game/items/items.json) is an item ID. The game uses the same catalog for level pickups, loadouts, the debug item list and inspection text. A new item using an existing behavior needs only data edits. A new mechanic, such as a medicine with a new effect, still needs behavior in TypeScript.
+
+For example, add this entry alongside the other items in the catalog.
+
+```json
+{
+  "transitPass": {
+    "kind": "cargo",
+    "name": "Transit pass",
+    "symbol": "=",
+    "grams": 14,
+    "volume": 8,
+    "description": "Valid until midnight."
+  }
+}
+```
+
+- Open **Debug → Items** to spawn it, or put `{ "x": 16, "y": 28, "id": "transitPass" }` in the `rent` array in [pickups.json](src/game/levels/pickups.json). Coordinates use tiles, starting at zero in the upper left. Scripted drops such as Gandere's money still appear when the event happens.
+- To start with one, add `"transitPass": 1` to the loadout's `gear.items`. Use `cargo` for ordinary carryable objects. For specialized equipment, copy a similar entry and give it a unique ID.
+- `grams` and `volume` use grams and milliliters. For loose ammo, shells and spent cases these values apply to one unit. Use `count` on a map placement for a stack and `debugCount` on the catalog entry for the default debug stack. Guns, magazines and medkits specify empty weight. Contents add weight as they change.
+- A gun's `magazine` and `casing` refer to item IDs. A magazine's `caliber` identifies its loose ammo. Set `factorySealed` on magazines that trigger the warranty warning when opened.
+
 ## Editing loadouts
 
-Edit [src/game/loadouts.json](src/game/loadouts.json). Copy an entry, change its name, quote and gear, and put it where you want it in the menu. The game generates the equipment list from the same data it uses to fill the inventory. The development server reloads changes. Rebuild with `npm run build` before publishing an updated game.
+Edit [src/game/levels/loadouts.json](src/game/levels/loadouts.json). Copy an entry, change its name, quote and gear, and put it where you want it in the menu. The game generates the equipment list from the same data it uses to fill the inventory. The development server reloads changes. Rebuild with `npm run build` before publishing an updated game.
 
-- `weapons` lists weapons in switch order. Use an ID from [weaponCatalog.ts](src/game/weaponCatalog.ts). Set `magazine` to choose the fitted magazine or omit it for the weapon's default.
+- `weapons` lists weapons in switch order. Use an ID with `"kind": "gun"` from [items.json](src/game/items/items.json). Set `magazine` to choose the fitted magazine or omit it for the weapon's default.
 - `items` maps individual supplies to quantities. For magazines and cells, use `3.7 mm 30-round`, `3.7 mm 50-round`, `3.0 mm 20-round`, `7.62x39mm 30-round` or `cell`. These counts exclude fitted magazines.
 - Loose ammunition uses `shells`, `.44`, `3.0 mm`, `3.7 mm` or `7.62x39mm`. Other supplies include `medkit`, `patch`, `grenade`, `payload` (rifle grenade) and medication names.
 - `armor` accepts `none`, `kevlar` or `plated`. Both armor types include a helmet.
@@ -64,12 +91,14 @@ Open wounds leave intermittent drops that persist for the run. Shots can spray b
 
 | Treatment | Effect |
 | --- | --- |
-| Bandage | Stops bleeding without expiring. Sprinting, moving with a heavy load or taking another hit can reopen it. |
+| Bandage | Stops bleeding without expiring. Walking and short sprints are safe. Sustained sprints, collapsing and gunfire can dislodge it. |
 | Seal Patch | Permanently closes the current bleed. The underlying injury continues to hurt. |
 | Nu-Flesh | Two seconds to apply, then tissue regrows in the background for 88 seconds with mild soreness. Hits interrupt application. |
 | Re-Blood | Restores 50 mL/s for twenty seconds. The sidebar shows the infusion in green alongside any bleeding in red. |
 | Painkillers | Builds over five seconds and fades over the final twelve seconds of its 45-second duration. |
 | Stimpack | Pain relief, readiness, aim recovery and pulse build over three seconds and fade over the last eight seconds of the 30-second effect. |
+
+The game rolls once per five seconds of continuous sprinting (1%), once when the character falls (4%) and on projectile hits (2% per bullet or energy hit, 0.4% per pellet). Each roll can break at most one bandage. New wounds on a treated limb can bleed while the old wound stays covered.
 
 Repeated medication can cause a fatal overdose. Watch the active effects and pulse before using more. These effects are fictional game rules.
 
@@ -135,7 +164,7 @@ Choose **Rent's Due** under Enter → Debug → Levels or append `?level=rent` t
 
 The procedural starship starts at the boarding collar after the drill has sealed the breach. Explore the small compartments and branching service passages, collect the flight recorder on the bridge with G, and carry it back to the boarding airlock. Each run grows a new network of furnished rooms, with the bridge at the end of a long branch. The hull separates pressurized decks from exterior vacuum.
 
-To add a level, register its name, layout builder and population function in `src/game/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and gear. Registered levels appear in the debug menu.
+To add a level, register its name, layout builder and population function in `src/game/levels/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and scripted drops. Add a matching array in `src/game/levels/pickups.json` for fixed pickups. Use an empty array for a level with none. Registered levels appear in the debug menu.
 
 ## Exploration
 

@@ -1,5 +1,5 @@
 import { Soundscape } from "./audio/Soundscape.ts";
-import { maps, type LevelId } from "./game/Levels.ts";
+import { maps, type LevelId } from "./game/levels/Levels.ts";
 import { Keyboard } from "./input/Keyboard.ts";
 import { Renderer } from "./render/Renderer.ts";
 

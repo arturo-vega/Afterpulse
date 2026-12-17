@@ -1,9 +1,9 @@
-import { Sentry } from "../src/game/Sentry.ts";
+import { Sentry } from "../src/game/entities/Sentry.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "../src/game/Game.ts";
 import { Container } from "../src/inventory/Container.ts";
-import { patch, cell } from "../src/inventory/Item.ts";
+import { patch, cell } from "../src/game/items/Item.ts";
 import { InventoryView } from "../src/render/InventoryView.ts";
 import { Hud } from "../src/render/Hud.ts";
 

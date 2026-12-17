@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { attack } from "../src/game/Sentry.ts";
+import { attack } from "../src/game/entities/Sentry.ts";
 import { MapView } from "../src/render/MapView.ts";
 
 // isolate incoming shots on a lit stretch of the starting corridor.

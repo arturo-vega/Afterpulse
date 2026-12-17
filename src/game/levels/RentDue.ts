@@ -1,7 +1,7 @@
-import { patch, shells } from "../inventory/Item.ts";
-import type { RelayHall } from "../world/RelayHall.ts";
-import type { Game } from "./Game.ts";
-import { Human } from "./Human.ts";
+import { supply } from "../items/Item.ts";
+import type { RelayHall } from "../../world/RelayHall.ts";
+import type { Game } from "../Game.ts";
+import { Human } from "../entities/Human.ts";
 
 const apartmentDoor = { x: 84, y: 28 };
 const sideDoors = [
@@ -97,14 +97,6 @@ export class RentDue {
       game.humans.push(new Human(game.hall, { x, y }, true));
     }
 
-    game.items.push(
-      { ...game.player.position, item: game.shotgun },
-      { x: 15, y: 28, item: shells(12) },
-      { x: 51, y: 25, item: patch() },
-      { x: 86, y: 29, item: shells(8) },
-      { x: 86, y: 30, item: patch() },
-    );
-
     game.log("RENT'S DUE. Gandere hasn't paid in three months.");
     game.log("Head east. Gandere [G] lives at the end of the hall.");
   }
@@ -118,13 +110,7 @@ export class RentDue {
   dropMoney(game: Game, actor: Human) {
     if (actor !== this.tenant) return;
 
-    game.objective = {
-      kind: "cargo",
-      name: "Rent Money",
-      symbol: "$",
-      grams: 50,
-      volume: 50,
-    };
+    game.objective = supply("rentMoney");
 
     game.items.push({ ...actor.position, item: game.objective });
     game.log("Gandere dropped the Rent Money [$]. Press G to collect it.");

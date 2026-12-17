@@ -1,4 +1,4 @@
-import type { Point } from "../world/geometry.ts";
+import type { Point } from "../../world/geometry.ts";
 import type { Pulse } from "./Pulse.ts";
 
 // track a moving shot from its first visible frame through impact.

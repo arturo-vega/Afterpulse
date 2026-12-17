@@ -1,0 +1,525 @@
+{
+  "caster": {
+    "kind": "gun",
+    "name": "Pulse caster",
+    "symbol": ")",
+    "grams": 3600,
+    "volume": 3500,
+    "description": "A compact sidearm powered by a removable pulse cell.",
+    "melee": {
+      "damage": 39,
+      "recovery": 11
+    },
+    "family": "energy",
+    "carry": "slung",
+    "accuracy": 85,
+    "sound": "energy",
+    "magazine": "cell",
+    "modes": [
+      {
+        "id": "semi",
+        "label": "SEMI-AUTO",
+        "count": 1,
+        "penalty": 0
+      }
+    ]
+  },
+  "rifle": {
+    "kind": "gun",
+    "name": "3.7 mm rifle + GL",
+    "symbol": ")",
+    "grams": 3100,
+    "volume": 2400,
+    "description": "A caseless rifle with a launcher beneath the barrel.",
+    "melee": {
+      "damage": 36,
+      "recovery": 10
+    },
+    "family": "caseless",
+    "carry": "slung",
+    "accuracy": 94,
+    "sound": "rifle",
+    "magazine": "3.7 mm 50-round",
+    "modes": [
+      {
+        "id": "semi",
+        "label": "SEMI-AUTO",
+        "count": 1,
+        "penalty": 2
+      },
+      {
+        "id": "burst",
+        "label": "BURST",
+        "count": 2,
+        "penalty": 3
+      },
+      {
+        "id": "auto",
+        "label": "FULL-AUTO",
+        "count": 1,
+        "penalty": 4
+      }
+    ],
+    "launcher": true,
+    "caliber": "3.7 mm"
+  },
+  "shotgun": {
+    "kind": "gun",
+    "name": "Shotgun",
+    "symbol": ")",
+    "grams": 3000,
+    "volume": 2800,
+    "description": "A shotgun with a tube that holds individual shells.",
+    "melee": {
+      "damage": 35,
+      "recovery": 10
+    },
+    "family": "brass",
+    "carry": "slung",
+    "accuracy": 85,
+    "sound": "shotgun",
+    "tube": {
+      "rounds": 5,
+      "capacity": 6
+    },
+    "volley": {
+      "spacing": 0.025,
+      "damage": 2
+    },
+    "modes": [
+      {
+        "id": "semi",
+        "label": "SEMI-AUTO",
+        "count": 1,
+        "penalty": 16
+      },
+      {
+        "id": "pump",
+        "label": "PUMP",
+        "count": 1,
+        "penalty": 16,
+        "manual": true
+      }
+    ],
+    "casing": "Spent shell"
+  },
+  "plainRifle": {
+    "kind": "gun",
+    "name": "3.7 mm rifle",
+    "symbol": ")",
+    "grams": 2700,
+    "volume": 2100,
+    "description": "A lighter caseless rifle without a grenade launcher.",
+    "melee": {
+      "damage": 32,
+      "recovery": 9
+    },
+    "family": "caseless",
+    "carry": "slung",
+    "accuracy": 94,
+    "sound": "rifle",
+    "magazine": "3.7 mm 50-round",
+    "modes": [
+      {
+        "id": "semi",
+        "label": "SEMI-AUTO",
+        "count": 1,
+        "penalty": 2
+      },
+      {
+        "id": "burst",
+        "label": "BURST",
+        "count": 2,
+        "penalty": 3
+      },
+      {
+        "id": "auto",
+        "label": "FULL-AUTO",
+        "count": 1,
+        "penalty": 4
+      }
+    ],
+    "caliber": "3.7 mm"
+  },
+  "archaic": {
+    "kind": "gun",
+    "name": "Archaic rifle",
+    "symbol": ")",
+    "grams": 3800,
+    "volume": 2100,
+    "description": "A loud 7.62x39mm rifle. Full auto burns through readiness. No heat buildup.",
+    "melee": {
+      "damage": 42,
+      "recovery": 12
+    },
+    "family": "brass",
+    "carry": "slung",
+    "accuracy": 94,
+    "sound": "archaic",
+    "magazine": "7.62x39mm 30-round",
+    "modes": [
+      {
+        "id": "semi",
+        "label": "SEMI-AUTO",
+        "count": 1,
+        "penalty": 22,
+        "stress": 22
+      },
+      {
+        "id": "auto",
+        "label": "FULL-AUTO",
+        "count": 1,
+        "penalty": 38,
+        "stress": 38
+      }
+    ],
+    "caliber": "7.62x39mm",
+    "damage": 2,
+    "chamberFromMagazine": true,
+    "casing": "7.62x39mm casing"
+  },
+  "standard": {
+    "kind": "gun",
+    "name": "Standard",
+    "symbol": ")",
+    "grams": 700,
+    "volume": 650,
+    "description": "Standard issue 3.0 mm caseless pistol. Its 20-round magazine empties fast on automatic. Watch for cook-off.",
+    "melee": {
+      "damage": 21,
+      "recovery": 6
+    },
+    "family": "caseless",
+    "carry": "holstered",
+    "accuracy": 83,
+    "sound": "rifle",
+    "magazine": "3.0 mm 20-round",
+    "modes": [
+      {
+        "id": "semi",
+        "label": "SEMI-AUTO",
+        "count": 1,
+        "penalty": 2
+      },
+      {
+        "id": "auto",
+        "label": "FULL-AUTO",
+        "count": 1,
+        "penalty": 4
+      }
+    ],
+    "caliber": "3.0 mm",
+    "damage": 0.75,
+    "heat": 5,
+    "autoHeat": 6,
+    "chamberFromMagazine": true
+  },
+  "dirty": {
+    "kind": "gun",
+    "name": "Dirty Gun",
+    "symbol": ")",
+    "grams": 1150,
+    "volume": 850,
+    "description": "A six-shot .44 revolver. C toggles the cylinder. While open, U empties it and R adds one round.",
+    "melee": {
+      "damage": 26,
+      "recovery": 7
+    },
+    "family": "brass",
+    "carry": "holstered",
+    "caliber": ".44",
+    "accuracy": 82,
+    "sound": "rifle",
+    "damage": 1.5,
+    "breech": "Cylinder",
+    "modes": [
+      {
+        "id": "single",
+        "label": "SINGLE",
+        "count": 1,
+        "penalty": 14
+      }
+    ],
+    "capacity": 6,
+    "casing": ".44 casing"
+  },
+  "hunter": {
+    "kind": "gun",
+    "name": "Hunter",
+    "symbol": ")",
+    "grams": 2900,
+    "volume": 2600,
+    "description": "A side-by-side shotgun. C or U opens it and drops both shells, including live ones. R adds one shell. C closes it.",
+    "melee": {
+      "damage": 35,
+      "recovery": 10
+    },
+    "family": "brass",
+    "carry": "slung",
+    "accuracy": 85,
+    "sound": "shotgun",
+    "volley": {
+      "spacing": 0.025,
+      "damage": 2
+    },
+    "breech": "Barrels",
+    "modes": [
+      {
+        "id": "single",
+        "label": "SINGLE",
+        "count": 1,
+        "penalty": 18
+      }
+    ],
+    "capacity": 2,
+    "casing": "Spent shell"
+  },
+  "cell": {
+    "kind": "cell",
+    "name": "Pulse cell",
+    "symbol": "!",
+    "grams": 600,
+    "volume": 500,
+    "description": "A removable power supply for the pulse caster.",
+    "capacity": 6
+  },
+  "medkit": {
+    "kind": "medkit",
+    "name": "Medkit",
+    "symbol": "+",
+    "grams": 180,
+    "volume": 1900,
+    "description": "Keep on your body for treatment with M. R packs one loose supply from the same container. U removes the last supply.",
+    "limits": {
+      "Seal patch": 3,
+      "Nu-Flesh": 2,
+      "Re-Blood": 1,
+      "Stimpack": 2,
+      "Painkillers": 3
+    }
+  },
+  "3.0 mm 20-round": {
+    "kind": "magazine",
+    "name": "3.0 mm magazine",
+    "symbol": "!",
+    "grams": 180,
+    "volume": 200,
+    "description": "A 20-round magazine for the Standard.",
+    "caliber": "3.0 mm",
+    "capacity": 20,
+    "factorySealed": true
+  },
+  "7.62x39mm 30-round": {
+    "kind": "magazine",
+    "name": "7.62x39mm magazine",
+    "symbol": "!",
+    "grams": 180,
+    "volume": 400,
+    "description": "A 30-round magazine for the Archaic rifle.",
+    "caliber": "7.62x39mm",
+    "capacity": 30
+  },
+  ".44": {
+    "kind": "ammo",
+    "name": ".44 loose",
+    "symbol": "!",
+    "grams": 10,
+    "volume": 5,
+    "description": "Brass-jacketed .44 rounds for the Dirty Gun.",
+    "caliber": ".44",
+    "debugCount": 12
+  },
+  "3.0 mm": {
+    "kind": "ammo",
+    "name": "3.0 mm loose",
+    "symbol": "!",
+    "grams": 10,
+    "volume": 5,
+    "description": "Loose rounds for a 3.0 mm magazine.",
+    "caliber": "3.0 mm",
+    "debugCount": 20
+  },
+  "7.62x39mm": {
+    "kind": "ammo",
+    "name": "7.62x39mm loose",
+    "symbol": "!",
+    "grams": 10,
+    "volume": 5,
+    "description": "Loose rounds for a 7.62x39mm magazine.",
+    "caliber": "7.62x39mm",
+    "debugCount": 30
+  },
+  "3.7 mm 30-round": {
+    "kind": "magazine",
+    "name": "3.7 mm magazine",
+    "symbol": "!",
+    "grams": 180,
+    "volume": 350,
+    "description": "A detachable magazine for 3.7 mm rounds.",
+    "caliber": "3.7 mm",
+    "capacity": 30,
+    "factorySealed": true
+  },
+  "3.7 mm 50-round": {
+    "kind": "magazine",
+    "name": "3.7 mm magazine",
+    "symbol": "!",
+    "grams": 250,
+    "volume": 550,
+    "description": "A detachable magazine for 3.7 mm rounds.",
+    "caliber": "3.7 mm",
+    "capacity": 50,
+    "factorySealed": true
+  },
+  "3.7 mm": {
+    "kind": "ammo",
+    "name": "3.7 mm loose",
+    "symbol": "!",
+    "grams": 10,
+    "volume": 5,
+    "description": "Loose rounds for a rifle magazine.",
+    "caliber": "3.7 mm",
+    "debugCount": 30
+  },
+  "shells": {
+    "kind": "shells",
+    "name": "Shells",
+    "symbol": "!",
+    "grams": 40,
+    "volume": 50,
+    "description": "A handful of shotgun shells.",
+    "debugCount": 10
+  },
+  "grenade": {
+    "kind": "grenade",
+    "name": "Hand grenade",
+    "symbol": "G",
+    "grams": 400,
+    "volume": 350,
+    "description": "A hand-thrown device with a timed fuse."
+  },
+  "payload": {
+    "kind": "payload",
+    "name": "Rifle grenade",
+    "symbol": "O",
+    "grams": 400,
+    "volume": 350,
+    "description": "A payload for the rifle's launcher."
+  },
+  "patch": {
+    "kind": "patch",
+    "name": "Seal patch",
+    "symbol": "%",
+    "grams": 200,
+    "volume": 250,
+    "description": "A sealed dressing for treating a wound."
+  },
+  "Nu-Flesh": {
+    "kind": "medicine",
+    "name": "Nu-Flesh",
+    "symbol": "+",
+    "grams": 80,
+    "volume": 100,
+    "description": "Closes a wound after application. Tissue regrows over 90 seconds with mild soreness."
+  },
+  "Re-Blood": {
+    "kind": "medicine",
+    "name": "Re-Blood",
+    "symbol": "+",
+    "grams": 450,
+    "volume": 400,
+    "description": "An infusion that gradually restores lost blood. It does not close wounds."
+  },
+  "Painkillers": {
+    "kind": "medicine",
+    "name": "Painkillers",
+    "symbol": "+",
+    "grams": 80,
+    "volume": 100,
+    "description": "Suppresses pain temporarily. Repeated use can cause an overdose."
+  },
+  "Stimpack": {
+    "kind": "medicine",
+    "name": "Stimpack",
+    "symbol": "+",
+    "grams": 80,
+    "volume": 100,
+    "description": "Temporarily improves readiness and suppresses pain. Overuse can cause fatal cardiac overload."
+  },
+  "kevlar": {
+    "kind": "armor",
+    "name": "Kevlar",
+    "symbol": "[",
+    "grams": 3400,
+    "volume": 2700,
+    "description": "A vest and helmet. Protects the head, torso and stomach. Press / in inventory to wear.",
+    "plated": false,
+    "condition": 100
+  },
+  "plated": {
+    "kind": "armor",
+    "name": "Plates + Kevlar",
+    "symbol": "[",
+    "grams": 7200,
+    "volume": 3900,
+    "description": "A heavier vest and helmet with extra protection. Press / in inventory to wear.",
+    "plated": true,
+    "condition": 100
+  },
+  "battery": {
+    "kind": "cargo",
+    "name": "Relay battery",
+    "symbol": "B",
+    "grams": 7200,
+    "volume": 3700,
+    "description": "A heavy battery from the relay station."
+  },
+  "fieldKit": {
+    "kind": "cargo",
+    "name": "Field kit",
+    "symbol": "K",
+    "grams": 2500,
+    "volume": 6000,
+    "description": "A bundle of field supplies."
+  },
+  "rentMoney": {
+    "kind": "cargo",
+    "name": "Rent Money",
+    "symbol": "$",
+    "grams": 50,
+    "volume": 50,
+    "description": "Three months of back rent. Carry it to the west street exit."
+  },
+  "recorder": {
+    "kind": "cargo",
+    "name": "Flight recorder",
+    "symbol": "B",
+    "grams": 1800,
+    "volume": 1200,
+    "description": "The ship’s sealed record of its last voyage."
+  },
+  ".44 casing": {
+    "kind": "casing",
+    "name": ".44 casing",
+    "symbol": ",",
+    "grams": 5,
+    "volume": 5,
+    "description": "A spent case. It cannot be reloaded."
+  },
+  "7.62x39mm casing": {
+    "kind": "casing",
+    "name": "7.62x39mm casing",
+    "symbol": ",",
+    "grams": 5,
+    "volume": 5,
+    "description": "A spent case. It cannot be reloaded."
+  },
+  "Spent shell": {
+    "kind": "casing",
+    "name": "Spent shell",
+    "symbol": ",",
+    "grams": 5,
+    "volume": 5,
+    "description": "A spent case. It cannot be reloaded."
+  }
+}

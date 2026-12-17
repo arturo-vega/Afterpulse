@@ -6,9 +6,10 @@ import {
   type Supply,
   cell,
   patch,
+  supply,
   type Armor,
   type Weapon,
-} from "./Item.ts";
+} from "../game/items/Item.ts";
 
 const packedFraction = 0.6;
 
@@ -64,13 +65,7 @@ export class Inventory {
     this.body.add(patch());
     this.body.add(patch());
 
-    this.pack.add({
-      kind: "cargo",
-      name: "Field kit",
-      symbol: "K",
-      grams: 2500,
-      volume: 6000,
-    });
+    this.pack.add(supply("fieldKit"));
   }
 
   // apply the carrying discount without changing an item's actual mass.

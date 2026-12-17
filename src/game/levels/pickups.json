@@ -1,0 +1,52 @@
+{
+  "relay": [
+    { "x": 8, "y": 14, "id": "caster" },
+    { "x": 7, "y": 14, "id": "shotgun" },
+    { "x": 7, "y": 15, "id": "shells", "count": 10 },
+    { "x": 8, "y": 13, "id": "grenade" },
+    { "x": 8, "y": 15, "id": "grenade" },
+    { "x": 9, "y": 13, "id": "payload" },
+    { "x": 9, "y": 15, "id": "payload" },
+    { "x": 55, "y": 30, "id": "grenade" },
+    { "x": 72, "y": 40, "id": "payload" },
+    { "x": 40, "y": 34, "id": "shells", "count": 8 },
+    { "x": 9, "y": 14, "id": "rifle" },
+    { "x": 10, "y": 14, "id": "3.7 mm 50-round" },
+    { "x": 10, "y": 12, "id": "cell" },
+    { "x": 11, "y": 12, "id": "archaic" },
+    { "x": 12, "y": 12, "id": "7.62x39mm 30-round" },
+    { "x": 10, "y": 15, "id": "Nu-Flesh" },
+    { "x": 10, "y": 15, "id": "Re-Blood" },
+    { "x": 10, "y": 15, "id": "Painkillers" },
+    { "x": 10, "y": 15, "id": "Stimpack" },
+    { "x": 33, "y": 12, "id": "Nu-Flesh" },
+    { "x": 33, "y": 12, "id": "Re-Blood" },
+    { "x": 33, "y": 12, "id": "Painkillers" },
+    { "x": 33, "y": 12, "id": "Stimpack" },
+    { "x": 47, "y": 23, "id": "Nu-Flesh" },
+    { "x": 47, "y": 23, "id": "Re-Blood" },
+    { "x": 47, "y": 23, "id": "Painkillers" },
+    { "x": 47, "y": 23, "id": "Stimpack" },
+    { "x": 11, "y": 13, "id": "kevlar" },
+    { "x": 11, "y": 15, "id": "plated" },
+    { "x": 22, "y": 18, "id": "patch" },
+    { "x": 36, "y": 10, "id": "cell" },
+    { "x": 12, "y": 14, "id": "battery" }
+  ],
+  "rent": [
+    { "x": 14, "y": 28, "id": "shotgun" },
+    { "x": 15, "y": 28, "id": "shells", "count": 12 },
+    { "x": 51, "y": 25, "id": "patch" },
+    { "x": 86, "y": 29, "id": "shells", "count": 8 },
+    { "x": 86, "y": 30, "id": "patch" }
+  ],
+  "club": [
+    { "x": 12, "y": 24, "id": "rifle" },
+    { "x": 13, "y": 24, "id": "grenade" },
+    { "x": 12, "y": 25, "id": "Nu-Flesh" },
+    { "x": 12, "y": 25, "id": "Re-Blood" },
+    { "x": 12, "y": 25, "id": "Painkillers" },
+    { "x": 12, "y": 25, "id": "Stimpack" }
+  ],
+  "ship": []
+}

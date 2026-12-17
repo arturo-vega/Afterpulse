@@ -1,4 +1,4 @@
-import { loadouts } from "../game/Loadouts.ts";
+import { loadouts } from "../game/levels/Loadouts.ts";
 import { SystemView } from "./SystemView.ts";
 import { MedicalView } from "./MedicalView.ts";
 import { halfWidth, halfHeight } from "../world/Viewport.ts";

@@ -1,5 +1,5 @@
-import { Width, Height, type RelayHall } from "./RelayHall.ts";
-import type { ObjectId } from "./Objects.ts";
+import { Width, Height, type RelayHall } from "../../world/RelayHall.ts";
+import type { ObjectId } from "../../world/Objects.ts";
 
 const furnishings: [string, ObjectId, ObjectId][] = [
   ["Boarding airlock", "K", "T"],

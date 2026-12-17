@@ -1,5 +1,5 @@
-import { medications, type Medication } from "../inventory/Item.ts";
-import type { Player } from "./Player.ts";
+import { medications, type Medication } from "./items/Item.ts";
+import type { Player } from "./entities/Player.ts";
 
 type Treatment = Medication | "Seal Patch" | "Bandage";
 

@@ -1,4 +1,3 @@
-import { limits } from "../inventory/Item.ts";
 import type { Game } from "../game/Game.ts";
 import {
   Drawing,
@@ -112,15 +111,20 @@ export class MedicalView extends Drawing {
 
       const stock = kits.flatMap((k) => k.contents);
 
-      Object.entries(limits).forEach(([name, max], i) => {
+      const limits = new Map<string, number>();
+
+      for (const kit of kits) {
+        for (const [name, limit] of Object.entries(kit.limits))
+          limits.set(name, (limits.get(name) ?? 0) + limit);
+      }
+
+      Array.from(limits).forEach(([name, max], i) => {
         const x = 468 + Math.floor(i / 3) * 218,
           y = 387 + (i % 3) * 32;
         this.line(name.toUpperCase(), x, y);
 
         this.line(
-          stock.filter((s) => s.name === name).length +
-            " / " +
-            max * kits.length,
+          stock.filter((s) => s.name === name).length + " / " + max,
           x + 115,
           y,
           Bright,

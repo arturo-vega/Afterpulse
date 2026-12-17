@@ -1,6 +1,10 @@
-import type { Item } from "./Item.ts";
+import type { Item } from "../game/items/Item.ts";
 import type { Play } from "../audio/Effects.ts";
-import { manageAmmo, type Overflow, type SeatingLog } from "./Ammo.ts";
+import {
+  manageAmmo,
+  type Overflow,
+  type SeatingLog,
+} from "../game/items/Ammo.ts";
 import type { Inventory } from "./Inventory.ts";
 import type { Point } from "../world/geometry.ts";
 

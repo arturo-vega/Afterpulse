@@ -1,12 +1,6 @@
-import type { Play } from "../audio/Effects.ts";
-import type { Container } from "./Container.ts";
-import {
-  limits,
-  looseAmmo,
-  type Item,
-  type Magazine,
-  type Weapon,
-} from "./Item.ts";
+import type { Play } from "../../audio/Effects.ts";
+import type { Container } from "../../inventory/Container.ts";
+import { looseAmmo, type Item, type Magazine, type Weapon } from "./Item.ts";
 
 export type SeatingLog = (message: string) => void;
 export type Overflow = (item: Magazine) => void;
@@ -44,7 +38,8 @@ export function manageAmmo(
     const item = storage.items
       .filter((i) => i.kind === "medicine" || i.kind === "patch")
       .find(
-        (i) => kit.filter((k) => k.name === i.name).length < limits[i.name],
+        (i) =>
+          kit.filter((k) => k.name === i.name).length < selected.limits[i.name],
       );
 
     if (!item) return "No matching supplies or slots full.";
@@ -77,8 +72,7 @@ export function manageAmmo(
 
   // only a successful manual change breaks the factory seal.
   if (selected.rounds !== before) {
-    if (selected.caliber === "3.7 mm" || selected.caliber === "3.0 mm")
-      selected.unauthorized = true;
+    if (selected.factorySealed) selected.unauthorized = true;
 
     sound?.(unload ? "roundOut" : "roundIn");
   }

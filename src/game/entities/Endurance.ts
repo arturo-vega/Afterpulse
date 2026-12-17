@@ -12,6 +12,7 @@ export class Endurance {
   private reserve = 1;
   private strideTicks = 0;
   private sprinting = false;
+  private sprintTicks = 0;
   private active = false;
   private balance = 1;
   private painTicks = 0;
@@ -59,6 +60,8 @@ export class Endurance {
 
   // update fatigue and balance even when the actor is standing still.
   step(player: Player) {
+    const wasCollapsed = this.collapsed;
+
     if (player.health.effectivePain < 60) this.painTicks = 0;
     else if (this.painTicks) this.painTicks--;
 
@@ -87,6 +90,16 @@ export class Endurance {
 
     this.updateReserve(capacity, supply - demand, player.pulse);
     this.strideTicks = this.moving ? this.strideTicks - 1 : 0;
+
+    // test only on impact with the ground or after five uninterrupted seconds.
+    if (!wasCollapsed && this.collapsed) player.health.breakBandages(0.04);
+
+    this.sprintTicks = this.pace === "SPRINTING" ? this.sprintTicks + 1 : 0;
+
+    if (this.sprintTicks >= 5 * ticksPerSecond) {
+      this.sprintTicks = 0;
+      player.health.breakBandages(0.01);
+    }
   }
 
   private updateReserve(capacity: number, surplus: number, pulse: number) {

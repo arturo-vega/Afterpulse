@@ -1,4 +1,4 @@
-import { relayLayout } from "./Layouts.ts";
+import { relayLayout } from "../game/levels/Layouts.ts";
 import { WorldObject, type ObjectId } from "./Objects.ts";
 import { type Point } from "./geometry.ts";
 import { tile, type Tile, type Glyph } from "./Tile.ts";

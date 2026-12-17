@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Human } from "../src/game/Human.ts";
-import { Sentry } from "../src/game/Sentry.ts";
-import { Weapon } from "../src/game/Weapon.ts";
-import { Zombie } from "../src/game/Zombie.ts";
-import { brassKnuckles, weapons } from "../src/game/weaponCatalog.ts";
+import { Human } from "../src/game/entities/Human.ts";
+import { Sentry } from "../src/game/entities/Sentry.ts";
+import { Weapon } from "../src/game/items/Weapon.ts";
+import { Zombie } from "../src/game/entities/Zombie.ts";
+import { brassKnuckles, weapons } from "../src/game/items/weaponCatalog.ts";
 import { Keyboard } from "../src/input/Keyboard.ts";
 
 // isolate a single adjacent actor on open floor.

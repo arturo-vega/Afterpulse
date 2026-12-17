@@ -1,23 +1,22 @@
-import { manageAmmo } from "../inventory/Ammo.ts";
+import { manageAmmo } from "./items/Ammo.ts";
 import { Container } from "../inventory/Container.ts";
-import { descriptions } from "../inventory/descriptions.ts";
 import { direction } from "../input/bindings.ts";
 import { shotDirection } from "./Aim.ts";
-import { panelPhase } from "../world/Layouts.ts";
+import { panelPhase } from "./levels/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
-import { Zombie } from "./Zombie.ts";
-import type { RentDue } from "./RentDue.ts";
-import { Human } from "./Human.ts";
-import { maps, type LevelId } from "./Levels.ts";
+import { Zombie } from "./entities/Zombie.ts";
+import type { RentDue } from "./levels/RentDue.ts";
+import { Human } from "./entities/Human.ts";
+import { maps, placePickups, type LevelId } from "./levels/Levels.ts";
 import { leaveTrail, gore, splatter } from "../world/Fluids.ts";
 import { SystemMenu } from "./SystemMenu.ts";
-import { Weapon } from "./Weapon.ts";
-import { brassKnuckles, weapons } from "./weaponCatalog.ts";
+import { Weapon } from "./items/Weapon.ts";
+import { brassKnuckles, weapons } from "./items/weaponCatalog.ts";
 import type { Play } from "../audio/Effects.ts";
 import { MedicalMenu } from "./MedicalMenu.ts";
 import { Explosions } from "./Explosions.ts";
 import { Visibility } from "../world/Visibility.ts";
-import { ProjectileFlight } from "./ProjectileFlight.ts";
+import { ProjectileFlight } from "./entities/ProjectileFlight.ts";
 import { InventoryMenu } from "../inventory/InventoryMenu.ts";
 import {
   rifleMagazine,
@@ -25,13 +24,13 @@ import {
   shells,
   type Magazine,
   type Item,
-} from "../inventory/Item.ts";
-import { Pulse } from "./Pulse.ts";
+} from "./items/Item.ts";
+import { Pulse } from "./entities/Pulse.ts";
 import { Targeting } from "./Targeting.ts";
 import { same, type Point } from "../world/geometry.ts";
 import { RelayHall } from "../world/RelayHall.ts";
-import { Player } from "./Player.ts";
-import { Sentry, type IncomingShot } from "./Sentry.ts";
+import { Player } from "./entities/Player.ts";
+import { Sentry, type IncomingShot } from "./entities/Sentry.ts";
 
 // coordinate one run, from level setup through extraction or death.
 export class Game {
@@ -148,6 +147,7 @@ export class Game {
     this.acoustics = new Acoustics(this.hall);
 
     maps[level].populate(this);
+    placePickups(this);
     this.refreshSight();
   }
 
@@ -224,10 +224,6 @@ export class Game {
       this.refreshSight();
       return;
     }
-
-    if (sprint) this.log(this.player.health.breakBandages(0.08));
-    else if (this.inventory.grams >= 16000)
-      this.log(this.player.health.breakBandages(0.015));
 
     this.player.position = p;
     this.rent?.enter(this);
@@ -364,7 +360,7 @@ export class Game {
     if (drops.length)
       return (
         this.pileSummary(p) ??
-        drops[0].item.name + ". " + (descriptions[drops[0].item.name] ?? "")
+        drops[0].item.name + ". " + (drops[0].item.description ?? "")
       );
 
     if (this.inventory.atPack(p)) return "A rucksack lies here.";

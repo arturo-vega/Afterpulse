@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Human } from "../src/game/Human.ts";
-import { Zombie } from "../src/game/Zombie.ts";
-import { Pulse } from "../src/game/Pulse.ts";
+import { Human } from "../src/game/entities/Human.ts";
+import { Zombie } from "../src/game/entities/Zombie.ts";
+import { Pulse } from "../src/game/entities/Pulse.ts";
 
 // keep the guard still and the first round centered.
 function scene(t, shotgun = false) {

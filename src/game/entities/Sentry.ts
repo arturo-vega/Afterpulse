@@ -1,10 +1,10 @@
-import { splatter } from "../world/Fluids.ts";
-import { Container } from "../inventory/Container.ts";
-import { Weapon } from "./Weapon.ts";
-import { enemyRifle, weapons } from "./weaponCatalog.ts";
-import type { Fluid } from "../world/Fluids.ts";
-import { distance, ray, type Point } from "../world/geometry.ts";
-import type { Game } from "./Game.ts";
+import { splatter } from "../../world/Fluids.ts";
+import { Container } from "../../inventory/Container.ts";
+import { Weapon } from "../items/Weapon.ts";
+import { enemyRifle, weapons } from "../items/weaponCatalog.ts";
+import type { Fluid } from "../../world/Fluids.ts";
+import { distance, ray, type Point } from "../../world/geometry.ts";
+import type { Game } from "../Game.ts";
 
 // move toward the player and attack when there is a clear line of sight.
 export class Sentry {

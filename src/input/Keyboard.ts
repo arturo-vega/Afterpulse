@@ -1,7 +1,7 @@
-import { deploy, loadouts } from "../game/Loadouts.ts";
+import { deploy, loadouts } from "../game/levels/Loadouts.ts";
 import type { Play } from "../audio/Effects.ts";
 import { Game } from "../game/Game.ts";
-import type { LevelId } from "../game/Levels.ts";
+import type { LevelId } from "../game/levels/Levels.ts";
 
 import { command, direction } from "./bindings.ts";
 

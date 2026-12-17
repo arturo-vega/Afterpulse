@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { RelayHall } from "../src/world/RelayHall.ts";
-import { starshipLayout } from "../src/world/Starship.ts";
+import { starshipLayout } from "../src/game/levels/Starship.ts";
 import { Game } from "../src/game/Game.ts";
 
 test("generated decks stay connected, enclosed, and varied", () => {

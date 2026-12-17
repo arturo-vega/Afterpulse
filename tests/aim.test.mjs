@@ -1,9 +1,9 @@
-import { Pulse } from "../src/game/Pulse.ts";
+import { Pulse } from "../src/game/entities/Pulse.ts";
 import { shotDirection, actorRadius } from "../src/game/Aim.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Sentry } from "../src/game/Sentry.ts";
+import { Sentry } from "../src/game/entities/Sentry.ts";
 import { Hud } from "../src/render/Hud.ts";
 import { InventoryView } from "../src/render/InventoryView.ts";
 

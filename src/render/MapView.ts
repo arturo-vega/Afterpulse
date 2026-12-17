@@ -1,5 +1,5 @@
 import { drawTileArt } from "./TileArt.ts";
-import { panelPhase } from "../world/Layouts.ts";
+import { panelPhase } from "../game/levels/Layouts.ts";
 import { fluids, type Stains } from "../world/Fluids.ts";
 import type { Tile } from "../world/Tile.ts";
 import type { Fuse } from "../game/Explosions.ts";
@@ -7,7 +7,7 @@ import { inView, halfWidth, halfHeight } from "../world/Viewport.ts";
 import { font } from "./font.ts";
 import type { Game } from "../game/Game.ts";
 
-import { Pulse } from "../game/Pulse.ts";
+import { Pulse } from "../game/entities/Pulse.ts";
 import { same, type Point } from "../world/geometry.ts";
 import { Drawing, Black, Bright, Gold, Cyan, Green, Red } from "./Drawing.ts";
 

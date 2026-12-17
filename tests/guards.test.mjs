@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Human, spotChance } from "../src/game/Human.ts";
+import { Human, spotChance } from "../src/game/entities/Human.ts";
 import { distance } from "../src/world/geometry.ts";
 
 function scene(x, y = 14, hostile = true) {

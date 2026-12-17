@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { manageAmmo } from "../src/inventory/Ammo.ts";
-import { deploy } from "../src/game/Loadouts.ts";
+import { manageAmmo } from "../src/game/items/Ammo.ts";
+import { deploy } from "../src/game/levels/Loadouts.ts";
 import { Hud } from "../src/render/Hud.ts";
 
 test("sidebar groups held gear and shows blood loss only while wounded", () => {

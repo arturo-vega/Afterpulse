@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { lampVolume, Soundscape } from "../src/audio/Soundscape.ts";
 import { synthesize } from "../src/audio/Effects.ts";
-import { grenade, shells } from "../src/inventory/Item.ts";
+import { grenade, shells } from "../src/game/items/Item.ts";
 
 function listen() {
   const cues = [];

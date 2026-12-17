@@ -1,7 +1,7 @@
 import { Human } from "./Human.ts";
-import type { Game } from "./Game.ts";
-import type { Weapon } from "./Weapon.ts";
-import { distance, type Point } from "../world/geometry.ts";
+import type { Game } from "../Game.ts";
+import type { Weapon } from "../items/Weapon.ts";
+import { distance, type Point } from "../../world/geometry.ts";
 
 // pursue the player with inherited equipment and a separate damage limit.
 export class Zombie extends Human {

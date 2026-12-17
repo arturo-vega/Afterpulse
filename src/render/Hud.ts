@@ -1,5 +1,5 @@
 import { levels } from "../world/Visibility.ts";
-import { kg } from "../inventory/Item.ts";
+import { kg } from "../game/items/Item.ts";
 import type { Game } from "../game/Game.ts";
 import { same } from "../world/geometry.ts";
 import {

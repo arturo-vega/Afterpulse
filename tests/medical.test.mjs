@@ -1,5 +1,5 @@
-import { medicine } from "../src/inventory/Item.ts";
-import { Human } from "../src/game/Human.ts";
+import { medicine } from "../src/game/items/Item.ts";
+import { Human } from "../src/game/entities/Human.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
@@ -118,18 +118,25 @@ test("medical menu treats one selected wound while time continues", () => {
   assert.equal(game.medical.open, false);
 });
 
-test("sprinting and impacts can break bandages and a hit interrupts care", (t) => {
+test("only sustained sprinting risks a bandage and a hit interrupts care", (t) => {
   const { game, player, health, parts, step } = setup();
   t.mock.method(Math, "random", () => 0);
   health.hit(50, parts[0]);
   game.action("KeyB");
   step(20);
-  game.move(1, 0, true);
+  const run = (ticks) => {
+    for (let i = 0; i < ticks; i++) {
+      if (!player.endurance.moving) player.endurance.stride(true, 1);
+      step(1);
+    }
+  };
 
+  run(99);
+  assert.equal(player.wound, 0);
+
+  run(1);
   assert.equal(player.wound, 50);
 
-  game.action("KeyB");
-  step(20);
   health.hit(20, parts[3]);
 
   assert.equal(player.wound, 70);
@@ -550,4 +557,64 @@ test("Nu-Flesh does not repair later injuries to the same part", () => {
 
   assert.equal(health.injury, 12);
   assert.equal(part.status, "SEALED");
+});
+
+test("heavy walking and interrupted sprints leave bandages intact", (t) => {
+  const { game, player, health, parts, step } = setup();
+  t.mock.method(Math, "random", () => 0);
+  health.hit(5, parts[2], 0);
+  game.action("KeyB");
+  step(20);
+  player.inventory.packGrams = 18000;
+
+  for (let i = 0; i < 30; i++) {
+    game.move(i % 2 ? -1 : 1, 0, i % 2 === 0);
+    step(12);
+  }
+
+  assert.equal(player.wound, 0);
+  assert.ok(parts[2].bandage);
+});
+
+test("a new injury bleeds separately and a gunshot can dislodge only one dressing", (t) => {
+  const { health, parts } = setup();
+  let roll = 0.03;
+  t.mock.method(Math, "random", () => roll);
+
+  for (const part of parts.slice(0, 2)) {
+    health.hit(20, part, 0);
+    part.bandage = true;
+  }
+
+  health.hit(3, parts[0], 0);
+  assert.equal(health.bleeding, 3);
+
+  const hit = health.gunshot("rifle", undefined, parts[0]);
+  assert.equal(health.bleeding, 3 + hit.rate);
+  assert.ok(parts[0].bandage);
+
+  roll = 0;
+  health.gunshot("rifle", undefined, parts[2]);
+
+  assert.equal(parts.filter((part) => part.bandage).length, 1);
+  assert.equal(parts[0].bleeding, 23 + hit.rate);
+});
+
+test("falling checks bandages once and staying down does not keep breaking them", (t) => {
+  const { player, health, parts, step } = setup();
+  t.mock.method(Math, "random", () => 0);
+
+  for (const part of parts.slice(0, 2)) {
+    health.hit(5, part, 0);
+    part.bandage = true;
+  }
+
+  player.blood = 2900;
+  step(1);
+
+  assert.ok(player.endurance.collapsed);
+  assert.equal(player.wound, 5);
+
+  step(60);
+  assert.equal(player.wound, 5);
 });

@@ -1,4 +1,4 @@
-import { weight, type Item } from "./Item.ts";
+import { weight, type Item } from "../game/items/Item.ts";
 
 // store items within both the total volume and individual size limits.
 export class Container {

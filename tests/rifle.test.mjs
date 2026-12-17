@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { Container } from "../src/inventory/Container.ts";
-import { fit, manageAmmo } from "../src/inventory/Ammo.ts";
-import { looseAmmo, rifleMagazine } from "../src/inventory/Item.ts";
+import { fit, manageAmmo } from "../src/game/items/Ammo.ts";
+import { looseAmmo, rifleMagazine } from "../src/game/items/Item.ts";
 
 function start() {
   const g = new Game(undefined, "relay");
@@ -864,7 +864,7 @@ test("heat is probabilistic and cools while the rifle is dropped", (t) => {
 });
 
 test("held auto stays on the defeated sentry’s tile while burst releases aim", async (t) => {
-  const { Sentry } = await import("../src/game/Sentry.ts");
+  const { Sentry } = await import("../src/game/entities/Sentry.ts");
   t.mock.method(Math, "random", () => 0);
 
   for (const auto of [true, false]) {
@@ -890,8 +890,8 @@ test("held auto stays on the defeated sentry’s tile while burst releases aim",
 });
 
 test("held auto spends rounds on an empty tile after the last target dies", async (t) => {
-  const { Sentry } = await import("../src/game/Sentry.ts");
-  const { Human } = await import("../src/game/Human.ts");
+  const { Sentry } = await import("../src/game/entities/Sentry.ts");
+  const { Human } = await import("../src/game/entities/Human.ts");
   t.mock.method(Math, "random", () => 0);
 
   for (const human of [false, true]) {

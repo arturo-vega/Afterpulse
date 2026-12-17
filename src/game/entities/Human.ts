@@ -1,11 +1,11 @@
-import { Weapon } from "./Weapon.ts";
-import { enemyRifle, weapons } from "./weaponCatalog.ts";
+import { Weapon } from "../items/Weapon.ts";
+import { enemyRifle, weapons } from "../items/weaponCatalog.ts";
 import { Player } from "./Player.ts";
-import type { Game } from "./Game.ts";
-import type { RelayHall } from "../world/RelayHall.ts";
-import { inView } from "../world/Viewport.ts";
-import { distance, same, type Point } from "../world/geometry.ts";
-import { leaveTrail } from "../world/Fluids.ts";
+import type { Game } from "../Game.ts";
+import type { RelayHall } from "../../world/RelayHall.ts";
+import { inView } from "../../world/Viewport.ts";
+import { distance, same, type Point } from "../../world/geometry.ts";
+import { leaveTrail } from "../../world/Fluids.ts";
 
 const directions = [
   [1, 0],
@@ -279,8 +279,6 @@ export class Human extends Player {
   }
 
   private walk(game: Game, next: Point, sprint: boolean) {
-    if (sprint) this.health.breakBandages(0.08);
-
     this.endurance.stride(sprint, this.inventory.loadFactor);
 
     if (game.hall.at(next).blocked) return;

@@ -1,23 +1,10 @@
 import definitions from "./loadouts.json" with { type: "json" };
-import type { Container } from "../inventory/Container.ts";
-import { Inventory } from "../inventory/Inventory.ts";
-import {
-  armor,
-  cell,
-  grenade,
-  looseAmmo,
-  magazine,
-  rifleMagazine,
-  medications,
-  medicine,
-  medkit,
-  patch,
-  shells,
-  type Item,
-  type Magazine,
-} from "../inventory/Item.ts";
-import { Weapon } from "./Weapon.ts";
-import { weapons, type WeaponDefinition } from "./weaponCatalog.ts";
+import type { Container } from "../../inventory/Container.ts";
+import { Inventory } from "../../inventory/Inventory.ts";
+import { loadedMagazine, supply, type Item } from "../items/Item.ts";
+import { definition } from "../items/catalog.ts";
+import { Weapon } from "../items/Weapon.ts";
+import { weapons, type WeaponDefinition } from "../items/weaponCatalog.ts";
 
 interface Gear {
   weapons: { id: string; magazine?: string }[];
@@ -25,30 +12,6 @@ interface Gear {
   armor: string;
   rucksack: boolean;
 }
-
-// fitted and loose magazines share the same capacity and ammunition factories.
-const magazines = new Map<string, () => Magazine>([
-  ["3.7 mm 30-round", () => rifleMagazine(30)],
-  ["3.7 mm 50-round", () => rifleMagazine(50)],
-  ["3.0 mm 20-round", () => magazine("3.0 mm")],
-  ["7.62x39mm 30-round", () => magazine("7.62x39mm")],
-  ["cell", cell],
-]);
-
-const supplies = new Map<string, () => Item>([
-  ...magazines,
-  ["shells", () => shells(1)],
-  [".44", () => looseAmmo(1, ".44")],
-  ["3.7 mm", () => looseAmmo(1, "3.7 mm")],
-  ["3.0 mm", () => looseAmmo(1, "3.0 mm")],
-  ["7.62x39mm", () => looseAmmo(1, "7.62x39mm")],
-  ["medkit", medkit],
-  ["patch", patch],
-  ["grenade", grenade],
-  ["payload", () => grenade(true)],
-]);
-
-for (const name of medications) supplies.set(name, () => medicine(name));
 
 // choose the magazine before the weapon chambers its first round.
 function weaponFor(entry: Gear["weapons"][number]): WeaponDefinition {
@@ -58,17 +21,15 @@ function weaponFor(entry: Gear["weapons"][number]): WeaponDefinition {
   if ("spares" in entry)
     throw new Error(`List extra magazines for ${id} in items`);
 
-  const definition: WeaponDefinition = weapons[id as keyof typeof weapons];
+  const definition = weapons[id];
   if (magazine === undefined) return definition;
 
-  const create = magazines.get(magazine);
+  const create = () => loadedMagazine(magazine);
   const standard = definition.magazine?.();
-  const chosen = create?.();
+  const chosen = create();
 
   if (
-    !create ||
     !standard ||
-    !chosen ||
     standard.kind !== chosen.kind ||
     standard.caliber !== chosen.caliber
   )
@@ -85,7 +46,11 @@ function store(storage: Container, create: () => Item, count: number) {
     const item = create();
     let quantity = 1;
 
-    if (item.kind === "ammo" || item.kind === "shells") {
+    if (
+      item.kind === "ammo" ||
+      item.kind === "shells" ||
+      item.kind === "casing"
+    ) {
       const room = Math.min(storage.maxItem, storage.capacity - storage.volume);
       quantity = Math.min(count - stored, Math.floor(room / item.volume));
       if (!quantity) break;
@@ -147,17 +112,11 @@ function equip(inv: Inventory, gear: Gear, warn?: (message: string) => void) {
     if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 1)
       throw new Error(`Invalid quantity for ${id}`);
 
-    const create = supplies.get(id);
-    if (!create) throw new Error(`Unknown item ${id}`);
-
-    add(create, count);
+    add(() => supply(id), count);
   }
 
   if (gear.armor !== "none") {
-    if (gear.armor !== "plated" && gear.armor !== "kevlar")
-      throw new Error(`Unknown armor ${gear.armor}`);
-
-    inv.armor = armor(gear.armor === "plated");
+    inv.armor = { ...definition(gear.armor, "armor") };
     lines.push(inv.armor.name + " + helmet");
   }
 

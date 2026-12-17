@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Health } from "../src/game/Health.ts";
-import { armor, looseAmmo, rifleMagazine } from "../src/inventory/Item.ts";
+import { Health } from "../src/game/entities/Health.ts";
+import { armor, looseAmmo, rifleMagazine } from "../src/game/items/Item.ts";
 import { synthesize } from "../src/audio/Effects.ts";
 
 test("armor retains wear and weight across pack-first removal and re-equipping", () => {
@@ -144,8 +144,8 @@ test("pack out of reach cannot receive loot", () => {
 });
 
 test("guard and robot drops retain the fired weapon and use player storage after pickup", async (t) => {
-  const { Human } = await import("../src/game/Human.ts");
-  const { Sentry } = await import("../src/game/Sentry.ts");
+  const { Human } = await import("../src/game/entities/Human.ts");
+  const { Sentry } = await import("../src/game/entities/Sentry.ts");
 
   for (const roll of [0.1, 0.9]) {
     const g = new Game(undefined, "relay");
@@ -198,7 +198,7 @@ test("guard and robot drops retain the fired weapon and use player storage after
 });
 
 test("unfired enemy rifles drop full in either magazine size", async (t) => {
-  const { Sentry } = await import("../src/game/Sentry.ts");
+  const { Sentry } = await import("../src/game/entities/Sentry.ts");
   const game = new Game();
   let roll = 0;
 
@@ -221,7 +221,7 @@ test("unfired enemy rifles drop full in either magazine size", async (t) => {
 });
 
 test("fired rifle drops vary without refilling depleted magazines", async (t) => {
-  const { Sentry } = await import("../src/game/Sentry.ts");
+  const { Sentry } = await import("../src/game/entities/Sentry.ts");
   const game = new Game();
   let roll = 0.5;
 

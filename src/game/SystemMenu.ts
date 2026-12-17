@@ -1,6 +1,6 @@
 import { direction } from "../input/bindings.ts";
 import type { Game } from "./Game.ts";
-import type { LevelId } from "./Levels.ts";
+import type { LevelId } from "./levels/Levels.ts";
 import { DebugMenu } from "./DebugMenu.ts";
 
 // track the pause menu, its subpages, and the requested restart level.

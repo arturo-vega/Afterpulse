@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { Keyboard } from "../src/input/Keyboard.ts";
-import { Human } from "../src/game/Human.ts";
+import { Human } from "../src/game/entities/Human.ts";
 import { Acoustics } from "../src/world/Acoustics.ts";
 import { RelayHall } from "../src/world/RelayHall.ts";
 import { distance } from "../src/world/geometry.ts";

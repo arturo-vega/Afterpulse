@@ -1,4 +1,4 @@
-import { panelPhase } from "./Layouts.ts";
+import { panelPhase } from "../game/levels/Layouts.ts";
 import type { Stains } from "./Fluids.ts";
 import { distance, same, type Point } from "./geometry.ts";
 import { Height, Width, type RelayHall } from "./RelayHall.ts";

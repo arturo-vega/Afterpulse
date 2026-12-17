@@ -1,5 +1,5 @@
-import type { Armor, Medication } from "../inventory/Item.ts";
-import type { Inventory } from "../inventory/Inventory.ts";
+import type { Armor, Medication } from "../items/Item.ts";
+import type { Inventory } from "../../inventory/Inventory.ts";
 
 const analgesic = { duration: 900, onset: 100, fade: 240 };
 const stim = { duration: 600, onset: 60, fade: 160 };
@@ -27,20 +27,29 @@ function strength(doses: number[], profile: typeof stim) {
 class BodyPart {
   name: string;
   rate = 0;
-  bandage = false;
   sealed = 0;
+  private covered = 0;
+
+  get bandage() {
+    return this.covered > 0;
+  }
+
+  // a later wound on the same limb can bleed without reopening the first.
+  set bandage(applied: boolean) {
+    this.covered = applied ? this.rate : 0;
+  }
 
   constructor(name: string) {
     this.name = name;
   }
 
   get bleeding() {
-    return this.bandage ? 0 : this.rate;
+    return this.rate - this.covered;
   }
 
   get status() {
+    if (this.bleeding) return "BLEEDING  -" + this.bleeding + " ML/S";
     if (this.bandage) return "BANDAGED";
-    if (this.rate) return "BLEEDING  -" + this.rate + " ML/S";
     return this.sealed ? "SEALED" : "HEALTHY";
   }
 }
@@ -61,6 +70,7 @@ export class Health {
   flinchTicks = 0;
   private flinchCooldown = 0;
   private pendingFlinch = false;
+  private bandageBroke = false;
 
   private hurt(amount: number) {
     this.pain = Math.min(100, this.pain + amount);
@@ -184,6 +194,9 @@ export class Health {
     part = this.randomPart(),
     damage = 1,
   ) {
+    // spread the same risk across the five pellets of a shotgun blast.
+    this.breakBandages(source === "pellet" ? 0.004 : 0.02);
+
     const glancing = Math.random() < 0.24;
 
     const location =
@@ -221,7 +234,6 @@ export class Health {
 
       if (roll < catchChance) {
         this.care = undefined;
-        this.breakBandages(0.15);
         this.hurt(glancing ? 4 : 10);
 
         return { part, rate: 0, outcome: "armor stopped" };
@@ -245,31 +257,26 @@ export class Health {
   // interrupt ongoing care and add the new injury to the selected part.
   hit(rate: number, part = this.randomPart(), pain = 25) {
     this.care = undefined;
-    this.breakBandages(0.35);
-    part.bandage = false;
     part.rate += rate;
     this.hurt(pain);
 
     return "Wounded! " + part.name + "   [B] BANDAGE   [M] MEDICAL";
   }
 
+  // roll once per event regardless of how many wounds are dressed.
   breakBandages(chance: number) {
-    let broken = false;
+    const dressed = this.parts.filter((part) => part.bandage);
+    if (!dressed.length || Math.random() >= chance) return;
 
-    for (const part of this.parts) {
-      if (!part.bandage || Math.random() >= chance) continue;
-      part.bandage = false;
-      broken = true;
-    }
-
-    if (broken) return "Bandage broke. Bleeding resumed.";
+    dressed[Math.floor(Math.random() * dressed.length)].bandage = false;
+    this.bandageBroke = true;
   }
 
   // reserve treatment time for the selected wound.
   start(part: BodyPart, seal: boolean, inventory: Inventory) {
     if (this.care) return "Treatment in progress.";
     if (!part.rate) return "Nothing to do.";
-    if (!seal && part.bandage) return "Already bandaged.";
+    if (!seal && !part.bleeding) return "Already bandaged.";
     if (seal && !inventory.patches.length) return "No Seal Patch on body.";
 
     this.care = {
@@ -283,7 +290,10 @@ export class Health {
 
   // advance healing and drug effects, then finish any treatment due this tick.
   step(inventory: Inventory, pulse: number) {
-    let message;
+    let message = this.bandageBroke
+      ? "Bandage broke. Bleeding resumed."
+      : undefined;
+    this.bandageBroke = false;
 
     if (this.regrowth && --this.regrowth.ticks === 0) {
       const { part, injury } = this.regrowth;

@@ -1,76 +1,26 @@
-import {
-  armor,
-  magazine,
-  medkit,
-  medications,
-  medicine,
-  cell,
-  grenade,
-  looseAmmo,
-  patch,
-  rifleMagazine,
-  shells,
-  type Item,
-} from "../inventory/Item.ts";
+import { catalog } from "./items/catalog.ts";
 import { direction } from "../input/bindings.ts";
 import { objects, type ObjectId } from "../world/Objects.ts";
 import { same, type Point } from "../world/geometry.ts";
-import { maps, type LevelId } from "./Levels.ts";
-import { Human } from "./Human.ts";
-import { Dummy } from "./Dummy.ts";
-import { Sentry } from "./Sentry.ts";
-import { Weapon } from "./Weapon.ts";
-import { weapons } from "./weaponCatalog.ts";
+import { maps, type LevelId } from "./levels/Levels.ts";
+import { Human } from "./entities/Human.ts";
+import { Dummy } from "./entities/Dummy.ts";
+import { Sentry } from "./entities/Sentry.ts";
+import { pickup } from "./items/weaponCatalog.ts";
 import type { Game } from "./Game.ts";
 
-const drops: [string, (game: Game) => Item][] = [
-  ...Object.values(weapons).map(
-    (def) =>
-      [def.name, (g: Game) => new Weapon(def, g.inventory.body)] as [
-        string,
-        (game: Game) => Item,
-      ],
-  ),
-  ["Pulse cell", cell],
-  ["Medkit", medkit],
-  ["3.0 mm magazine", () => magazine("3.0 mm")],
-  ["7.62x39mm magazine", () => magazine("7.62x39mm")],
-  [".44 x12", () => looseAmmo(12, ".44")],
-  ["3.0 mm x20", () => looseAmmo(20, "3.0 mm")],
-  ["7.62x39mm x30", () => looseAmmo(30, "7.62x39mm")],
-  ["30-round magazine", () => rifleMagazine(30)],
-  ["50-round magazine", () => rifleMagazine(50)],
-  ["Loose rounds x30", () => looseAmmo(30)],
-  ["Shells x10", () => shells(10)],
-  ["Hand grenade", () => grenade()],
-  ["Rifle grenade", () => grenade(true)],
-  ["Seal patch", patch],
-  ...medications.map(
-    (name) => [name, () => medicine(name)] as [string, () => Item],
-  ),
-  ["Kevlar + helmet", () => armor()],
-  ["Plates + Kevlar + helmet", () => armor(true)],
-  [
-    "Relay battery",
-    () => ({
-      kind: "cargo",
-      name: "Relay battery",
-      symbol: "B",
-      grams: 7200,
-      volume: 3700,
-    }),
-  ],
-  [
-    "Field kit",
-    () => ({
-      kind: "cargo",
-      name: "Field kit",
-      symbol: "K",
-      grams: 2500,
-      volume: 6000,
-    }),
-  ],
-];
+// offer every catalog pickup, including new entries added only in JSON.
+const drops = Array.from(catalog, ([id, entry]) => {
+  let name = entry.name;
+  if (entry.kind === "magazine") name += " (" + entry.capacity + ")";
+  if (entry.kind === "armor") name += " + helmet";
+  if (entry.debugCount) name += " x" + entry.debugCount;
+
+  return {
+    name,
+    create: (game: Game) => pickup(id, game.inventory.body, entry.debugCount),
+  };
+});
 
 const props = (Object.keys(objects) as ObjectId[]).filter((id) => id !== "X");
 
@@ -95,7 +45,7 @@ export class DebugMenu {
   message = "";
 
   get rows() {
-    if (this.tab === 0) return drops.map(([name]) => name);
+    if (this.tab === 0) return drops.map(({ name }) => name);
     if (this.tab === 1)
       return [...props.map((id) => objects[id].name), "Remove object"];
     if (this.tab === 3) return levels.map((id) => maps[id].name);
@@ -135,7 +85,7 @@ export class DebugMenu {
       return;
     }
 
-    const [name, create] = drops[this.index];
+    const { name, create } = drops[this.index];
     game.items.push({ ...game.player.position, item: create(game) });
 
     const count = game.items.filter((item) =>

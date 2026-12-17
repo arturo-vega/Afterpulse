@@ -1,4 +1,4 @@
-import type { RelayHall } from "./RelayHall.ts";
+import type { RelayHall } from "../../world/RelayHall.ts";
 
 // build the fixed corridors, cover, and lighting of the relay hall.
 export function relayLayout(hall: RelayHall) {

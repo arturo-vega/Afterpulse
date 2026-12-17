@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { Keyboard } from "../src/input/Keyboard.ts";
 import { Renderer } from "../src/render/Renderer.ts";
-import { deploy, loadouts, prepareLoadout } from "../src/game/Loadouts.ts";
-import { manageAmmo } from "../src/inventory/Ammo.ts";
-import { medicine, looseAmmo } from "../src/inventory/Item.ts";
+import { deploy, loadouts, prepareLoadout } from "../src/game/levels/Loadouts.ts";
+import { manageAmmo } from "../src/game/items/Ammo.ts";
+import { medicine, looseAmmo } from "../src/game/items/Item.ts";
 
 function start(index) {
   const game = new Game(undefined, "relay");

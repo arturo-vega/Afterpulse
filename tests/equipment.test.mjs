@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Weapon } from "../src/game/Weapon.ts";
-import { weapons } from "../src/game/weaponCatalog.ts";
-import { Human } from "../src/game/Human.ts";
-import { Sentry } from "../src/game/Sentry.ts";
-import { grenade, shells } from "../src/inventory/Item.ts";
+import { Weapon } from "../src/game/items/Weapon.ts";
+import { weapons } from "../src/game/items/weaponCatalog.ts";
+import { Human } from "../src/game/entities/Human.ts";
+import { Sentry } from "../src/game/entities/Sentry.ts";
+import { grenade, shells } from "../src/game/items/Item.ts";
 
 function step(game, n) {
   for (let i = 0; i < n; i++) game.step();

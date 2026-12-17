@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "../src/game/Game.ts";
-import { Dummy } from "../src/game/Dummy.ts";
+import { Dummy } from "../src/game/entities/Dummy.ts";
 import { Keyboard } from "../src/input/Keyboard.ts";
 import { bindings, help } from "../src/input/bindings.ts";
 import { SystemView } from "../src/render/SystemView.ts";

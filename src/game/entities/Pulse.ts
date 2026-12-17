@@ -1,6 +1,6 @@
-import { actorRadius } from "./Aim.ts";
-import { same, type Point } from "../world/geometry.ts";
-import type { Game } from "./Game.ts";
+import { actorRadius } from "../Aim.ts";
+import { same, type Point } from "../../world/geometry.ts";
+import type { Game } from "../Game.ts";
 import type { Player } from "./Player.ts";
 import type { Sentry } from "./Sentry.ts";
 import type { Human } from "./Human.ts";

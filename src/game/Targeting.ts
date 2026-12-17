@@ -1,9 +1,9 @@
 import { inView } from "../world/Viewport.ts";
 import { distance, same, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
-import type { Human } from "./Human.ts";
-import type { Sentry } from "./Sentry.ts";
-import { Pulse } from "./Pulse.ts";
+import type { Human } from "./entities/Human.ts";
+import type { Sentry } from "./entities/Sentry.ts";
+import { Pulse } from "./entities/Pulse.ts";
 
 const sentryRange = 21;
 

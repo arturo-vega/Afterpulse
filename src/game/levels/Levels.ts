@@ -1,22 +1,12 @@
-import { Weapon } from "./Weapon.ts";
-import { weapons } from "./weaponCatalog.ts";
-import type { Game } from "./Game.ts";
-import { Sentry } from "./Sentry.ts";
+import placements from "./pickups.json" with { type: "json" };
+import { pickup } from "../items/weaponCatalog.ts";
+import { supply } from "../items/Item.ts";
+import type { Game } from "../Game.ts";
+import { Sentry } from "../entities/Sentry.ts";
 import { RentDue, rentLayout } from "./RentDue.ts";
-import { Human } from "./Human.ts";
-import { starshipLayout } from "../world/Starship.ts";
-import { relayLayout, clubLayout } from "../world/Layouts.ts";
-import {
-  armor,
-  magazine,
-  medicine,
-  medications,
-  grenade,
-  shells,
-  cell,
-  rifleMagazine,
-  patch,
-} from "../inventory/Item.ts";
+import { Human } from "../entities/Human.ts";
+import { starshipLayout } from "./Starship.ts";
+import { relayLayout, clubLayout } from "./Layouts.ts";
 
 export const maps = {
   relay: { name: "Relay Hall", layout: relayLayout, populate: populateRelay },
@@ -37,6 +27,40 @@ export const maps = {
 
 export type LevelId = keyof typeof maps;
 
+// keep the first map copy of each starter weapon linked to its game instance.
+export function placePickups(game: Game) {
+  const starter = new Map([
+    ["caster", game.caster],
+    ["shotgun", game.shotgun],
+    ["rifle", game.rifle],
+  ]);
+
+  const drops: { id: string; x: number; y: number; count?: number }[] =
+    placements[game.level];
+
+  for (const drop of drops) {
+    const { id, x, y, count = 1 } = drop;
+
+    if (!game.hall.contains(drop) || !Number.isSafeInteger(count) || count < 1)
+      throw new Error(`Invalid pickup ${id} in ${game.level} at ${x}, ${y}`);
+
+    const item = starter.get(id) ?? pickup(id, game.inventory.body, count);
+    starter.delete(id);
+    game.items.push({ x, y, item });
+
+    // a stack already holds its full count. separate items each need fresh state.
+    if (
+      item.kind === "ammo" ||
+      item.kind === "shells" ||
+      item.kind === "casing"
+    )
+      continue;
+
+    for (let i = 1; i < count; i++)
+      game.items.push({ x, y, item: pickup(id, game.inventory.body) });
+  }
+}
+
 // place patrols and supplies along the route to the exit.
 function populateRelay(game: Game) {
   for (const position of [
@@ -55,42 +79,6 @@ function populateRelay(game: Game) {
     { x: 98, y: 44 },
   ].map((p, i) => new Sentry(p, i % 2 === 1));
 
-  game.items = [
-    { ...game.player.position, item: game.caster },
-    { x: 7, y: 14, item: game.shotgun },
-    { x: 7, y: 15, item: shells(10) },
-    { x: 8, y: 13, item: grenade() },
-    { x: 8, y: 15, item: grenade() },
-    { x: 9, y: 13, item: grenade(true) },
-    { x: 9, y: 15, item: grenade(true) },
-    { x: 55, y: 30, item: grenade() },
-    { x: 72, y: 40, item: grenade(true) },
-    { x: 40, y: 34, item: shells(8) },
-    { x: 9, y: 14, item: game.rifle },
-    { x: 10, y: 14, item: rifleMagazine() },
-    { x: 10, y: 12, item: cell() },
-    { x: 11, y: 12, item: new Weapon(weapons.archaic, game.inventory.body) },
-    { x: 12, y: 12, item: magazine("7.62x39mm") },
-    ...medications.map((name) => ({ x: 10, y: 15, item: medicine(name) })),
-    ...medications.map((name) => ({ x: 33, y: 12, item: medicine(name) })),
-    ...medications.map((name) => ({ x: 47, y: 23, item: medicine(name) })),
-    { x: 11, y: 13, item: armor() },
-    { x: 11, y: 15, item: armor(true) },
-    { x: 22, y: 18, item: patch() },
-    { x: 36, y: 10, item: cell() },
-    {
-      x: 12,
-      y: 14,
-      item: {
-        kind: "cargo",
-        name: "Relay battery",
-        symbol: "B",
-        grams: 7200,
-        volume: 3700,
-      },
-    },
-  ];
-
   game.log("Reach the cyan > airlock. Watch for red sentries.");
   game.log("Shotgun west, grenades north and south. G to collect or ready.");
   game.log("G to collect. Pulse caster here, rifle and spare mag east.");
@@ -99,12 +87,6 @@ function populateRelay(game: Game) {
 // keep the dancers on the floor and the other guests in side rooms.
 function populateClub(game: Game) {
   game.player.position = { x: 12, y: 24 };
-
-  game.items.push(
-    { ...game.player.position, item: game.rifle },
-    { x: 13, y: 24, item: grenade() },
-    ...medications.map((name) => ({ x: 12, y: 25, item: medicine(name) })),
-  );
 
   for (const [x, y] of [
     [25, 23],
@@ -149,13 +131,7 @@ function populateShip(game: Game) {
 
   const berth = bridge[Math.floor(bridge.length * 0.7)];
 
-  game.objective = {
-    kind: "cargo",
-    name: "Flight recorder",
-    symbol: "B",
-    grams: 1800,
-    volume: 1200,
-  };
+  game.objective = supply("recorder");
 
   game.items.push(
     { ...game.hall.exit, item: game.rifle },

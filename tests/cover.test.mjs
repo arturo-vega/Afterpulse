@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Sentry } from "../src/game/Sentry.ts";
+import { Sentry } from "../src/game/entities/Sentry.ts";
 import { tile } from "../src/world/Tile.ts";
 
 const point = (x) => ({ x, y: 14 });

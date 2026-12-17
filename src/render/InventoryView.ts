@@ -1,6 +1,5 @@
-import { descriptions } from "../inventory/descriptions.ts";
 import type { Game } from "../game/Game.ts";
-import { limits, families, kg, liters, type Item } from "../inventory/Item.ts";
+import { families, kg, liters, type Item } from "../game/items/Item.ts";
 import { uiFont, Drawing, Black, Bright, Green, Dim, Rule } from "./Drawing.ts";
 
 const visibleRows = 12;
@@ -139,7 +138,7 @@ export class InventoryView extends Drawing {
     this.ink.fillStyle = Bright;
 
     this.paragraph(
-      descriptions[item.name] ?? "No description available.",
+      item.description ?? "No description available.",
       40,
       145,
       808,
@@ -147,7 +146,7 @@ export class InventoryView extends Drawing {
     );
 
     if (item.kind === "medkit")
-      Object.entries(limits).forEach(([name, max], index) => {
+      Object.entries(item.limits).forEach(([name, max], index) => {
         this.line(name, 40, 220 + index * 26, Green);
 
         this.line(

@@ -1,10 +1,10 @@
 import { gore } from "../world/Fluids.ts";
-import { Zombie } from "./Zombie.ts";
+import { Zombie } from "./entities/Zombie.ts";
 import type { Game } from "./Game.ts";
 import { distance, same, type Point } from "../world/geometry.ts";
 import { shotDirection } from "./Aim.ts";
-import { Pulse } from "./Pulse.ts";
-import { ProjectileFlight } from "./ProjectileFlight.ts";
+import { Pulse } from "./entities/Pulse.ts";
+import { ProjectileFlight } from "./entities/ProjectileFlight.ts";
 
 const throwRange = 20;
 

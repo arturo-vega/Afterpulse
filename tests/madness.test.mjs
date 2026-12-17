@@ -2,9 +2,9 @@ import { Hud } from "../src/render/Hud.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Zombie } from "../src/game/Zombie.ts";
-import { Weapon } from "../src/game/Weapon.ts";
-import { weapons } from "../src/game/weaponCatalog.ts";
+import { Zombie } from "../src/game/entities/Zombie.ts";
+import { Weapon } from "../src/game/items/Weapon.ts";
+import { weapons } from "../src/game/items/weaponCatalog.ts";
 import { splatter } from "../src/world/Fluids.ts";
 import { same } from "../src/world/geometry.ts";
 
