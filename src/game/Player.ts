@@ -26,6 +26,10 @@ export class Player {
     return this.health.bleeding;
   }
 
+  get infusionRate() {
+    return !this.dead && this.health.infusion ? 50 : 0;
+  }
+
   blood = 5000;
   stress = 0;
   focus = 0;
@@ -165,8 +169,8 @@ export class Player {
       this.focus = Math.min(300, this.focus + 1);
     else this.focus = 0;
 
-    if (!this.dead && this.health.infusion)
-      this.blood = Math.min(5000, this.blood + 2.5);
+    const infusion = this.infusionRate;
+    if (infusion) this.blood = Math.min(5000, this.blood + infusion / 20);
 
     this.blood -= this.wound / 20;
     this.endurance.step(this);

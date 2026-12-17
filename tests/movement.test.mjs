@@ -38,8 +38,8 @@ test("taps move on press and charge only the remaining stride on release", (t) =
   }
 
   assert.equal(game.player.position.x, 11);
-  assert.equal(game.tick, 21);
-  assert.equal(game.player.blood, 4979);
+  assert.equal(game.tick, 20);
+  assert.equal(game.player.blood, 4980);
 });
 
 test("hold repeats in real time and releasing a hold does not rush the clock", (t) => {

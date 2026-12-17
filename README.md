@@ -46,7 +46,7 @@ Open wounds leave intermittent drops that persist for the run. Shots can spray b
 | Bandage | Stops bleeding without expiring. Sprinting, moving with a heavy load or taking another hit can reopen it. |
 | Seal Patch | Permanently closes the current bleed. The underlying injury continues to hurt. |
 | Nu-Flesh | Two seconds to apply, then tissue regrows in the background for 88 seconds with mild soreness. Hits interrupt application. |
-| Re-Blood | Gradually restores blood over twenty seconds. |
+| Re-Blood | Restores 50 mL/s for twenty seconds. The sidebar shows the infusion in green alongside any bleeding in red. |
 | Painkillers | Builds over five seconds and fades over the final twelve seconds of its 45-second duration. |
 | Stimpack | Pain relief, readiness, aim recovery and pulse build over three seconds and fade over the last eight seconds of the 30-second effect. |
 
@@ -75,7 +75,7 @@ Use `/` to drop the worn rucksack or wear it again on the same tile. A cyan R ma
 | Uniform | 8 L | 4 L |
 | Rucksack | 36 L | 16 L |
 
-Loose gear goes to the body first and then to an accessible pack if needed. Only body items are ready to use. The pack total includes its 1.50 kg empty weight. A fitted cell counts toward the caster's weight and fits inside its volume.
+Loose gear goes to the body first and then to an accessible pack if needed. Only body items are ready to use. Packed items count at 60% of their normal weight and use their full volume. The empty pack still weighs 1.50 kg. A fitted cell counts toward the caster's weight and fits inside its volume.
 
 The HUD shows the weight of carried gear in green below 10 kg, yellow from 10 kg and red from 16 kg. The color thresholds are visual cues. Movement speed and exertion change continuously with weight.
 
@@ -87,7 +87,7 @@ Use a direction to snap to a visible actor or move one tile if there is no match
 
 Readiness recovers as you stand still and catch your breath. Keeping the reticle on a target improves aim automatically, with diminishing gains over 15 seconds. Space advances one second.
 
-The chance-to-hit readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
+The chance-to-hit readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Enemy bullets and pellets move across the map while Pulse caster shots leave a beam. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
 
 ## Equipment controls
 

@@ -106,7 +106,7 @@ test("the body limit redirects overflow to the pack and loose bulky cargo can be
   press(g, "KeyG");
 
   assert.equal(g.inventory.pack.items[1].name, "Relay battery");
-  assert.equal(g.inventory.grams, 16400);
+  assert.equal(g.inventory.grams, 12520);
 
   press(g, "KeyI", "Tab", "KeyD");
 
@@ -115,7 +115,7 @@ test("the body limit redirects overflow to the pack and loose bulky cargo can be
   press(g, "KeyG");
 
   assert.equal(g.inventory.pack.items[1].name, "Field kit");
-  assert.equal(g.inventory.grams, 16400);
+  assert.equal(g.inventory.grams, 12520);
 });
 
 test("inventory blocks walking but keeps the simulation running and packed patches unavailable", () => {
@@ -193,21 +193,26 @@ test("terminal shows loaded status, magazine counts, carry state and weight colo
   assert.ok(labels.has("Pulse caster (slung)  [mag fitted]"));
   assert.ok(labels.has("Pulse cell   6/6"));
 
-  const green = labels.get("9.20 kg");
-
-  assert.ok(green);
+  assert.equal(labels.get("8.20 kg"), "#57e87a");
+  assert.ok(labels.has("3.00 kg"));
 
   press(g, "Escape");
   g.player.position = { x: 12, y: 14 };
   press(g, "KeyG");
   hud.draw(g);
 
-  assert.equal(labels.get("16.40 kg"), "#ff5555");
+  assert.equal(labels.get("12.52 kg"), "#ffde54");
+
+  const battery = g.inventory.pack.items[1];
+  g.inventory.pack.add({ ...battery });
+  hud.draw(g);
+
+  assert.equal(labels.get("16.84 kg"), "#ff5555");
 
   press(g, "KeyD");
   hud.draw(g);
 
-  assert.equal(labels.get("12.20 kg"), "#ffde54");
+  assert.equal(labels.get("12.64 kg"), "#ffde54");
 });
 
 test("keyboard directs arrows to inventory and returns them to movement on close", async (t) => {
@@ -414,4 +419,25 @@ test("Shift+G on the center tile uses normal pickup and pile transfer", async (t
 
   assert.deepEqual(input.game.menu.pile, p);
   assert.equal(input.game.system.open, false);
+});
+
+test("only pack contents receive the weight discount and transfers restore full weight", () => {
+  const { inventory } = new Game(undefined, "relay");
+  const { body, pack } = inventory;
+  const spare = body.items[0];
+
+  assert.equal(inventory.grams, 4000);
+  assert.equal(inventory.packLoad, 3000);
+  assert.equal(inventory.itemLoad(spare), 600);
+
+  body.transfer(spare, pack);
+
+  assert.equal(inventory.itemLoad(spare), 360);
+  assert.equal(inventory.grams, 3760);
+  assert.equal(pack.volume, 6500);
+
+  pack.transfer(spare, body);
+
+  assert.equal(inventory.grams, 4000);
+  assert.equal(inventory.itemLoad(spare), 600);
 });

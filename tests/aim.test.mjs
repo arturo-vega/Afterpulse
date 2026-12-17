@@ -157,7 +157,7 @@ test("inventory prints volume after weight in both columns", () => {
 
   for (const [kg, volume] of [
     ["0.60 kg", "0.5 L"],
-    ["2.50 kg", "6 L"],
+    ["1.50 kg", "6 L"],
     ["4.20 kg", "3.5 L"],
   ]) {
     const weight = labels.find((label) => label.text === kg);

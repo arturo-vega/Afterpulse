@@ -204,8 +204,33 @@ export class Hud extends Drawing {
       pressure.systolic + "/" + pressure.diastolic + " mmHg",
     );
 
+    // keep simultaneous loss and infusion visible beside the blood total.
+    const total = Math.ceil(blood) + " ML";
+    const gain = player.infusionRate ? `(+${player.infusionRate} ML/S)  ` : "";
     const loss = wound ? `(-${wound} ML/S)  ` : "";
-    this.field(10, "BLOOD", loss + Math.ceil(blood) + " ML", warning);
+    const y = 10 * lineHeight;
+
+    this.label("BLOOD", left, y);
+
+    if (loss)
+      this.label(
+        loss,
+        right - this.ink.measureText(gain + total).width,
+        y,
+        Red,
+        "right",
+      );
+
+    if (gain)
+      this.label(
+        gain,
+        right - this.ink.measureText(total).width,
+        y,
+        Green,
+        "right",
+      );
+
+    this.label(total, right, y, warning, "right");
 
     const filled = Math.ceil((34 * blood) / 5000);
 

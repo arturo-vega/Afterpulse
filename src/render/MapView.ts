@@ -301,6 +301,8 @@ export class MapView extends Drawing {
       }
     } else if (game.flash) for (const p of game.trace) draw(p, "*", Gold);
 
+    this.drawIncoming(game);
+
     for (const flight of game.flights) {
       const frame = flight.frame(game.tick);
       if (!frame) continue;
@@ -385,6 +387,36 @@ export class MapView extends Drawing {
       9,
       11,
     );
+  }
+
+  // draw one moving bullet or a widening cluster of shotgun pellets.
+  private drawIncoming(game: Game) {
+    for (const shot of game.incomingShots) {
+      const { origin, target, spacing } = shot;
+      const progress = (game.tick - shot.start + 1) / shot.duration;
+      const dx = (target.x - origin.x) * progress;
+      const dy = (target.y - origin.y) * progress;
+      const count = spacing ? 2 : 0;
+      const size = spacing ? 2 : 4;
+
+      for (let i = -count; i <= count; i++) {
+        const offset = i * (spacing ?? 0);
+        const point = {
+          x: origin.x + dx - dy * offset,
+          y: origin.y + dy + dx * offset,
+        };
+
+        const tile = { x: Math.round(point.x), y: Math.round(point.y) };
+        if (!this.inside(tile) || !game.sight.sees(tile)) continue;
+
+        const p = this.screen(point);
+        const x = Math.round(p.x * 8 + 12 - size / 2);
+        const y = Math.round(p.y * 10 + 15 - size / 2);
+
+        this.rect(x - 1, y - 1, size + 2, size + 2, Black);
+        this.rect(x, y, size, size, "#ffffff");
+      }
+    }
   }
 
   // fit overlapping fluids into one tile while preserving their colors.

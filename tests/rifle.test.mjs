@@ -605,7 +605,7 @@ test("ground pickups merge loose rounds in the body or pack", () => {
 
     assert.equal(stacks.length, 1);
     assert.equal(stacks[0].rounds, 5);
-    assert.equal(g.inventory.grams, mass + 20);
+    assert.equal(g.inventory.grams, mass + (usePack ? 12 : 20));
     assert.equal(storage.volume, volume + 10);
   }
 });

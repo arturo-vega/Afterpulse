@@ -1,13 +1,6 @@
 import { descriptions } from "../inventory/descriptions.ts";
 import type { Game } from "../game/Game.ts";
-import {
-  limits,
-  families,
-  kg,
-  liters,
-  weight,
-  type Item,
-} from "../inventory/Item.ts";
+import { limits, families, kg, liters, type Item } from "../inventory/Item.ts";
 import { uiFont, Drawing, Black, Bright, Green, Dim, Rule } from "./Drawing.ts";
 
 const visibleRows = 12;
@@ -57,7 +50,9 @@ export class InventoryView extends Drawing {
     this.ink.textAlign = "left";
     this.ink.textBaseline = "top";
 
-    if (game.menu.inspecting) return this.inspect(game.menu.inspecting);
+    const inspected = game.menu.inspecting;
+    if (inspected)
+      return this.inspect(inspected, game.inventory.itemLoad(inspected));
 
     this.column(game, "body", 20);
     this.column(game, "pack", 468);
@@ -120,7 +115,7 @@ export class InventoryView extends Drawing {
   }
 
   // show item details and the remaining stock of each medical supply.
-  private inspect(item: Item) {
+  private inspect(item: Item, grams: number) {
     this.line(item.name.toUpperCase(), 40, 42, Bright);
 
     this.line(
@@ -154,7 +149,7 @@ export class InventoryView extends Drawing {
       });
 
     const facts = [
-      ["WEIGHT", kg(weight(item))],
+      ["WEIGHT", kg(grams)],
       ["VOLUME", liters(item.volume)],
     ];
 
@@ -216,7 +211,7 @@ export class InventoryView extends Drawing {
     }
 
     if (!pile) {
-      const mass = container.grams + (body ? 0 : inventory.packGrams);
+      const mass = body ? container.grams : inventory.packLoad;
       this.right(kg(mass), x, 22);
 
       this.line(
@@ -255,7 +250,7 @@ export class InventoryView extends Drawing {
         color,
       );
 
-      this.right(kg(weight(item)), x - 64, y, color);
+      this.right(kg(inventory.itemLoad(item)), x - 64, y, color);
       this.right(liters(item.volume), x, y, color);
     });
 

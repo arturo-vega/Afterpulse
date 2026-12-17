@@ -31,7 +31,7 @@ import { Targeting } from "./Targeting.ts";
 import { same, type Point } from "../world/geometry.ts";
 import { RelayHall } from "../world/RelayHall.ts";
 import { Player } from "./Player.ts";
-import { Sentry } from "./Sentry.ts";
+import { Sentry, type IncomingShot } from "./Sentry.ts";
 
 // coordinate one run, from level setup through extraction or death.
 export class Game {
@@ -84,6 +84,7 @@ export class Game {
   pulseTrace?: Pulse;
   trace: Point[] = [];
   flights: ProjectileFlight[] = [];
+  incomingShots: IncomingShot[] = [];
   flash = 0;
   incoming?: "hit" | "miss";
 
@@ -1053,6 +1054,11 @@ export class Game {
 
   // check each projectile against the current positions of actors.
   private advanceFlights() {
+    if (this.incomingShots.length)
+      this.incomingShots = this.incomingShots.filter(
+        (shot) => this.tick < shot.start + shot.duration,
+      );
+
     if (!this.flights.length) return;
 
     this.flights = this.flights.filter((flight) => !flight.finished(this.tick));

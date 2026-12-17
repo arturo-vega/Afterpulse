@@ -25,7 +25,7 @@ test("sidebar groups held gear and shows blood loss only while wounded", () => {
 
   assert.equal(rows.get(7), "PAIN0 / 100");
   assert.equal(rows.get(1), "TIME00:00");
-  assert.equal(rows.get(6), "SPEED2.83 TILES/S");
+  assert.equal(rows.get(6), "SPEED2.87 TILES/S");
   assert.match(rows.get(5), /^LIGHT/);
   assert.equal(rows.get(2), "PACEWALKING");
   assert.equal(rows.get(4), "SOUND0");
@@ -76,7 +76,7 @@ test("pace shows the next stride and warnings alternate red shades", () => {
   hud.draw(game);
 
   assert.ok(values.has("SPRINTING"));
-  assert.ok(values.has("6.00 TILES/S"));
+  assert.ok(values.has("6.10 TILES/S"));
 
   for (const [pulse, color] of [
     [159, "#a4ff9b"],
@@ -145,4 +145,40 @@ test("rifle heat stays hidden until the held name flashes red", () => {
   hud.draw(game);
 
   assert.equal(colors.get(label), "#802020");
+});
+
+test("Re-Blood shows its green rate separately from red bleeding until it ends", () => {
+  const game = new Game(undefined, "relay");
+  const player = game.player;
+  player.blood = 4000;
+  player.health.infusion = 2;
+  player.health.hit(10);
+
+  const rates = new Map();
+  const hud = new Hud({
+    getContext: () => ({
+      fillRect() {},
+      measureText: (s) => ({ width: s.length * 8 }),
+      fillText(s, x, y) {
+        if (y === 180) rates.set(s.trim(), { color: this.fillStyle, x });
+      },
+    }),
+  });
+
+  game.step();
+  hud.draw(game);
+
+  const gain = rates.get("(+50 ML/S)");
+  const loss = rates.get("(-10 ML/S)");
+
+  assert.equal(gain.color, "#57e87a");
+  assert.equal(loss.color, "#ff5555");
+  assert.ok(loss.x < gain.x && gain.x < rates.get("4002 ML").x);
+
+  rates.clear();
+  game.step();
+  hud.draw(game);
+
+  assert.ok(!rates.has("(+50 ML/S)"));
+  assert.ok(rates.has("(-10 ML/S)"));
 });

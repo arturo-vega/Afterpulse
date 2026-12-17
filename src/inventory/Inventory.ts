@@ -1,6 +1,16 @@
 import { same, type Point } from "../world/geometry.ts";
 import { Container } from "./Container.ts";
-import { type Supply, cell, patch, type Armor, type Weapon } from "./Item.ts";
+import {
+  weight,
+  type Item,
+  type Supply,
+  cell,
+  patch,
+  type Armor,
+  type Weapon,
+} from "./Item.ts";
+
+const packedFraction = 0.6;
 
 // distinguish ready equipment from the contents of the rucksack.
 export class Inventory {
@@ -50,15 +60,24 @@ export class Inventory {
     });
   }
 
+  // apply the carrying discount without changing an item's actual mass.
+  itemLoad(item: Item) {
+    return weight(item) * (this.pack.items.includes(item) ? packedFraction : 1);
+  }
+
+  get packLoad() {
+    return this.packGrams + this.pack.grams * packedFraction;
+  }
+
   get grams() {
     return (
       this.body.grams +
       (this.armor?.grams ?? 0) +
-      (this.ground ? 0 : this.packGrams + this.pack.grams)
+      (this.ground ? 0 : this.packLoad)
     );
   }
 
-  // preserve the existing movement tuning at the starting load
+  // keep the movement baseline at five kilograms.
   get loadFactor() {
     return 1 + (this.grams - 5000) / 62500;
   }

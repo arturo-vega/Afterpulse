@@ -60,6 +60,15 @@ export class Sentry {
   }
 }
 
+// animate resolved shots independently so simultaneous attacks stay visible.
+export interface IncomingShot {
+  origin: Point;
+  target: Point;
+  start: number;
+  duration: number;
+  spacing?: number;
+}
+
 // resolve an incoming attack and show the result to the player.
 export function attack(
   game: Game,
@@ -71,18 +80,33 @@ export function attack(
 
   const energy = weapon.family === "energy";
   game.emit(weapon.definition.sound, position);
+  if (!game.flash) game.trace = [];
   game.flash = 5;
 
   const roll = Math.random();
   const cover = game.hall.firstCover(position, game.player.position);
   const coverChance = cover?.projectileBlock ?? 0;
   const intercepted = cover && roll >= 1 - coverChance;
-  game.trace = ray(position, intercepted ? cover : game.player.position);
+  const target = intercepted ? cover : game.player.position;
 
   const until = game.tick + 5;
   game.sight.flash([position], 8, until);
 
-  if (energy) game.sight.flash(game.trace, 5, until);
+  if (energy) {
+    game.trace = ray(position, target);
+    game.sight.flash(game.trace, 5, until);
+  } else {
+    const volley = weapon.definition.volley;
+    const speed = volley ? 3 : 4;
+
+    game.incomingShots.push({
+      origin: { ...position },
+      target: { x: target.x, y: target.y },
+      start: game.tick,
+      duration: Math.max(2, Math.ceil(distance(position, target) / speed)),
+      spacing: volley?.spacing,
+    });
+  }
 
   if (intercepted) {
     game.incoming ??= "miss";

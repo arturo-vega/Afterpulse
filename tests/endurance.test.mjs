@@ -42,7 +42,7 @@ test("walking is sustainable and sprinting covers more ground", () => {
   const walk = course();
   const sprint = course();
 
-  assert.equal(travel(walk, 100, false), 15);
+  assert.equal(travel(walk, 100, false), 16);
   assert.ok(travel(sprint, 100) > 24);
   assert.ok(travel(sprint, 100) >= 25);
 
