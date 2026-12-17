@@ -5,6 +5,11 @@ import { uiFont, Drawing, Black, Bright, Green, Dim, Rule } from "./Drawing.ts";
 
 const visibleRows = 12;
 
+// keep the warranty warning visible across storage, ground piles and inspection.
+function unauthorized(item: Item) {
+  return item.kind === "magazine" && item.unauthorized;
+}
+
 // summarize an item's contents and how it is carried.
 function description(item: Item, body: boolean, aiming: boolean) {
   if (item.kind === "armor")
@@ -116,7 +121,12 @@ export class InventoryView extends Drawing {
 
   // show item details and the remaining stock of each medical supply.
   private inspect(item: Item, grams: number) {
-    this.line(item.name.toUpperCase(), 40, 42, Bright);
+    this.line(
+      item.name.toUpperCase(),
+      40,
+      42,
+      unauthorized(item) ? "#ffffff" : Bright,
+    );
 
     this.line(
       item.kind === "gun" ? families[item.family] : item.kind.toUpperCase(),
@@ -239,9 +249,11 @@ export class InventoryView extends Drawing {
       const y = 94 + row * 34;
       const selected = active && row + start === menu.index;
 
-      if (selected) this.rect(x - 4, y - 5, 420, 26, Bright);
+      const warning = unauthorized(item);
 
-      const color = selected ? Black : Green;
+      if (selected) this.rect(x - 4, y - 5, 420, 26, warning ? Rule : Bright);
+
+      const color = warning ? "#ffffff" : selected ? Black : Green;
 
       this.line(
         description(item, body && !pile, !!game.player.target),

@@ -76,7 +76,7 @@ test("wounds vary by location, projectile and severity, with pain and persistent
   assert.ok(shot(stomach) < reduced);
 });
 
-test("pile ammo management preserves items, sounds and destination", () => {
+test("pile ammo management preserves items, sounds and destination", (t) => {
   const cues = [];
   const g = new Game((cue) => cues.push(cue), "relay");
   const p = g.player.position;
@@ -95,14 +95,34 @@ test("pile ammo management preserves items, sounds and destination", () => {
   assert.equal(g.items.at(-1).item.rounds, 1);
 
   g.action("ArrowDown");
+  t.mock.method(Math, "random", () => 0.1);
   g.action("KeyR");
 
+  assert.equal(g.menu.message, "Unauthorized Magazines Will Void Warranty.");
+  assert.equal(g.logEntries[0].message, g.menu.message);
+
+  for (let i = 0; i < 3; i++) {
+    assert.equal(g.rifle.magazine, undefined);
+    assert.ok(g.items.some((drop) => drop.item === mag));
+
+    g.action("KeyR");
+  }
+
   assert.equal(g.rifle.magazine, mag);
+  assert.ok(!g.items.some((drop) => drop.item === mag));
 
   g.action("KeyU");
 
   assert.equal(g.items.at(-1).item, mag);
-  assert.deepEqual(cues, ["roundIn", "roundOut", "insert", "remove"]);
+  assert.deepEqual(cues, [
+    "roundIn",
+    "roundOut",
+    "smack",
+    "smack",
+    "smack",
+    "insert",
+    "remove",
+  ]);
 
   g.action("KeyP");
   g.action("Enter");

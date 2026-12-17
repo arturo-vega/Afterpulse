@@ -22,7 +22,8 @@ export type Caliber = "3.7 mm" | "3.0 mm" | "7.62x39mm" | ".44";
 
 export type Magazine = Gear &
   (
-    { kind: "cell"; caliber?: never } | { kind: "magazine"; caliber: Caliber }
+    | { kind: "cell"; caliber?: never }
+    | { kind: "magazine"; caliber: Caliber; unauthorized?: boolean }
   ) & {
     rounds: number;
     capacity: number;

@@ -79,7 +79,12 @@ export class Game {
   adjacentPickup = false;
   tick = 0;
   sprintSelected = false;
-  logs: string[] = [];
+  readonly logEntries: { time: string; message: string; highlight: boolean }[] =
+    [];
+
+  get logs() {
+    return this.logEntries.map(({ time, message }) => time + "   " + message);
+  }
 
   pulseTrace?: Pulse;
   trace: Point[] = [];
@@ -152,12 +157,15 @@ export class Game {
       this.notice = { message, until: this.tick + 20 };
   }
 
-  log(s?: string) {
-    if (!s) return;
+  // retain each seating attempt even when the next press replaces the prompt.
+  readonly logSeating = (message: string) => this.log(message, true);
 
-    this.logs.unshift(this.time + "   " + s);
+  log(message?: string, highlight = false) {
+    if (!message) return;
 
-    if (this.logs.length > 5) this.logs.pop();
+    this.logEntries.unshift({ time: this.time, message, highlight });
+
+    if (this.logEntries.length > 5) this.logEntries.pop();
   }
 
   get time() {
@@ -635,7 +643,13 @@ export class Game {
         return;
       }
 
-      return this.menu.input(key, position, this.dropOverflow, this.sound);
+      return this.menu.input(
+        key,
+        position,
+        this.dropOverflow,
+        this.sound,
+        this.logSeating,
+      );
     }
 
     if (
@@ -807,6 +821,7 @@ export class Game {
         key === "KeyU",
         taking ? undefined : this.dropOverflow,
         this.sound,
+        this.logSeating,
       );
 
       if (taking) {

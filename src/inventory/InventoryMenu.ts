@@ -1,6 +1,6 @@
 import type { Item } from "./Item.ts";
 import type { Play } from "../audio/Effects.ts";
-import { manageAmmo, type Overflow } from "./Ammo.ts";
+import { manageAmmo, type Overflow, type SeatingLog } from "./Ammo.ts";
 import type { Inventory } from "./Inventory.ts";
 import type { Point } from "../world/geometry.ts";
 
@@ -47,7 +47,13 @@ export class InventoryMenu {
   }
 
   // keep inspection and item actions scoped to the selected column.
-  input(key: string, position: Point, overflow: Overflow, sound: Play) {
+  input(
+    key: string,
+    position: Point,
+    overflow: Overflow,
+    sound: Play,
+    logSeating?: SeatingLog,
+  ) {
     const inv = this.inventory;
     const available = !inv.ground || inv.atPack(position);
     this.message = "";
@@ -101,6 +107,7 @@ export class InventoryMenu {
         key === "KeyU",
         overflow,
         sound,
+        logSeating,
       );
 
       this.index = source.items.indexOf(selected);

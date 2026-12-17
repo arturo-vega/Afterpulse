@@ -89,6 +89,40 @@ test("Standard uses only 3.0 mm ammunition and heats faster in automatic mode", 
   manageAmmo(body, spare, false);
 
   assert.equal(spare.rounds, 20);
+  assert.equal(spare.unauthorized, true);
+});
+
+test("Standard favors a factory magazine and needs repeated smacks for a manually unloaded one", (t) => {
+  const g = start(0);
+  g.action("KeyQ");
+
+  const { active, body } = g.inventory;
+  const factory = active.magazine;
+  const [spare] = active.spares;
+  active.spend();
+
+  manageAmmo(body, spare, true);
+  assert.equal(spare.unauthorized, true);
+  assert.ok(spare.rounds > factory.rounds);
+
+  g.action("KeyU");
+  g.action("KeyR");
+  assert.equal(active.magazine, factory);
+
+  g.action("KeyU");
+  body.remove(factory);
+  t.mock.method(Math, "random", () => 0.5);
+  g.action("KeyR");
+
+  assert.equal(g.notice.message, "Unauthorized Magazines Will Void Warranty.");
+
+  for (let i = 0; i < 5; i++) {
+    assert.equal(active.magazine, undefined);
+    g.action("KeyR");
+  }
+
+  assert.equal(active.magazine, spare);
+  assert.equal(active.charge, 19);
 });
 
 test("Hunter drops both spent and live shells, and loads one at a time", () => {

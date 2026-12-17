@@ -13,6 +13,7 @@ export class Weapon {
   readonly tube?: { rounds: number; capacity: number };
   readonly launcher?: { active: boolean; loaded: boolean };
   magazine?: Magazine;
+  seating?: { magazine: Magazine; remaining: number };
   chambered: boolean;
   phase: "ready" | "empty" | "loose" | "offline" | "fault" = "ready";
 
@@ -189,7 +190,7 @@ export class Weapon {
       return game.feedback(
         this.tube
           ? this.loadShell(game.sound)
-          : fit(this.#body, this, game.sound),
+          : fit(this.#body, this, game.sound, game.logSeating),
       );
   }
 

@@ -8,6 +8,7 @@ import {
   type Weapon,
 } from "./Item.ts";
 
+export type SeatingLog = (message: string) => void;
 export type Overflow = (item: Magazine) => void;
 
 // apply inventory controls to the selected item in its current container.
@@ -17,6 +18,7 @@ export function manageAmmo(
   unload: boolean,
   overflow?: Overflow,
   sound?: Play,
+  logSeating?: SeatingLog,
 ) {
   if (
     selected.kind === "cell" ||
@@ -62,7 +64,7 @@ export function manageAmmo(
   if (selected.kind === "gun") {
     if (unload) return eject(storage, selected, overflow);
 
-    return fit(storage, selected, sound);
+    return fit(storage, selected, sound, logSeating);
   }
 
   if (selected.kind !== "magazine") return "Select a magazine, medkit or gun.";
@@ -73,7 +75,13 @@ export function manageAmmo(
     ? removeRound(storage, selected)
     : addRound(storage, selected);
 
-  if (selected.rounds !== before) sound?.(unload ? "roundOut" : "roundIn");
+  // only a successful manual change breaks the factory seal.
+  if (selected.rounds !== before) {
+    if (selected.caliber === "3.7 mm" || selected.caliber === "3.0 mm")
+      selected.unauthorized = true;
+
+    sound?.(unload ? "roundOut" : "roundIn");
+  }
 
   return message;
 }
@@ -97,8 +105,26 @@ export function eject(storage: Container, weapon: Weapon, overflow?: Overflow) {
   return "Magazine removed.";
 }
 
-// prefer the fullest compatible magazine in the selected container.
-export function fit(storage: Container, weapon: Weapon, sound?: Play) {
+// roll once per insertion, with five smacks most likely and a long tail to fifteen.
+function seatingEffort() {
+  const weights = [4, 12, 20, 25, 15, 8, 5, 3, 2, 2, 1, 1, 1, 1];
+  let roll = Math.random() * 100;
+
+  for (const [index, weight] of weights.entries()) {
+    roll -= weight;
+    if (roll < 0) return index + 2;
+  }
+
+  return 15;
+}
+
+// prefer loaded factory magazines, then the fullest of each kind.
+export function fit(
+  storage: Container,
+  weapon: Weapon,
+  sound?: Play,
+  logSeating?: SeatingLog,
+) {
   if (weapon.magazine) {
     sound?.("smack");
     return "You smack the magazine into the well.";
@@ -107,14 +133,42 @@ export function fit(storage: Container, weapon: Weapon, sound?: Play) {
   const next = storage.items
     .filter((item) => item.kind === "magazine")
     .filter((item) => item.caliber === weapon.caliber)
-    .sort((a, b) => b.rounds - a.rounds)[0];
+    .sort((a, b) => {
+      if (!a.rounds || !b.rounds) return b.rounds - a.rounds;
 
+      const priority = Number(!!a.unauthorized) - Number(!!b.unauthorized);
+      return priority || b.rounds - a.rounds;
+    })[0];
+
+  if (weapon.seating?.magazine !== next) weapon.seating = undefined;
   if (!next) return "No spare magazine here.";
+
+  // keep the magazine in storage until the final smack seats it.
+  if (next.unauthorized) {
+    if (!weapon.seating) {
+      weapon.seating = { magazine: next, remaining: seatingEffort() };
+      const warning = "Unauthorized Magazines Will Void Warranty.";
+      logSeating?.(warning);
+
+      return warning;
+    }
+
+    sound?.("smack");
+    logSeating?.("You smack the magazine into the well.");
+    weapon.seating.remaining--;
+
+    if (weapon.seating.remaining) return "[R] Smack magazine into place.";
+
+    weapon.seating = undefined;
+  }
 
   storage.remove(next);
   weapon.magazine = next;
 
-  return "Magazine fitted.";
+  const confirmation = "Magazine fitted.";
+  if (next.unauthorized) logSeating?.(confirmation);
+
+  return confirmation;
 }
 
 function removeRound(storage: Container, magazine: Magazine) {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { Container } from "../src/inventory/Container.ts";
-import { manageAmmo } from "../src/inventory/Ammo.ts";
+import { fit, manageAmmo } from "../src/inventory/Ammo.ts";
 import { looseAmmo, rifleMagazine } from "../src/inventory/Item.ts";
 
 function start() {
@@ -94,7 +94,7 @@ test("a short volley spends only the remaining rounds and keeps the last aim poi
   });
 });
 
-test("inventory U and R transfer rounds between sizes without changing carried mass", () => {
+test("inventory U and R transfer rounds between sizes without changing carried mass", (t) => {
   const g = start();
   // exercise a transfer between different sizes with space in the spare.
   g.rifle.magazine = rifleMagazine(30);
@@ -137,7 +137,12 @@ test("inventory U and R transfer rounds between sizes without changing carried m
   assert.ok(!body.items.some((item) => item.kind === "ammo"));
 
   g.action("Escape");
+  t.mock.method(Math, "random", () => 0.1);
   g.action("KeyR");
+
+  assert.equal(g.notice.message, "Unauthorized Magazines Will Void Warranty.");
+
+  for (let i = 0; i < 3; i++) g.action("KeyR");
 
   assert.equal(g.rifle.magazine, spare);
   assert.equal(g.rifle.spares[0].rounds, 0);
@@ -927,4 +932,209 @@ test("held auto spends rounds on an empty tile after the last target dies", asyn
 
     assert.equal(g.rifle.charge, afterKill - 3);
   }
+});
+
+test("a hand-filled rifle magazine keeps its seating progress across reload views", (t) => {
+  t.mock.method(Math, "random", () => 0.1);
+
+  for (const capacity of [30, 50]) {
+    const g = start();
+    const { body } = g.inventory;
+    const mag = rifleMagazine(capacity, capacity - 1);
+    const sounds = [];
+
+    g.rifle.magazine = undefined;
+    for (const spare of g.rifle.spares) body.remove(spare);
+    body.add(mag);
+
+    manageAmmo(body, mag, false);
+    g.action("KeyR");
+    assert.equal(g.rifle.magazine, mag);
+
+    g.action("KeyU");
+    body.add(looseAmmo(1));
+    manageAmmo(body, mag, false);
+    g.sound = (cue) => sounds.push(cue);
+
+    g.action("KeyI");
+    g.menu.index = body.items.indexOf(g.rifle);
+    g.action("KeyR");
+
+    assert.equal(g.menu.message, "Unauthorized Magazines Will Void Warranty.");
+
+    g.action("KeyR");
+    g.action("Escape");
+    g.action("KeyR");
+
+    assert.equal(g.rifle.magazine, undefined);
+    assert.ok(body.items.includes(mag));
+    assert.equal(mag.rounds, capacity);
+
+    g.action("KeyR");
+
+    assert.equal(g.rifle.magazine, mag);
+    assert.equal(body.items.includes(mag), false);
+    assert.deepEqual(sounds, ["smack", "smack", "smack", "insert"]);
+
+    const smack = "You smack the magazine into the well.";
+    assert.deepEqual(
+      g.logEntries.map((entry) => entry.message),
+      [
+        "Magazine fitted.",
+        smack,
+        smack,
+        smack,
+        "Unauthorized Magazines Will Void Warranty.",
+      ],
+    );
+
+    g.action("KeyU");
+    g.action("KeyR");
+
+    assert.equal(g.rifle.magazine, undefined);
+    assert.equal(
+      g.notice.message,
+      "Unauthorized Magazines Will Void Warranty.",
+    );
+  }
+});
+
+test("faulty rifle digits roll independently until a factory magazine is fitted", async () => {
+  const { Hud } = await import("../src/render/Hud.ts");
+  const g = start();
+  const { body } = g.inventory;
+  const factory = g.rifle.magazine;
+  const mag = rifleMagazine(30, 12);
+
+  g.rifle.magazine = undefined;
+  for (const spare of g.rifle.spares) body.remove(spare);
+  body.add(mag);
+  body.add(looseAmmo(1));
+  manageAmmo(body, mag, false);
+
+  for (let i = 0; i < 16 && !g.rifle.magazine; i++) g.action("KeyR");
+
+  const readings = [];
+  const hud = new Hud({
+    getContext: () => ({
+      fillRect() {},
+      measureText: () => ({ width: 0 }),
+
+      fillText(text, x, y) {
+        if (x === 1262 && y === 16 * 18)
+          readings.push({ text, color: this.fillStyle });
+      },
+    }),
+  });
+
+  for (g.tick = 0; g.tick < 20; g.tick++) hud.draw(g);
+
+  assert.equal(readings.length, 20);
+  assert.ok(readings.every(({ color }) => color === "#ffffff"));
+  assert.ok(readings.every(({ text }) => /^\d\d\/\d\d$/.test(text)));
+
+  const digits = [0, 1, 3, 4].map((index) =>
+    readings.map(({ text }) => text[index]).join(""),
+  );
+
+  for (const sequence of digits) assert.equal(new Set(sequence).size, 10);
+
+  assert.equal(new Set(digits).size, 4);
+  assert.equal(mag.capacity, 30);
+  assert.equal(mag.rounds, 13);
+
+  g.rifle.spend();
+  assert.equal(mag.rounds, 12);
+
+  g.action("KeyU");
+  body.add(factory);
+  g.action("KeyR");
+  hud.draw(g);
+
+  assert.equal(readings.at(-1).text, "50/50");
+  assert.notEqual(readings.at(-1).color, "#ffffff");
+});
+
+test("manual unloading marks rifle magazines white and gives loaded factory mags priority", async () => {
+  const { InventoryView } = await import("../src/render/InventoryView.ts");
+  const g = start();
+  const { body } = g.inventory;
+  const mag = g.rifle.spares[0];
+  const factory = rifleMagazine(30, 6);
+
+  g.rifle.magazine = undefined;
+  body.add(factory);
+  manageAmmo(body, mag, true);
+
+  const labels = [];
+  const view = new InventoryView({
+    getContext: () => ({
+      fillRect() {},
+      measureText: () => ({ width: 0 }),
+
+      fillText(text) {
+        if (text.includes("49/50")) labels.push(this.fillStyle);
+      },
+    }),
+  });
+
+  g.action("KeyI");
+  g.menu.index = body.items.indexOf(mag);
+  view.draw(g);
+  g.menu.index = body.items.indexOf(factory);
+  view.draw(g);
+  g.action("Escape");
+
+  assert.deepEqual(labels, ["#ffffff", "#ffffff"]);
+
+  g.action("KeyR");
+  assert.equal(g.rifle.magazine, factory);
+
+  factory.rounds = 0;
+  g.action("KeyU");
+  g.action("KeyR");
+
+  assert.equal(g.notice.message, "Unauthorized Magazines Will Void Warranty.");
+});
+
+test("seating rolls once from two to fifteen smacks with a peak at five and no countdown", (t) => {
+  const g = start();
+  const { body } = g.inventory;
+  const mag = g.rifle.spares[0];
+  const counts = new Map();
+
+  manageAmmo(body, mag, true);
+  body.remove(mag);
+
+  let roll = 0;
+  const random = t.mock.method(Math, "random", () => roll);
+
+  for (let i = 0; i < 100; i++) {
+    roll = (i + 0.5) / 100;
+    g.rifle.magazine = undefined;
+    body.add(mag);
+
+    assert.equal(
+      fit(body, g.rifle),
+      "Unauthorized Magazines Will Void Warranty.",
+    );
+
+    let smacks = 0;
+
+    while (!g.rifle.magazine && smacks < 15) {
+      const message = fit(body, g.rifle);
+      assert.doesNotMatch(message, /[0-9]/);
+      smacks++;
+    }
+
+    assert.equal(g.rifle.magazine, mag);
+    counts.set(smacks, (counts.get(smacks) ?? 0) + 1);
+  }
+
+  assert.equal(random.mock.callCount(), 100);
+  assert.equal(counts.size, 14);
+  assert.equal(Math.min(...counts.keys()), 2);
+  assert.equal(Math.max(...counts.keys()), 15);
+  assert.equal(counts.get(5), Math.max(...counts.values()));
+  assert.ok(counts.get(4) + counts.get(5) + counts.get(6) > 50);
 });

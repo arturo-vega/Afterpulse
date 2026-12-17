@@ -17,6 +17,13 @@ const left = 922;
 const right = 1262;
 const lineHeight = 18;
 
+// cycle each digit at its own rate without changing the magazine itself.
+function faultyCount(tick: number) {
+  const digit = (speed: number) => Math.floor(tick * speed) % 10;
+
+  return `${digit(2 / 3)}${digit(1)}/${digit(4 / 5)}${digit(3 / 5)}`;
+}
+
 // show the current run, player condition, equipment, and action prompts.
 export class Hud extends Drawing {
   draw(game: Game) {
@@ -337,8 +344,7 @@ export class Hud extends Drawing {
           "LAUNCHER [T]",
           active.launcher?.loaded ? "LOADED" : "EMPTY",
         );
-
-      if (!active.launcher && active.family === "caseless")
+      else if (active.family === "caseless" && active.carry === "slung")
         this.field(
           18,
           "HEAT",
@@ -351,10 +357,14 @@ export class Hud extends Drawing {
 
       this.field(15, "MODE [V]", active.fireMode.label);
 
+      const faulty = mag?.kind === "magazine" && mag.unauthorized;
+      const reading = mag ? mag.rounds + "/" + mag.capacity : "--";
+
       this.field(
         16,
         mag ? "MAGAZINE [U]" : "MAGAZINE [R]",
-        mag ? mag.rounds + "/" + mag.capacity : "--",
+        faulty ? faultyCount(tick) : reading,
+        faulty ? "#ffffff" : Bright,
       );
 
       this.field(
@@ -384,13 +394,14 @@ export class Hud extends Drawing {
   }
 
   private log(game: Game) {
-    const entries = game.logs.slice(0, 5).reverse();
+    const entries = game.logEntries.slice().reverse();
 
-    entries.forEach((entry, index) => {
+    entries.forEach(({ time, message, highlight }, index) => {
       const y = 615 + index * 16;
-      const color = entry.includes("Wounded") ? Red : Green;
-      this.label(entry.slice(0, 5), 16, y, Dim);
-      this.label(entry.slice(8), 72, y, color);
+      const color = message.includes("Wounded") ? Red : Green;
+
+      this.label(time, 16, y, Dim);
+      this.label(message, 72, y, highlight ? "#ffffff" : color);
     });
 
     if (

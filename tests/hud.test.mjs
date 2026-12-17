@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
+import { manageAmmo } from "../src/inventory/Ammo.ts";
+import { deploy } from "../src/game/Loadouts.ts";
 import { Hud } from "../src/render/Hud.ts";
 
 test("sidebar groups held gear and shows blood loss only while wounded", () => {
@@ -110,42 +112,49 @@ test("pace shows the next stride and warnings alternate red shades", () => {
   }
 });
 
-test("rifle heat stays hidden until the held name flashes red", () => {
-  const game = new Game(undefined, "relay");
-  game.inventory.body.add(game.rifle);
+for (const index of [0, 1]) {
+  const name = index === 0 ? "Launcher rifle" : "Standard";
 
-  const colors = new Map();
+  test(`${name} hides heat and flashes red on overheat`, () => {
+    const game = new Game(undefined, "relay");
+    deploy(game.inventory, 0);
+    const weapon = game.inventory.weapons[index];
+    game.inventory.equip(weapon);
 
-  const hud = new Hud({
-    getContext: () => ({
-      fillRect() {},
-      measureText() {
-        return { width: 0 };
-      },
-      fillText(text) {
-        colors.set(text, this.fillStyle);
-      },
-    }),
+    const colors = new Map();
+
+    const hud = new Hud({
+      getContext: () => ({
+        fillRect() {},
+        measureText() {
+          return { width: 0 };
+        },
+        fillText(text) {
+          colors.set(text, this.fillStyle);
+        },
+      }),
+    });
+
+    const label = weapon.name.toUpperCase();
+    weapon.heat = 92;
+    hud.draw(game);
+
+    assert.equal(colors.has("HEAT"), false);
+    assert.equal(colors.has("92%"), false);
+    assert.equal(colors.has("DANGER"), false);
+    assert.equal(colors.get(label), "#a4ff9b");
+
+    weapon.overheated = true;
+    hud.draw(game);
+
+    assert.equal(colors.get(label), "#ff5555");
+
+    game.tick = 6;
+    hud.draw(game);
+
+    assert.equal(colors.get(label), "#802020");
   });
-
-  const label = game.rifle.name.toUpperCase();
-  game.rifle.heat = 92;
-  hud.draw(game);
-
-  assert.equal(colors.has("HEAT"), false);
-  assert.equal(colors.has("DANGER"), false);
-  assert.equal(colors.get(label), "#a4ff9b");
-
-  game.rifle.overheated = true;
-  hud.draw(game);
-
-  assert.equal(colors.get(label), "#ff5555");
-
-  game.tick = 6;
-  hud.draw(game);
-
-  assert.equal(colors.get(label), "#802020");
-});
+}
 
 test("Re-Blood shows its green rate separately from red bleeding until it ends", () => {
   const game = new Game(undefined, "relay");
@@ -181,4 +190,43 @@ test("Re-Blood shows its green rate separately from red bleeding until it ends",
 
   assert.ok(!rates.has("(+50 ML/S)"));
   assert.ok(rates.has("(-10 ML/S)"));
+});
+
+test("Standard seating messages stay white in the console after the prompt expires", (t) => {
+  const game = new Game(undefined, "relay");
+  deploy(game.inventory, 0);
+  game.action("KeyQ");
+
+  const { body, active } = game.inventory;
+  manageAmmo(body, active.spares[0], true);
+  game.action("KeyU");
+  body.remove(active.spares.find((mag) => !mag.unauthorized));
+
+  const lines = [];
+  const hud = new Hud({
+    getContext: () => ({
+      fillRect() {},
+      measureText: () => ({ width: 0 }),
+
+      fillText(text, x, y) {
+        if (x === 72 && y >= 615 && y < 699) lines.push([text, this.fillStyle]);
+      },
+    }),
+  });
+
+  t.mock.method(Math, "random", () => 0);
+  game.log("Ready.");
+  game.action("KeyR");
+  game.action("KeyR");
+  game.action("KeyR");
+  game.tick += 21;
+  hud.draw(game);
+
+  assert.deepEqual(lines, [
+    ["Ready.", "#57e87a"],
+    ["Unauthorized Magazines Will Void Warranty.", "#ffffff"],
+    ["You smack the magazine into the well.", "#ffffff"],
+    ["You smack the magazine into the well.", "#ffffff"],
+    ["Magazine fitted.", "#ffffff"],
+  ]);
 });
