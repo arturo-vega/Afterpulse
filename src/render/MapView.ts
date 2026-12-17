@@ -7,7 +7,8 @@ import { inView, halfWidth, halfHeight } from "../world/Viewport.ts";
 import { font } from "./font.ts";
 import type { Game } from "../game/Game.ts";
 
-import { ray, same, type Point } from "../world/geometry.ts";
+import { Pulse } from "../game/Pulse.ts";
+import { same, type Point } from "../world/geometry.ts";
 import { Drawing, Black, Bright, Gold, Cyan, Green, Red } from "./Drawing.ts";
 
 const faded = {
@@ -261,19 +262,30 @@ export class MapView extends Drawing {
     }
 
     const target = game.player.target;
+    let endpoint = target;
 
     if (target) {
       const cover = game.player.cover;
-      const path = ray(this.origin, target);
+      const preview = new Pulse(game, target, {
+        preview: true,
+        visibleOnly: true,
+      });
 
-      for (const [i, p] of path.entries()) {
-        if (!this.inside(p)) break;
-        if (sight.sees(p) && (game.hall.at(p).solid || game.occupied(p))) break;
+      endpoint = preview.path.at(-1) ?? target;
 
-        const fraction = (i + 1) / path.length;
-        const x = halfWidth + (target.x - this.origin.x) * fraction;
-        const y = halfHeight + (target.y - this.origin.y) * fraction;
-        const accuracy = game.player.accuracyAt(p, cover);
+      // space dots along the straight line, one per eight-direction step.
+      const dx = endpoint.x - player.x;
+      const dy = endpoint.y - player.y;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+
+      for (let i = 1; i <= steps; i++) {
+        const point = {
+          x: player.x + (dx * i) / steps,
+          y: player.y + (dy * i) / steps,
+        };
+
+        const { x, y } = this.screen(point);
+        const accuracy = game.player.accuracyAt(point, cover);
 
         this.rect(
           Math.round(x * 8 + 11),
@@ -375,11 +387,19 @@ export class MapView extends Drawing {
       this.rect(x, y + 5, 2, 2, Red);
     }
 
-    const focus = game.examine ?? target;
-    if (!focus || !this.inside(focus)) return;
+    if (game.examine) return this.cursor(game.examine, Bright);
+    if (!target || !endpoint) return;
 
-    const cursor = this.screen(focus);
-    this.ink.strokeStyle = game.examine ? Bright : Cyan;
+    this.cursor(endpoint, Cyan);
+    if (!same(endpoint, target)) this.cursor(target, Red);
+  }
+
+  // outline the centered shot endpoint and any blocked cursor beyond it.
+  private cursor(point: Point, color: string) {
+    if (!this.inside(point)) return;
+
+    const cursor = this.screen(point);
+    this.ink.strokeStyle = color;
 
     this.ink.strokeRect(
       (cursor.x + 1) * 8 - 0.5,

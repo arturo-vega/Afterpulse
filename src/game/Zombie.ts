@@ -1,5 +1,4 @@
 import { Human } from "./Human.ts";
-import { attack } from "./Sentry.ts";
 import type { Game } from "./Game.ts";
 import type { Weapon } from "./Weapon.ts";
 import { distance, type Point } from "../world/geometry.ts";
@@ -51,7 +50,7 @@ export class Zombie extends Human {
   override act(game: Game) {
     if (this.dead) return;
 
-    this.endurance.step(this);
+    this.step();
 
     // finish the current stride before choosing another action.
     if (this.endurance.moving || this.endurance.collapsed) return;
@@ -59,6 +58,8 @@ export class Zombie extends Human {
     const p = game.player.position;
     const range = distance(this.position, p);
     const weapon = this.inventory.active;
+
+    this.target = undefined;
 
     if (range <= 1.5 && game.hall.clear(this.position, p)) {
       if (game.tick >= this.nextAttack) {
@@ -71,6 +72,7 @@ export class Zombie extends Human {
     }
 
     if (weapon?.chambered && range <= 12 && game.hall.clear(this.position, p)) {
+      this.target = { ...p };
       if (game.tick < this.nextAttack) return;
 
       if (!this.remaining) {
@@ -79,7 +81,7 @@ export class Zombie extends Human {
         else weapon.selectMode("semi");
       }
 
-      attack(game, this.position, weapon, (this.accuracyAt(p) / 100) * 0.4);
+      game.fireAtPlayer(this, weapon);
 
       if (this.remaining) this.remaining--;
 

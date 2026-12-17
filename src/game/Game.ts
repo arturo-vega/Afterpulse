@@ -955,27 +955,57 @@ export class Game {
       }
     }
 
-    const penalty = weapon.fireMode.penalty;
     this.cooldown = 2 * count;
     this.flash = energy ? 4 : 0;
     this.trace = [];
 
-    for (let i = 0; i < count; i++) {
-      this.emit(weapon.definition.sound, this.player.position, i / 10);
+    this.fireRounds(this.player, weapon, target, count);
+    this.refreshSight();
 
-      const direction = shotDirection(
-        this.player.position,
-        target,
-        this.player.spread,
-      );
+    if (energy && weapon.charge && Math.random() < 0.08) {
+      weapon.phase = "fault";
+      this.log("Phase fault. C to synchronize.");
+    }
+  }
+
+  // keep enemy timing decisions separate from shared ballistics.
+  fireAtPlayer(shooter: Human, weapon: Weapon) {
+    const target = this.player.position;
+    if (shooter.dead || shooter.endurance.collapsed || shooter.health.care)
+      return;
+    if (!this.hall.clear(shooter.position, target)) return;
+
+    const count = weapon.spend();
+    if (!count) return;
+
+    if (!this.flash) this.trace = [];
+    this.incoming ??= "miss";
+    this.flash = 5;
+    this.fireRounds(shooter, weapon, target, count);
+  }
+
+  // sample each round from its shooter's current focus, readiness and recoil.
+  private fireRounds(
+    shooter: Player,
+    weapon: Weapon,
+    target: Point,
+    count: number,
+  ) {
+    const energy = weapon.family === "energy";
+    const penalty = weapon.fireMode.penalty;
+
+    for (let i = 0; i < count; i++) {
+      this.emit(weapon.definition.sound, shooter.position, i / 10);
+
+      const direction = shotDirection(shooter.position, target, shooter.spread);
 
       const coverHit = this.hall.intercepted(
-        this.player.position,
+        shooter.position,
         target,
         Math.random(),
       );
 
-      this.player.disturbAim(penalty);
+      shooter.disturbAim(penalty);
 
       const volley = weapon.definition.volley;
 
@@ -985,6 +1015,7 @@ export class Game {
           target,
           direction,
           volley.spacing,
+          shooter,
           coverHit,
         );
 
@@ -992,7 +1023,7 @@ export class Game {
           this.flights.push(
             new ProjectileFlight(
               pellet,
-              this.tick + 1,
+              this.tick + 1 + 2 * i,
               undefined,
               "pellet",
               volley.damage,
@@ -1003,6 +1034,7 @@ export class Game {
       }
 
       const pulse = new Pulse(this, target, {
+        shooter,
         direction,
         coverHit,
         flight: !energy,
@@ -1025,31 +1057,27 @@ export class Game {
 
       this.pulseTrace = pulse;
       this.trace = pulse.path;
-      this.resolveImpact(pulse.impact, pulse.path[pulse.path.length - 1]);
+      this.resolveImpact(
+        pulse.impact,
+        pulse.path[pulse.path.length - 1],
+        "energy",
+        1,
+        shooter.position,
+      );
     }
 
     this.sight.flash(
-      energy ? [this.player.position, ...this.trace] : [this.player.position],
+      energy ? [shooter.position, ...this.trace] : [shooter.position],
       energy ? 5 : 8,
       this.tick + 1,
     );
 
-    this.refreshSight();
+    shooter.focus = energy ? 0 : Math.max(0, shooter.focus - count * penalty);
 
-    this.player.focus = energy
-      ? 0
-      : Math.max(0, this.player.focus - count * penalty);
-
-    this.player.stress = Math.min(
+    shooter.stress = Math.min(
       55,
-      this.player.stress +
-        (energy ? 12 : count * (weapon.fireMode.stress ?? 2)),
+      shooter.stress + (energy ? 12 : count * (weapon.fireMode.stress ?? 2)),
     );
-
-    if (energy && weapon.charge && Math.random() < 0.08) {
-      weapon.phase = "fault";
-      this.log("Phase fault. C to synchronize.");
-    }
   }
 
   // check each projectile against the current positions of actors.
@@ -1122,6 +1150,25 @@ export class Game {
     origin = this.player.position,
     reach = 2,
   ) {
+    if (impact === "player") {
+      if (this.player.dead) return;
+
+      const { part, rate, outcome } = this.player.receiveHit(source, damage);
+      this.incoming = "hit";
+      this.flash = 5;
+
+      if (rate) splatter(this.hall, origin, point, this.player.fluid, reach);
+
+      return this.log(
+        (rate ? "Wounded! " : "Hit! ") +
+          part.name +
+          " (" +
+          outcome +
+          ")" +
+          (rate ? "  -" + rate + " ML/S" : ""),
+      );
+    }
+
     if (impact instanceof Human) {
       const { part, rate, outcome } = impact.receiveHit(source, damage);
       impact.frighten(this.tick);

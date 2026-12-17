@@ -24,6 +24,7 @@ export class Visibility {
   private glow = this.base.slice();
 
   private visible = new Uint8Array(Width * Height);
+  private rememberedSolid = new Uint8Array(Width * Height);
   private memory = new Map<number, string>();
   private stainMemory = new Map<number, Stains>();
 
@@ -49,6 +50,11 @@ export class Visibility {
 
   sees(p: Point) {
     return !!this.visible[index(p)];
+  }
+
+  // aim previews use the last observed state of walls and doors.
+  knownSolid(p: Point) {
+    return !!this.rememberedSolid[index(p)];
   }
 
   rememberedStains(p: Point) {
@@ -130,13 +136,9 @@ export class Visibility {
       const i = index(tile);
       this.light[i] = Math.max(this.ambient[i], this.glow[i]);
 
-      const adjacent =
-        Math.abs(tile.x - origin.x) <= 1 && Math.abs(tile.y - origin.y) <= 1;
-
       if (
-        !adjacent &&
-        (distance(origin, tile) > reach[this.level(tile)] ||
-          !this.hall.clear(origin, tile))
+        distance(origin, tile) > reach[this.level(tile)] ||
+        !this.hall.clear(origin, tile)
       ) {
         if (this.visible[i] && tile.stains)
           this.stainMemory.set(i, new Map(tile.stains));
@@ -145,8 +147,9 @@ export class Visibility {
         continue;
       }
 
-      this.visible[index(tile)] = 1;
-      this.memory.set(index(tile), this.symbol(tile));
+      this.visible[i] = 1;
+      this.rememberedSolid[i] = Number(tile.solid);
+      this.memory.set(i, this.symbol(tile));
     }
   }
 
@@ -160,7 +163,7 @@ export class Visibility {
     // descending passes let newly lit tiles carry the next, weaker level.
     for (let level = levels.length - 1; level >= 2; level--) {
       for (const source of this.hall.tiles) {
-        if (buffer[index(source)] !== level || source.opaque) continue;
+        if (buffer[index(source)] !== level || source.solid) continue;
 
         for (
           let y = Math.max(0, source.y - 1);
@@ -184,6 +187,12 @@ export class Visibility {
 
   // trace light from a source through the surrounding terrain.
   private shine(buffer: Uint8Array, source: Point, radius: number) {
+    // an impact can light the wall itself without shining through its back.
+    if (this.hall.at(source).solid) {
+      buffer[index(source)] = 4;
+      return;
+    }
+
     for (
       let y = Math.max(0, source.y - radius);
       y <= Math.min(Height - 1, source.y + radius);

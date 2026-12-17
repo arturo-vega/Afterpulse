@@ -77,6 +77,7 @@ export class Targeting {
 
     if (!chosen && !inView(player.position, fallback)) return;
 
+    // keep the requested direction even when the shot will stop short.
     this.locked = chosen;
     player.target = { ...(chosen?.position ?? fallback) };
     player.focus = 0;

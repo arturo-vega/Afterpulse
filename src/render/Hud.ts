@@ -179,7 +179,11 @@ export class Hud extends Drawing {
   private vitals({ player, tick, sprintSelected }: Game) {
     const { pressure, blood, wound } = player;
     const blink = tick % 16 < 8 ? Red : "#782525";
-    const warning = blood < 3000 ? blink : wound || blood < 3500 ? Red : Bright;
+    const warning = player.criticalBlood
+      ? blink
+      : wound || blood < 3500
+        ? Red
+        : Bright;
 
     const collapsed = player.endurance.collapsed;
 

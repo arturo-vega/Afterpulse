@@ -75,34 +75,38 @@ export class Renderer extends Drawing {
     line("SELECT LOADOUT", 849, 152);
     this.rect(240, 180, 800, 1, Rule);
 
-    loadouts.forEach(({ name, quote, gear }, i) => {
-      const y = 196 + i * 101;
-      const active = i === index;
+    // scroll the names independently so larger kits have room for their gear.
+    const rows = 8;
+    const start = Math.max(0, Math.min(index - 3, loadouts.length - rows));
+    const visible = loadouts.slice(start, start + rows);
+
+    visible.forEach(({ name }, row) => {
+      const y = 196 + row * 38;
+      const active = start + row === index;
 
       if (active) {
-        this.rect(240, y, 800, 96, "#0b2213");
-        this.rect(240, y, 3, 96, Bright);
+        this.rect(240, y, 324, 34, "#0b2213");
+        this.rect(240, y, 3, 34, Bright);
       }
 
-      line(
+      ctx.fillStyle = active ? Bright : Green;
+      ctx.fillText(
         (active ? ">  " : "   ") + name.toUpperCase(),
         256,
-        y + 32,
-        active ? Bright : Green,
-      );
-
-      line(quote, 279, y + 60, active ? Bright : Dim);
-
-      gear.forEach((item, j) =>
-        line(
-          item,
-          655,
-          y + 48 + (j - (gear.length - 1) / 2) * 20,
-          active ? Green : Dim,
-        ),
+        y + 17,
+        292,
       );
     });
 
+    const { quote, lines } = loadouts[index];
+    this.rect(584, 196, 1, 300, Rule);
+    ctx.fillStyle = Bright;
+    this.paragraph(quote, 608, 213, 420, 20);
+
+    const spacing = Math.min(24, 220 / lines.length);
+    lines.forEach((item, row) => line(item, 608, 268 + row * spacing));
+
+    line(`${index + 1} / ${loadouts.length}`, 608, 542, Dim);
     this.rect(240, 510, 800, 1, Rule);
     line("[UP/DOWN] SELECT", 240, 542);
     line("[ENTER] DEPLOY", 930, 542, Bright);

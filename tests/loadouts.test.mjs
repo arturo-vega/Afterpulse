@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { deploy } from "../src/game/Loadouts.ts";
+import { Keyboard } from "../src/input/Keyboard.ts";
+import { Renderer } from "../src/render/Renderer.ts";
+import { deploy, loadouts, prepareLoadout } from "../src/game/Loadouts.ts";
 import { manageAmmo } from "../src/inventory/Ammo.ts";
 import { medicine, looseAmmo } from "../src/inventory/Item.ts";
 
@@ -236,8 +238,8 @@ test("spent cases stack by type across pile pickups and pack transfers", () => {
 
   assert.equal(cases[0].grams, 30);
   assert.equal(cases[0].volume, 30);
-  assert.equal(body.items.find((item) => item.kind === "ammo").rounds, 24);
-  assert.equal(body.items.find((item) => item.kind === "shells").rounds, 12);
+  assert.equal(body.items.find((item) => item.kind === "ammo").rounds, 30);
+  assert.equal(body.items.find((item) => item.kind === "shells").rounds, 36);
 
   body.transfer(cases[0], pack);
   dirty.dropCases(g, 1);
@@ -250,4 +252,157 @@ test("spent cases stack by type across pile pickups and pack transfers", () => {
   assert.equal(pack.items[0].rounds, 7);
   assert.equal(pack.grams, 35);
   assert.equal(pack.volume, 35);
+});
+
+test("a new kit scrolls into view and deploys the equipment shown", (t) => {
+  const original = loadouts.length;
+  globalThis.window = { devicePixelRatio: 1, addEventListener() {} };
+
+  t.after(() => {
+    loadouts.length = original;
+    delete globalThis.window;
+  });
+
+  for (let i = 1; i <= 10; i++) {
+    loadouts.push(
+      prepareLoadout({
+        name: "Scout " + i,
+        quote: "Travel light.",
+        gear: {
+          weapons: [{ id: "standard" }],
+          items: { "3.0 mm 20-round": 2, grenade: 2, "Re-Blood": 1 },
+          armor: "none",
+          rucksack: true,
+        },
+      }),
+    );
+  }
+
+  const text = [];
+  const canvas = {
+    clientWidth: 1280,
+    clientHeight: 720,
+    getContext: () => ({
+      canvas,
+      setTransform() {},
+      fillRect() {},
+      measureText: (value) => ({ width: value.length * 8 }),
+      fillText(value) {
+        text.push(value);
+      },
+    }),
+  };
+
+  const controls = new Keyboard(undefined, true);
+  const renderer = new Renderer(canvas);
+
+  window.onkeydown({ code: "ArrowUp", preventDefault() {} });
+  renderer.loadout(controls.selection);
+
+  assert.ok(text.includes(">  SCOUT 10"));
+  assert.ok(text.includes("Travel light."));
+  assert.ok(text.includes("Standard   20-round mag fitted"));
+  assert.ok(text.includes("2 × 3.0 mm 20-round magazine"));
+  assert.ok(text.includes("2 × Hand grenade"));
+  assert.ok(text.includes("Re-Blood"));
+
+  window.onkeydown({ code: "Enter", preventDefault() {} });
+
+  const inv = controls.game.inventory;
+  assert.equal(controls.choosing, false);
+  assert.equal(inv.active.name, "Standard");
+  assert.equal(inv.active.spares.length, 2);
+  assert.equal(inv.body.items.filter((i) => i.kind === "grenade").length, 2);
+  assert.ok(inv.supplies.some((item) => item.name === "Re-Blood"));
+  assert.equal(inv.armor, undefined);
+  assert.ok(inv.packGrams);
+});
+
+test("redeploying replaces worn gear and makes fresh magazines", () => {
+  const { inventory } = start(0);
+  const gun = inventory.active;
+  gun.spend();
+
+  deploy(inventory, 2);
+  assert.equal(inventory.grams, 0);
+
+  deploy(inventory, 0);
+  assert.notEqual(inventory.active, gun);
+  assert.equal(inventory.active.charge, 50);
+  assert.ok(inventory.pack.capacity);
+});
+
+// build a custom kit without changing the global selection list.
+function customKit(items, rucksack = true, weapons = []) {
+  return prepareLoadout({
+    name: "Test",
+    quote: "",
+    gear: { weapons, items, armor: "none", rucksack },
+  });
+}
+
+test("Operator puts the second grenade in the pack", () => {
+  const { body, pack } = start(0).inventory;
+
+  assert.equal(body.items.filter((item) => item.kind === "grenade").length, 1);
+  assert.deepEqual(
+    pack.items.map((item) => item.kind),
+    ["grenade"],
+  );
+  assert.ok(loadouts[0].lines.includes("2 × Hand grenade (1 packed)"));
+});
+
+test("a full body without a pack discards excess gear and still fits smaller items", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const kit = customKit({ medkit: 6, cell: 1, grenade: 1 }, false);
+  const inv = start(2).inventory;
+
+  kit.deploy(inv);
+
+  assert.equal(inv.body.volume, 7950);
+  assert.equal(inv.pack.volume, 0);
+  assert.deepEqual(kit.lines, ["4 × Medkit", "Hand grenade"]);
+  assert.equal(warn.mock.callCount(), 2);
+  assert.match(warn.mock.calls[0].arguments[0], /Test.*Discarded 2 × Medkit/);
+  assert.match(warn.mock.calls[1].arguments[0], /Discarded 1 × Pulse cell/);
+});
+
+test("loose ammo fills both containers and warns once for the remainder", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const kit = customKit({ shells: 900 });
+  const inv = start(2).inventory;
+
+  kit.deploy(inv);
+
+  assert.equal(inv.body.volume, 8000);
+  assert.equal(inv.pack.volume, 36000);
+  assert.ok(inv.body.items.every((item) => item.volume <= inv.body.maxItem));
+  assert.ok(inv.pack.items.every((item) => item.volume <= inv.pack.maxItem));
+  assert.ok(kit.lines.includes("880 × Shells (720 packed)"));
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /Discarded 20 × Shells/);
+});
+
+test("a rifle can start with a 30-round magazine and carry both sizes", () => {
+  const kit = customKit({ "3.7 mm 50-round": 2, "3.7 mm 30-round": 1 }, true, [
+    { id: "rifle", magazine: "3.7 mm 30-round" },
+  ]);
+  const inv = start(2).inventory;
+
+  kit.deploy(inv);
+
+  assert.equal(inv.active.magazine.capacity, 30);
+  assert.equal(inv.active.magazine.rounds, 30);
+  assert.deepEqual(
+    inv.active.spares.map((mag) => mag.capacity),
+    [50, 50, 30],
+  );
+  assert.notEqual(inv.active.spares[0], inv.active.spares[1]);
+});
+
+test("unknown items and incompatible fitted magazines are rejected", () => {
+  assert.throws(() => customKit({ typo: 1 }), /Test.*Unknown item typo/);
+
+  const wrong = { id: "standard", magazine: "3.7 mm 30-round" };
+  assert.throws(() => customKit({}, true, [wrong]), /Invalid magazine/);
 });

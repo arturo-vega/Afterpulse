@@ -203,6 +203,15 @@ export class RelayHall {
     return false;
   }
 
+  // a line grazing either solid face cannot pass through the corner.
+  cornerBlocker(a: Point, b: Point) {
+    const first = this.at(a);
+    if (first.solid) return first;
+
+    const second = this.at(b);
+    if (second.solid) return second;
+  }
+
   // walk tile boundaries until a blocking surface interrupts the line.
   private obstruction(
     a: Point,
@@ -226,12 +235,8 @@ export class RelayHall {
         const across = this.tiles[y * Width + x + sx];
         const down = this.tiles[(y + sy) * Width + x];
 
-        if (
-          includeCover
-            ? across.solid && down.solid
-            : across.opaque && down.opaque
-        )
-          return across;
+        const blocker = this.cornerBlocker(across, down);
+        if (blocker) return blocker;
       }
 
       if (nextX <= nextY) {
@@ -247,7 +252,7 @@ export class RelayHall {
       if (x === b.x && y === b.y) return;
 
       const current = this.tiles[y * Width + x];
-      if (includeCover ? current.solid : current.opaque) return current;
+      if (current.solid) return current;
       if (includeCover && current.cover && !this.touches(a, current))
         return current;
     }

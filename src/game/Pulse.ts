@@ -1,13 +1,14 @@
 import { actorRadius } from "./Aim.ts";
 import { same, type Point } from "../world/geometry.ts";
 import type { Game } from "./Game.ts";
+import type { Player } from "./Player.ts";
 import type { Sentry } from "./Sentry.ts";
-
 import type { Human } from "./Human.ts";
 
 type Direction = { dx: number; dy: number; rise: number };
 
-type Impact = "floor" | "ceiling" | "tile" | "reticle" | Sentry | Human;
+type Impact =
+  "floor" | "ceiling" | "tile" | "reticle" | "player" | Sentry | Human;
 
 // trace a shot through the map for aiming previews and live collisions.
 export class Pulse {
@@ -18,6 +19,9 @@ export class Pulse {
 
   private game: Game;
   private coverHit?: Point;
+  private fixture?: Point;
+  private shooter: Player;
+  private visibleOnly: boolean;
   readonly origin: Point;
   private direction: Direction;
   private entries: number[] = [];
@@ -40,24 +44,33 @@ export class Pulse {
       coverHit,
       direction,
       preview,
-      origin = game.player.position,
-
+      shooter = game.player,
+      origin = shooter.position,
+      visibleOnly = false,
+      pellet = false,
       flight,
     }: {
       coverHit?: Point;
       direction?: Direction;
       preview?: boolean;
       origin?: Point;
-
+      shooter?: Player;
+      visibleOnly?: boolean;
+      pellet?: boolean;
       flight?: boolean;
     } = {},
   ) {
     this.game = game;
+    this.shooter = shooter;
+    this.visibleOnly = visibleOnly;
+
     // a scattered throw can aim beyond the hull.
-    const targetsCover =
-      game.hall.contains(target) && game.hall.at(target).cover;
-    this.coverHit = coverHit ?? (targetsCover ? target : undefined);
+    const tile = game.hall.contains(target) ? game.hall.at(target) : undefined;
+    this.coverHit = coverHit ?? (tile?.cover ? target : undefined);
     this.origin = { ...origin };
+
+    // walkable lights only intercept shots deliberately aimed at them.
+    if (tile?.object?.definition.lightSource) this.fixture = { ...target };
 
     this.direction = direction ?? {
       dx: target.x - this.origin.x,
@@ -74,7 +87,7 @@ export class Pulse {
       rise,
       preview ? target : undefined,
       flight,
-      game.inventory.active?.definition.volley ? 3 : 4,
+      pellet ? 3 : 4,
     );
   }
 
@@ -84,6 +97,7 @@ export class Pulse {
     target: Point,
     direction: Direction,
     spacing: number,
+    shooter: Player,
     coverHit?: Point,
   ) {
     const { dx, dy, rise } = direction;
@@ -92,6 +106,8 @@ export class Pulse {
       (offset) =>
         new Pulse(game, target, {
           flight: true,
+          shooter,
+          pellet: true,
           coverHit,
           direction: { dx: dx - dy * offset, dy: dy + dx * offset, rise },
         }),
@@ -103,26 +119,37 @@ export class Pulse {
     const point = this.path[index];
     const corner = this.corners.get(index);
 
-    if (corner && corner.every((p) => this.game.hall.at(p).solid)) {
+    // never reveal an unseen corner through the free-aim cursor.
+    const wall =
+      corner &&
+      (this.visibleOnly
+        ? corner.find((p) => this.game.sight.knownSolid(p))
+        : this.game.hall.cornerBlocker(...corner));
+
+    if (wall) {
       this.samples[index] = this.position(this.entries[index]);
-      return { point: corner[0], impact: "tile" as const };
+      return { point: { x: wall.x, y: wall.y }, impact: "tile" as const };
     }
 
     const tile = this.game.hall.at(point);
 
-    if (
-      tile.solid ||
-      (tile.cover && this.coverHit && same(point, this.coverHit))
-    ) {
+    const solid = this.visibleOnly
+      ? this.game.sight.knownSolid(point)
+      : tile.solid;
+
+    if (solid || (tile.cover && this.coverHit && same(point, this.coverHit))) {
       this.samples[index] = this.position(this.entries[index]);
       return { point, impact: "tile" as const };
     }
 
+    const { player, enemies, humans } = this.game;
     const actor =
-      this.game.enemies.find((e) => same(e.position, point)) ??
-      this.game.humans.find((h) => same(h.position, point));
+      this.shooter !== player && same(player.position, point)
+        ? "player"
+        : (enemies.find((e) => same(e.position, point)) ??
+          humans.find((h) => h !== this.shooter && same(h.position, point)));
 
-    if (actor) {
+    if (actor && (!this.visibleOnly || this.game.sight.sees(point))) {
       const { dx, dy, rise } = this.direction;
       const x = point.x - this.origin.x,
         y = point.y - this.origin.y;
@@ -135,10 +162,18 @@ export class Pulse {
 
         if (t >= this.entries[index] && t <= this.surfaceTime) {
           this.samples[index] = this.position(t);
-          return { point, impact: actor };
+          return { point, impact: actor } as const;
         }
       }
     }
+
+    if (
+      !actor &&
+      this.fixture &&
+      same(point, this.fixture) &&
+      tile.object?.definition.lightSource
+    )
+      return { point, impact: "tile" as const };
 
     if (
       checkSurface &&
@@ -185,18 +220,21 @@ export class Pulse {
         return rise < 0 ? "floor" : "ceiling";
       }
 
-      if (nextX === nextY) {
+      // normalized directions can differ by a rounding error at exact corners.
+      const corner = Math.abs(nextX - nextY) < 1e-10;
+
+      if (corner) {
         const horizontal = { x: x + stepX, y };
         const vertical = { x, y: y + stepY };
         this.corners.set(this.path.length, [horizontal, vertical]);
       }
 
-      if (nextX === time) {
+      if (corner || nextX === time) {
         x += stepX;
         crossedX++;
       }
 
-      if (nextY === time) {
+      if (corner || nextY === time) {
         y += stepY;
         crossedY++;
       }

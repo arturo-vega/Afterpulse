@@ -26,6 +26,10 @@ export class Player {
     return this.health.bleeding;
   }
 
+  get criticalBlood() {
+    return this.blood < 3000;
+  }
+
   get infusionRate() {
     return !this.dead && this.health.infusion ? 50 : 0;
   }

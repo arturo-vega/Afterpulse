@@ -15,8 +15,8 @@ const packedFraction = 0.6;
 // distinguish ready equipment from the contents of the rucksack.
 export class Inventory {
   readonly body = new Container(8000, 4000);
-  pack = new Container(36000, 16000);
-  packGrams = 1500;
+  pack!: Container;
+  packGrams!: number;
   ground?: Point;
   armor?: Armor;
   private selected?: Weapon;
@@ -46,7 +46,20 @@ export class Inventory {
     return this.selected.name + " selected.";
   }
 
+  // keep the body container shared with weapons when changing starting gear.
+  resetEquipment(rucksack: boolean) {
+    for (const item of [...this.body.items]) this.body.remove(item);
+
+    this.selected = undefined;
+    this.armor = undefined;
+    this.ground = undefined;
+    this.pack = rucksack ? new Container(36000, 16000) : new Container(0, 0);
+    this.packGrams = rucksack ? 1500 : 0;
+  }
+
   constructor() {
+    this.resetEquipment(true);
+
     this.body.add(cell());
     this.body.add(patch());
     this.body.add(patch());

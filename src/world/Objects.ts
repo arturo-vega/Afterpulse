@@ -35,6 +35,7 @@ const wall = {
 // fixtures leave the floor and sight lines clear even when powered off.
 const lamp = {
   ...wall,
+  projectileBlock: 0,
   blocksMovement: false,
   blocksVision: false,
 };

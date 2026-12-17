@@ -15,9 +15,10 @@ export class Endurance {
   private active = false;
   private balance = 1;
   private painTicks = 0;
+  private bloodTicks?: number;
 
   get collapsed() {
-    return this.painTicks > 0 || this.balance < 1;
+    return !!this.bloodTicks || this.painTicks > 0 || this.balance < 1;
   }
 
   get moving() {
@@ -62,7 +63,14 @@ export class Endurance {
     else if (this.painTicks) this.painTicks--;
 
     if (player.health.painStep()) this.painTicks = 80;
-    if (this.painTicks) this.strideTicks = 0;
+
+    // give stabilized actors a way back up even without an infusion.
+    if (!player.criticalBlood) this.bloodTicks = undefined;
+    else if (this.bloodTicks === undefined || player.wound)
+      this.bloodTicks = 4 * ticksPerSecond;
+    else if (this.bloodTicks) this.bloodTicks--;
+
+    if (this.collapsed) this.strideTicks = 0;
 
     this.active = this.moving;
 
@@ -71,7 +79,7 @@ export class Endurance {
       : 0;
 
     const injury = Math.min(1, player.health.injury / 120);
-    const loss = 1 - player.blood / 5000;
+    const loss = 1 - Math.max(0, player.blood) / 5000;
     this.circulation.step(demand, loss, injury, player.stress);
 
     const capacity = (1 - loss) ** 1.5 * (1 - injury * 0.35);

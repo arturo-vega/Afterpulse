@@ -19,15 +19,36 @@ Use Node 24 and run `npm ci` to install dependencies.
 
 ## Starting a run
 
-New runs start in **Rent's Due**. Use Up and Down to pick a loadout and Enter to deploy. Q switches weapons. Magazine totals include the fitted magazines.
+New runs start in **Rent's Due**. Use Up and Down to pick a loadout and Enter to deploy. Q switches weapons. The menu lists fitted magazines separately from extra magazines.
 
-- Operator carries the launcher rifle with five magazines, the Standard with two, plated Kevlar, a helmet and a medkit. The Standard uses its own 20-round magazines. V toggles automatic fire, which builds heat faster.
-- Cowboy carries the Hunter, Dirty Gun, 12 spare shells, 24 spare .44 rounds and unplated Kevlar with a helmet. C opens or closes the selected weapon. The Hunter drops both shells when opened. U opens and empties the Hunter. On the Dirty Gun, open the cylinder with C before pressing U to empty it. R adds one round while open.
+- Operator carries the launcher rifle with five magazines, the Standard with two, plated Kevlar, a helmet, a medkit and two hand grenades. One grenade starts in the rucksack. The Standard uses its own 20-round magazines. V toggles automatic fire, which builds heat faster.
+- Cowboy carries the Hunter, Dirty Gun, 36 spare shells, 30 spare .44 rounds and unplated Kevlar with a helmet. C opens or closes the selected weapon. The Hunter drops both shells when opened. U opens and empties the Hunter. On the Dirty Gun, open the cylinder with C before pressing U to empty it. R adds one round while open.
 - Naked starts with empty pockets and no rucksack or armor.
 
 In Relay Hall the Archaic rifle is three tiles east and two north of spawn. Its spare magazine is one tile farther east. Automatic fire rapidly drains readiness.
 
 M shows medkit stock and lets you use supplies carried on your body. In inventory select the kit and press R to pack one compatible supply from the same container, U to remove the last supply or ? to inspect limits.
+
+## Editing loadouts
+
+Edit [src/game/loadouts.json](src/game/loadouts.json). Copy an entry, change its name, quote and gear, and put it where you want it in the menu. The game generates the equipment list from the same data it uses to fill the inventory. The development server reloads changes. Rebuild with `npm run build` before publishing an updated game.
+
+- `weapons` lists weapons in switch order. Use an ID from [weaponCatalog.ts](src/game/weaponCatalog.ts). Set `magazine` to choose the fitted magazine or omit it for the weapon's default.
+- `items` maps individual supplies to quantities. For magazines and cells, use `3.7 mm 30-round`, `3.7 mm 50-round`, `3.0 mm 20-round`, `7.62x39mm 30-round` or `cell`. These counts exclude fitted magazines.
+- Loose ammunition uses `shells`, `.44`, `3.0 mm`, `3.7 mm` or `7.62x39mm`. Other supplies include `medkit`, `patch`, `grenade`, `payload` (rifle grenade) and medication names.
+- `armor` accepts `none`, `kevlar` or `plated`. Both armor types include a helmet.
+- `rucksack` is true or false. Weapons get space first, followed by items in JSON order. Each item goes on the body if possible, then into the rucksack if available. Loose rounds can split between both. The menu shows packed quantities. Anything that fits nowhere is discarded with a warning in the browser console when the loadouts are read.
+
+This gear starts the rifle with a 30-round magazine and adds two 50-round magazines and another 30-round magazine.
+
+```json
+{
+  "weapons": [{ "id": "rifle", "magazine": "3.7 mm 30-round" }],
+  "items": { "3.7 mm 50-round": 2, "3.7 mm 30-round": 1 },
+  "armor": "kevlar",
+  "rucksack": true
+}
+```
 
 ## Menu and debug tools
 
@@ -52,7 +73,7 @@ Open wounds leave intermittent drops that persist for the run. Shots can spray b
 
 Repeated medication can cause a fatal overdose. Watch the active effects and pulse before using more. These effects are fictional game rules.
 
-Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. They become more frequent as pain rises. A flinch can trigger collapse at 80 or more pain. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Automatic targeting skips downed humans. Shift and direction keys still move the reticle freely.
+Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. They become more frequent as pain rises. A flinch can trigger collapse at 80 or more pain. Players and living NPCs also collapse below 3,000 mL of blood. They can recover after four seconds without bleeding or as soon as Re-Blood restores them to 3,000 mL, provided pain and exhaustion allow it. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Automatic targeting skips downed humans. Shift and direction keys still move the reticle freely.
 
 Unarmored guards lose more blood on impact than the player, and unarmored civilians are more vulnerable still. Guards start with a shotgun or a plain 3.7 mm rifle. The plain rifle shares the firing modes of the launcher variant. Guards and sentries with 3.7 mm rifles start with a full 50-round magazine 80% of the time and a full 30-round magazine otherwise. Unfired rifles drop full. After firing, the magazine drops with a random count from one through the remaining rounds, or stays empty if depleted.
 
@@ -83,11 +104,11 @@ The HUD shows the weight of carried gear in green below 10 kg, yellow from 10 kg
 
 Press F to lock onto the nearest visible threat with a clear path. Guards can be acquired anywhere in the viewport. Robotic sentries retain their 21-tile limit. The reticle follows it until the path is blocked or it moves out of range. With no lock available, the reticle starts on the player.
 
-Use a direction to snap to a visible actor or move one tile if there is no match. Hold Shift to move the cursor one tile at a time without snapping. F sends a pulse along the chosen line. An empty cursor tile does not stop it. Escape cancels aiming.
+Use a direction to snap to a visible actor or move one tile if there is no match. Hold Shift to move the cursor one tile at a time without snapping, even past walls. Blue marks where a centered shot can reach based on visible and remembered obstacles. The line shows one dot per step, counting diagonals as one step. When a known obstacle blocks the shot, the dots stop there and a red outline marks the tile you selected. An undiscovered wall can still stop a bullet. F sends a pulse along the chosen line. An empty cursor tile does not stop it. Escape cancels aiming.
 
 Readiness recovers as you stand still and catch your breath. Keeping the reticle on a target improves aim automatically, with diminishing gains over 15 seconds. Space advances one second.
 
-The chance-to-hit readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Enemy bullets and pellets move across the map while Pulse caster shots leave a beam. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
+The chance-to-hit readout estimates the next round’s chance against a stationary actor centered on the reticle. The shotgun shows the center pellet’s chance. Movement, strain, wounds, pain and accumulated recoil widen the spread. Each round follows its sampled line until it intersects an actor, obstacle, floor or ceiling. Guards and armed zombies use the same projectile paths, recoil and collisions as the player. You can sidestep a shot in flight, and a bystander or closing door can intercept it. Robotic sentries still resolve hits immediately. Pulse caster shots leave a beam. Rifle rounds can overlap in flight and are spaced at least 100 ms apart.
 
 ## Equipment controls
 
@@ -125,7 +146,7 @@ Tap a direction to move immediately. Releasing it advances the remaining travel 
 
 The 65 × 35 viewport follows the player through a 109 × 57 hall. The HUD shows local brightness and movement speed. Unseen tiles stay black. Gray tiles show the last terrain observed there. Lost contacts leave a grey marker at their last observed position.
 
-Visibility depends on light at the destination. A clear line through darkness still reveals distant lit areas. Dim, dark and pitch-black destinations have sight limits of 10, 5 and 2 tiles respectively. Characters, sight and light pass through all lamp tiles. Standard lamps appear as L and turn off on the first hit. Firing and explosions briefly illuminate the map.
+Sight, light and centered shots all stop at a solid wall corner, even across a single diagonal step. You can aim at the wall itself. Low cover still allows sight and can intercept rounds. Visibility depends on light at the destination. A clear line through darkness still reveals distant lit areas. Dim, dark and pitch-black destinations have sight limits of 10, 5 and 2 tiles respectively. Characters, sight and light pass through all lamp tiles. Shots pass lamps unless you aim directly at them. Standard lamps appear as L and turn off on the first hit. Firing and explosions briefly illuminate the map.
 
 ## Additional game controls
 

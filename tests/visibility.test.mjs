@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Pulse } from "../src/game/Pulse.ts";
 import { Game } from "../src/game/Game.ts";
 import { Sentry } from "../src/game/Sentry.ts";
 import { Width, Height } from "../src/world/RelayHall.ts";
@@ -441,7 +442,7 @@ test("a flash spills through an open door, stops at closed doors and sealed corn
   assert.ok(sight.level({ x: 9, y: 15 }) < 3);
 });
 
-test("all eight neighboring tiles are visible even in a dark enclosed corner", () => {
+test("adjacent wall faces remain visible but their enclosed diagonals are hidden", () => {
   const { hall, sight, player } = dark();
   const { x, y } = player.position;
 
@@ -460,9 +461,106 @@ test("all eight neighboring tiles are visible even in a dark enclosed corner", (
       const p = { x: x + dx, y: y + dy };
 
       assert.equal(sight.level(p), 0);
-      assert.ok(sight.sees(p));
-      assert.equal(sight.remembered(p), hall.at(p).glyph);
+      assert.equal(sight.sees(p), dx === 0 || dy === 0);
     }
 
   assert.equal(sight.sees({ x: x + 2, y }), false);
+});
+
+// capture both cursor outlines and the centers of the aim dots.
+function aimFrame(game) {
+  const marks = [];
+  const dots = [];
+  const view = new MapView({
+    getContext: () => ({
+      strokeRect(x, y) {
+        marks.push({ x, y, color: this.strokeStyle });
+      },
+
+      fillRect(x, y, w, h) {
+        if (w === 2 && h === 2) dots.push({ x, y });
+      },
+    }),
+  });
+
+  view.draw(game);
+
+  return { marks, dots };
+}
+
+test("aim draws one dot per step including diagonal moves", () => {
+  const game = dark();
+  game.player.target = point(10);
+
+  assert.deepEqual(aimFrame(game).dots, [
+    { x: 275, y: 184 },
+    { x: 283, y: 184 },
+  ]);
+
+  game.player.target = { x: 10, y: 13 };
+
+  assert.deepEqual(aimFrame(game).dots, [
+    { x: 275, y: 179 },
+    { x: 283, y: 174 },
+  ]);
+});
+
+test("an undiscovered corner blocks the shot without shortening the preview", () => {
+  const game = dark();
+  game.humans = [];
+  const wall = { x: 13, y: 10 };
+  const target = { x: 14, y: 8 };
+  assert.ok(game.hall.place(wall, "#"));
+  game.player.target = target;
+
+  const { marks, dots } = aimFrame(game);
+  const shot = new Pulse(game, target, { flight: true });
+
+  assert.equal(game.sight.remembered(wall), undefined);
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].color, "#58ddff");
+  assert.equal(dots.length, 6);
+  assert.deepEqual(shot.collision(4).point, wall);
+});
+
+test("free aim uses the last observed state of a door", () => {
+  const game = dark();
+  game.humans = [];
+  game.inventory.body.add(game.rifle);
+  const door = point(12);
+  game.hall.place(door, "D");
+
+  game.action("KeyF");
+
+  for (let i = 0; i < 4; i++) game.move(1, 0, true);
+
+  const [blue] = aimFrame(game).marks;
+  assert.equal(blue.color, "#58ddff");
+
+  for (let i = 0; i < 3; i++) game.move(1, 0, true);
+  game.step();
+
+  const unknown = aimFrame(game);
+  const cursor = { ...blue, x: blue.x + 24 };
+
+  assert.deepEqual(game.player.target, point(15));
+  assert.equal(game.sight.remembered(door), undefined);
+  assert.deepEqual(unknown.marks, [cursor]);
+  assert.equal(unknown.dots.length, 7);
+
+  game.sight.flash([game.player.position], 12, game.tick);
+  const blocked = aimFrame(game);
+
+  assert.deepEqual(blocked.marks, [blue, { ...cursor, color: "#ff5555" }]);
+  assert.equal(blocked.dots.length, 4);
+  assert.ok(blocked.dots.every(({ x }) => x < blue.x + 8));
+
+  game.step();
+  game.hall.setDoor(door, true);
+
+  assert.deepEqual(aimFrame(game), blocked);
+  assert.equal(game.sight.sees(door), false);
+
+  game.sight.flash([game.player.position], 12, game.tick);
+  assert.deepEqual(aimFrame(game), unknown);
 });

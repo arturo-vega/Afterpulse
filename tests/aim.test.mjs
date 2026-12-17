@@ -79,8 +79,8 @@ test("pulse extends to a solid object without passing through it", (t) => {
   g.move(1, -1);
   g.action("KeyF");
 
-  assert.deepEqual(g.trace.at(-1), { x: 15, y: 7 });
-  assert.equal(g.hall.at({ x: 15, y: 7 }).hp, 4);
+  assert.deepEqual(g.trace.at(-1), { x: 15, y: 8 });
+  assert.equal(g.hall.at({ x: 15, y: 8 }).hp, 4);
   assert.equal(g.impact, undefined);
 });
 

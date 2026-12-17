@@ -1,6 +1,5 @@
 import { Weapon } from "./Weapon.ts";
 import { enemyRifle, weapons } from "./weaponCatalog.ts";
-import { attack } from "./Sentry.ts";
 import { Player } from "./Player.ts";
 import type { Game } from "./Game.ts";
 import type { RelayHall } from "../world/RelayHall.ts";
@@ -310,10 +309,7 @@ export class Human extends Player {
 
       const weapon = this.inventory.active;
 
-      if (weapon && game.tick % 70 === 0) {
-        attack(game, this.position, weapon, this.accuracyAt(p) / 100);
-        this.disturbAim(weapon.fireMode.penalty);
-      }
+      if (weapon && game.tick % 70 === 0) game.fireAtPlayer(this, weapon);
 
       return;
     }

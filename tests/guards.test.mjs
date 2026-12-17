@@ -22,7 +22,7 @@ test("second guard can be locked before firing with the entrance lamp intact", (
   g.action("KeyG");
   g.player.position = { x: 47, y: 20 };
 
-  assert.ok(g.hall.at({ x: 47, y: 22 }).solid);
+  assert.equal(g.hall.at({ x: 47, y: 22 }).glyph, "L");
 
   g.action("KeyF");
 

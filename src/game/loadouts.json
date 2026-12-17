@@ -1,0 +1,56 @@
+[
+  {
+    "name": "Operator",
+    "quote": "We're not here to be a hero.",
+    "gear": {
+      "weapons": [
+        {
+          "id": "rifle",
+          "magazine": "3.7 mm 50-round"
+        },
+        {
+          "id": "standard",
+          "magazine": "3.0 mm 20-round"
+        }
+      ],
+      "items": {
+        "3.7 mm 50-round": 4,
+        "3.0 mm 20-round": 1,
+        "medkit": 1,
+        "grenade": 2
+      },
+      "armor": "plated",
+      "rucksack": true
+    }
+  },
+  {
+    "name": "Cowboy",
+    "quote": "This is my boomstick.",
+    "gear": {
+      "weapons": [
+        {
+          "id": "hunter"
+        },
+        {
+          "id": "dirty"
+        }
+      ],
+      "items": {
+        "shells": 36,
+        ".44": 30
+      },
+      "armor": "kevlar",
+      "rucksack": true
+    }
+  },
+  {
+    "name": "Naked",
+    "quote": "Because showing up is half the battle.",
+    "gear": {
+      "weapons": [],
+      "items": {},
+      "armor": "none",
+      "rucksack": false
+    }
+  }
+]
