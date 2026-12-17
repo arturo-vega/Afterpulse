@@ -180,7 +180,7 @@ test("player and enemy energy shots share a sound even on a miss", (t) => {
   ]);
 });
 
-test("Rent's Due loops its soundtrack across rooms and releases it on level changes", (t) => {
+test("Rent's Due starts without music and pauses the Dance Club track on entry", (t) => {
   const plays = [];
   const pauses = [];
   const audio = new Soundscape();
@@ -223,15 +223,9 @@ test("Rent's Due loops its soundtrack across rooms and releases it on level chan
   rent.player.position = { x: 85, y: 28 };
   audio.update(rent);
 
-  assert.equal(plays.length, 1);
-  assert.match(plays[0].src, /resntsdue\.opus$/);
-  assert.ok(plays[0].loop);
+  assert.equal(plays.length, 0);
   assert.equal(pauses.length, 0);
-  assert.equal(rent.acoustics.musicAt(rent.player.position), 0);
 
-  assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65 * 0.25);
-
-  // switching at full speaker strength must still restore the club volume.
   const speaker = club.hall.tiles.find(
     (tile) => tile.object?.definition.speaker,
   );
@@ -240,19 +234,17 @@ test("Rent's Due loops its soundtrack across rooms and releases it on level chan
 
   assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65);
 
-  assert.deepEqual(pauses, [plays[0].src]);
-  assert.match(plays[1].src, /cocaine\.opus$/);
-  assert.ok(plays[1].loop);
+  assert.match(plays[0].src, /cocaine\.opus$/);
+  assert.ok(plays[0].loop);
 
   audio.update(rent);
-  assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65 * 0.25);
+  audio.update(rent);
 
-  audio.update(new Game(undefined, "relay"));
+  assert.deepEqual(pauses, [plays[0].src]);
+  assert.equal(plays.length, 1);
 
-  assert.deepEqual(plays[2], plays[0]);
-  assert.equal(plays.length, 3);
-  assert.deepEqual(
-    pauses,
-    plays.map((play) => play.src),
-  );
+  audio.update(club);
+
+  assert.equal(plays.length, 2);
+  assert.deepEqual(plays[1], plays[0]);
 });

@@ -3,7 +3,6 @@ import { speakerStrength } from "../world/Acoustics.ts";
 import { distance } from "../world/geometry.ts";
 import { synthesize, sampleRate, type Cue, type Play } from "./Effects.ts";
 
-const rentTrack = new URL("../../resntsdue.opus", import.meta.url).href;
 const clubTrack = new URL("../../cocaine.opus", import.meta.url).href;
 
 // use the strongest nearby light to set the background hum.
@@ -98,19 +97,15 @@ export class Soundscape {
     this.musicTrack?.pause();
   }
 
-  // the rent soundtrack plays everywhere without affecting what actors hear.
+  // keep rent's due silent even if a speaker is placed in debug mode.
   private updateMusic(game: Game, context: AudioContext) {
-    const rent = game.level === "rent";
-    const music = rent
-      ? speakerStrength
-      : game.acoustics.musicAt(game.player.position);
+    if (game.level === "rent") return this.pauseMusic();
 
-    if (!rent && !game.acoustics.speakersActive) return this.pauseMusic();
-
-    const url = rent ? rentTrack : clubTrack;
+    const music = game.acoustics.musicAt(game.player.position);
+    if (!game.acoustics.speakersActive) return this.pauseMusic();
 
     if (!this.musicTrack) {
-      const track = new Audio(url);
+      const track = new Audio(clubTrack);
 
       track.loop = true;
       this.musicGain = context.createGain();
@@ -126,19 +121,12 @@ export class Soundscape {
       this.musicTrack = track;
     }
 
-    if (this.musicTrack.src !== url) {
-      this.pauseMusic();
-      this.musicTrack.src = url;
-      this.musicLevel = -1;
-    }
-
     if (!this.wantsMusic) {
       this.wantsMusic = true;
       void this.musicTrack.play().catch(() => {});
     }
 
-    const muffled =
-      !rent && game.acoustics.musicMuffledAt(game.player.position);
+    const muffled = game.acoustics.musicMuffledAt(game.player.position);
 
     if (
       this.musicGain &&
@@ -154,9 +142,7 @@ export class Soundscape {
 
       this.musicLevel = music;
 
-      const volume = rent
-        ? 0.65 * 0.25
-        : (muffled ? 0.13 : 0.65) * (music / speakerStrength) ** 1.4;
+      const volume = (muffled ? 0.13 : 0.65) * (music / speakerStrength) ** 1.4;
 
       this.musicGain.gain.setTargetAtTime(volume, context.currentTime, 0.09);
     }
