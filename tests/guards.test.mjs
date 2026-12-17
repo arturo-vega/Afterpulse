@@ -164,7 +164,7 @@ test("aggression gives the specified chance across twenty eligible ticks", () =>
 
 test("guards time their own shots from contact and the last successful shot", (t) => {
   const { g, human: first } = scene(12);
-  const second = new Human(g.hall, { x: 14, y: 14 }, true);
+  const second = new Human(g.hall, { x: 14, y: 16 }, true);
   const shots = [];
 
   assert.equal(first.aggression, 50);
@@ -258,4 +258,72 @@ test("a guard holds range and moves one stride at a time on a successful two-sec
   );
   assert.ok(distance(human.position, g.player.position) <= 13);
   assert.ok(g.hall.clear(human.position, g.player.position));
+});
+
+// isolate the firing decision from routine two-second combat movement.
+function readyGuard(t, roll) {
+  t.mock.method(Math, "random", () => roll);
+  const { g, human } = scene(16);
+  human.aggression = 100;
+  t.mock.method(g.sight, "level", () => 4);
+  t.mock.method(human.combatMovement, "step", () => undefined);
+
+  human.act(g);
+  g.tick = 70;
+  return { g, human };
+}
+
+test("a guard can step diagonally around a teammate and shoot immediately", (t) => {
+  const { g, human } = readyGuard(t, 0);
+  g.humans.push(new Human(g.hall, { x: 13, y: 14 }, true));
+  human.act(g);
+
+  assert.deepEqual(human.position, { x: 15, y: 13 });
+  assert.equal(g.flights.length, 2);
+  assert.deepEqual(g.flights[0].origin, human.position);
+});
+
+test("a still-blocked shot consumes the full cooldown and no ammunition", (t) => {
+  const { g, human } = readyGuard(t, 0.5);
+  const gun = human.inventory.active;
+  const rounds = gun.tube.rounds;
+  const civilian = new Human(g.hall, { x: 12, y: 14 }, "Civillian");
+  g.humans.push(civilian);
+  human.act(g);
+
+  assert.deepEqual(human.position, { x: 17, y: 14 });
+  assert.equal(g.flights.length, 0);
+  assert.equal(gun.tube.rounds, rounds);
+
+  g.humans.pop();
+  g.tick = 139;
+  human.act(g);
+  assert.equal(g.flights.length, 0);
+
+  g.tick = 140;
+  human.act(g);
+  assert.equal(g.flights.length, 5);
+  assert.equal(gun.tube.rounds, rounds - 1);
+});
+
+test("rifle guards reroll the 20 percent burst choice for each clear attack", (t) => {
+  let roll = 0.199;
+  t.mock.method(Math, "random", () => roll);
+  const { g, human } = scene(16);
+  human.aggression = 100;
+  t.mock.method(g.sight, "level", () => 4);
+  t.mock.method(human.combatMovement, "step", () => undefined);
+  human.act(g);
+  g.tick = 70;
+  human.act(g);
+
+  assert.equal(human.inventory.active.charge, 48);
+  assert.equal(g.flights.length, 2);
+
+  roll = 0.2;
+  g.tick = 140;
+  human.act(g);
+
+  assert.equal(human.inventory.active.charge, 47);
+  assert.equal(g.flights.length, 3);
 });

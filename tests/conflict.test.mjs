@@ -303,3 +303,27 @@ test("opposing squads close a gap between distant posts and halt at firing range
   assert.deepEqual(security.target, rebel.position);
   assert.deepEqual(rebel.target, security.position);
 });
+
+test("security switches targets and fires without moving when the player blocks a shot", (t) => {
+  t.mock.method(Math, "random", () => 0.25);
+  const game = new Game(undefined, "conflict");
+  const guard = game.humans.find((h) => h.name === "Security");
+  const [near, far] = game.humans.filter((h) => h.name === "Rebel");
+  guard.position = { x: 50, y: 28 };
+  guard.aggression = 100;
+  near.position = { x: 54, y: 28 };
+  far.position = { x: 50, y: 34 };
+  game.player.position = { x: 52, y: 28 };
+  game.humans = [guard, near, far];
+  t.mock.method(guard.combatMovement, "step", () => undefined);
+  guard.act(game);
+  assert.deepEqual(guard.target, near.position);
+
+  game.tick = 70;
+  guard.act(game);
+
+  assert.deepEqual(guard.position, { x: 50, y: 28 });
+  assert.deepEqual(guard.target, far.position);
+  assert.equal(game.flights.length, 1);
+  assert.equal(guard.inventory.active.charge, 49);
+});

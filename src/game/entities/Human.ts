@@ -3,11 +3,12 @@ import { CombatMovement } from "./CombatMovement.ts";
 import { ticksPerSecond } from "../timing.ts";
 import { Weapon } from "../items/Weapon.ts";
 import { weapons } from "../items/weaponCatalog.ts";
+import { Pulse } from "./Pulse.ts";
 import { Player } from "./Player.ts";
 import type { Game } from "../Game.ts";
 import type { RelayHall } from "../../world/RelayHall.ts";
 import { inView } from "../../world/Viewport.ts";
-import { distance, ray, same, type Point } from "../../world/geometry.ts";
+import { distance, same, type Point } from "../../world/geometry.ts";
 import { leaveTrail } from "../../world/Fluids.ts";
 
 const guardFireDelay = 3.5 * ticksPerSecond;
@@ -334,7 +335,7 @@ export class Human extends Player {
   }
 
   // scan independently of the camera, using real illumination and guard perception.
-  private findOpponent(game: Game) {
+  private findOpponent(game: Game, requireShot = false) {
     if (this.endurance.collapsed) return;
 
     const candidates: Player[] = game.humans.filter(
@@ -351,7 +352,7 @@ export class Human extends Player {
         (actor === game.player ? 13 : scanRange) &&
       game.hall.clear(this.position, actor.position);
 
-    if (game.tick < this.nextLook) {
+    if (!requireShot && game.tick < this.nextLook) {
       return this.opponent &&
         candidates.includes(this.opponent) &&
         visible(this.opponent)
@@ -359,7 +360,8 @@ export class Human extends Player {
         : undefined;
     }
 
-    this.nextLook = game.tick + 10;
+    if (!requireShot) this.nextLook = game.tick + 10;
+
     let closest: Player | undefined;
     let nearest = Infinity;
 
@@ -367,6 +369,7 @@ export class Human extends Player {
       if (!visible(actor)) continue;
       const range = distance(this.position, actor.position);
       if (range >= nearest) continue;
+      if (requireShot && !this.clearShot(game, actor)) continue;
 
       const chance = spotChance(game.sight.level(actor.position), range);
       const threshold = actor === this.opponent ? Math.sqrt(chance) : chance;
@@ -377,6 +380,46 @@ export class Human extends Player {
     }
 
     return closest;
+  }
+
+  // preview the centerline with the same actor radius and corners as a live shot.
+  private clearShot(game: Game, actor: Player) {
+    if (distance(this.position, actor.position) > 13) return false;
+
+    const preview = new Pulse(game, actor.position, {
+      shooter: this,
+      preview: true,
+    });
+    return preview.impact === (actor === game.player ? "player" : actor);
+  }
+
+  // try another hostile before spending a single stride to clear the line.
+  private firingTarget(game: Game, opponent: Player) {
+    if (this.clearShot(game, opponent)) return opponent;
+
+    const alternate = this.assignment && this.findOpponent(game, true);
+    if (alternate) return alternate;
+    if (!this.readyToMove(game.tick)) return;
+
+    const steps: Point[] = [];
+    const { x, y } = this.position;
+
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+
+        const tile = { x: x + dx, y: y + dy };
+        if (game.hall.canMove(this.position, tile) && !game.occupied(tile))
+          steps.push(tile);
+      }
+    }
+
+    if (!steps.length) return;
+    this.combatMovement.reset();
+    this.walk(game, steps[Math.floor(Math.random() * steps.length)], false);
+
+    if (this.clearShot(game, opponent)) return opponent;
+    if (this.assignment) return this.findOpponent(game, true);
   }
 
   // pursue visible targets and search the last known area after losing sight.
@@ -418,18 +461,30 @@ export class Human extends Player {
       const weapon = this.inventory.active;
       if (!weapon || game.tick < this.nextShot) return;
 
-      // hold fire when the player stands between security and a rebel.
-      if (
-        this.name === "Security" &&
-        ray(this.position, p).some((tile) => same(tile, game.player.position))
-      )
-        return;
-
       if (!this.wantsToFire()) return;
+      const target = this.firingTarget(game, opponent);
+
+      // a blocked firing opportunity costs the usual delay but no ammunition.
+      if (!target) {
+        this.nextShot = game.tick + guardFireDelay;
+        return;
+      }
+
+      if (target !== opponent) {
+        this.opponent = target;
+        this.target = this.lastContact = { ...target.position };
+      }
+
+      if (
+        weapon.definition === weapons.plainRifle ||
+        weapon.definition === weapons.rifle
+      )
+        weapon.selectMode(Math.random() < 0.2 ? "burst" : "semi");
+
       const fired =
-        opponent === game.player
+        target === game.player
           ? game.fireAtPlayer(this, weapon)
-          : game.fireAt(this, weapon, p);
+          : game.fireAt(this, weapon, target.position);
       if (fired) this.nextShot = game.tick + guardFireDelay;
 
       return;

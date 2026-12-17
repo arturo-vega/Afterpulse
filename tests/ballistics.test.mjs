@@ -61,7 +61,7 @@ test("a single wall corner blocks sight, automatic lock and centered shots but a
   assert.equal(game.targeting.tracking, true);
 });
 
-test("a closed door breaks a lock and catches a guard round already in flight", (t) => {
+test("a closed door breaks a lock and catches both rounds of a guard burst", (t) => {
   const { game, guard } = scene(t);
   // keep the shot aligned with the doorway while the guard aims.
   t.mock.method(guard.combatMovement, "step", () => undefined);
@@ -75,8 +75,9 @@ test("a closed door breaks a lock and catches a guard round already in flight", 
 
   advance(game, 71);
 
-  assert.equal(game.flights.length, 1);
-  assert.deepEqual(game.flights[0].origin, guard.position);
+  assert.equal(game.flights.length, 2);
+  for (const flight of game.flights)
+    assert.deepEqual(flight.origin, guard.position);
   assert.equal(game.player.blood, 5000);
 
   const lastSeen = { ...guard.position };
@@ -89,7 +90,7 @@ test("a closed door breaks a lock and catches a guard round already in flight", 
 
   advance(game, 4);
 
-  assert.equal(game.hall.at(door).hp, 4);
+  assert.equal(game.hall.at(door).hp, 3);
   assert.equal(game.player.blood, 5000);
 });
 
