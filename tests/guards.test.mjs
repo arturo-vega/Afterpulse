@@ -155,7 +155,7 @@ test("a pursuing human can pause between strides without losing the route", (t) 
 });
 
 test("aggression gives the specified chance across twenty eligible ticks", () => {
-  for (const aggression of [0, 10, 30, 50, 100]) {
+  for (const aggression of [0, 10, 30, 50, 75, 100]) {
     const chance = 1 - (1 - fireChance(aggression)) ** 20;
 
     assert.ok(Math.abs(chance - aggression / 100) < 1e-12);

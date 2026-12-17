@@ -14,34 +14,6 @@ const patterns: Record<string, [string, string[]]> = {
       "..ms.ms.",
     ],
   ],
-  dancer: [
-    "#73d9de",
-    [
-      "...hh...",
-      "..mahm..",
-      "...mm...",
-      "..haam..",
-      ".maaasm.",
-      "smmaamhs",
-      "..mmmm..",
-      "..ms.m..",
-      ".ms..ms.",
-    ],
-  ],
-  fleeing: [
-    "#ffbd51",
-    [
-      "....hh..",
-      "...mah..",
-      "...mm..m",
-      "..haams.",
-      ".msaam..",
-      "ms.mm...",
-      "..msmm..",
-      ".ms..s..",
-      "ms...ms.",
-    ],
-  ],
   F: [
     "#b3efff",
     [

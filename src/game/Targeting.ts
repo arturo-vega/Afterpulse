@@ -22,6 +22,7 @@ export class Targeting {
 
   // check whether an upright target is visible along the preview path.
   private visible(enemy: Sentry | Human) {
+    if ("friendly" in enemy && enemy.friendly) return false;
     if ("endurance" in enemy && (enemy.dead || enemy.endurance.collapsed))
       return false;
 

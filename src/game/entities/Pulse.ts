@@ -20,7 +20,7 @@ export class Pulse {
   private game: Game;
   private coverHit?: Point;
   private fixture?: Point;
-  private shooter: Player;
+  readonly shooter: Player;
   private visibleOnly: boolean;
   readonly origin: Point;
   private direction: Direction;

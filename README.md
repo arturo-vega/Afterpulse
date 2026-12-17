@@ -120,9 +120,11 @@ The game rolls once per five seconds of continuous sprinting (1%), once when the
 
 Repeated medication can cause a fatal overdose. Watch the active effects and pulse before using more. These effects are fictional game rules.
 
-Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. Higher pain makes flinches more likely. Each flinch drops readiness by 30 points and widens shot spread. The penalty fades over one second even if pain stays high. A flinch can trigger collapse at 80 or more pain. Players and living NPCs also collapse below 3,000 mL of blood. They can recover after four seconds without bleeding or as soon as Re-Blood restores them to 3,000 mL, provided pain and exhaustion allow it. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Automatic targeting skips downed humans. Shift and direction keys still move the reticle freely.
+Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. Higher pain makes flinches more likely. Each flinch drops readiness by 30 points and widens shot spread. The penalty fades over one second even if pain stays high. A flinch can trigger collapse at 80 or more pain. Players and living NPCs also collapse below 3,000 mL of blood. They can recover after four seconds without bleeding or as soon as Re-Blood restores them to 3,000 mL, provided pain and exhaustion allow it. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Hostile characters use red letters, neutrals use yellow and friendly Security guards use green. Automatic targeting skips downed humans. Neither automatic targeting nor directional aim snaps to Security. Shift and direction keys still move the reticle freely.
 
 Each guard waits 3.5 seconds after spotting you or firing. Losing sight and spotting you again restarts the wait. Once in range and ready, guards roll independently each tick for a 50% chance of firing over one second. Guards check the direct projectile path before firing. If another actor blocks it, they try a clear alternative target, then take one random step if possible and check again. If still blocked, they wait another 3.5 seconds without spending ammunition. Guards with 3.9 mm rifles choose a two-round burst on 20% of firing opportunities with a clear shot.
+
+Unarmed humans sprint from visible hostiles, including zombies. A civilian remembers you as a threat if you shoot at them or hit them with a stray round. Other bystanders can still panic temporarily at the sound.
 
 Armed zombies have a 10% chance per eligible second to start shooting. Once a burst begins, its rounds are spaced 100 ms apart. The `aggression` setting on each character runs from 0 to 100.
 
@@ -180,15 +182,23 @@ Five green Security guards march from the west barracks and five red Rebels from
 
 The battle retains the newest 20 faction bodies, 40 faction drops and 70 distinct blood tiles across both teams. Other actors, player drops and map pickups are exempt.
 
+## Zombie Madness
+
+Open **Debug → Levels → Zombie Madness** or use `?level=zombies`. You start on the central airlock with ten friendly Security guards. They defend random points in the rotunda without reinforcements. Armed humans try to step away from zombies within two tiles. Guards can still fire at the nearest clear target on the same tick. The main hall and the north and south approaches keep their lamps. The rest of the map has no permanent light sources.
+
+Waves of 20, 25 and 30 unarmed zombies arrive at 0:15, 1:15 and 2:15 respectively. Each group of five spawns in a random room. Zombies head toward the airlock and hunt the nearest visible survivor, including civilians. Once they reach the airlock, they can track the nearest player or Security guard through darkness and walls whenever nobody is visible.
+
+Starting at 3:00, five more zombies arrive in a random room every five seconds until you escape or die. All arrivals are silent. At 4:00, step onto the central **>** to escape, or press G if already standing there. You can leave while zombies are still alive.
+
 ## Debug levels
 
-Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Rent's Due**, **Dance Club**, **Relay Hall**, **Conflict**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
+Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Rent's Due**, **Dance Club**, **Relay Hall**, **Conflict**, **Zombie Madness**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
 
 In the Dance Club, kill the DJ **J** in the north booth and leave through the east exit **>**. The loop hallway runs behind the booth and past seven side rooms. Guards **H** patrol some rooms. Neutral Civillians **C** wander and flee danger without dancing.
 
-The DJ’s death cuts the music and starts **MADNESS MODE**. Everyone else in the club turns, and intact bodies rise, including the DJ. Zombies **Z** pursue you through doors. Only people still alive when the DJ dies keep their weapons. Corpses rise unarmed, and dropped gear stays on the floor. Armed zombies sometimes fire automatic bursts. They spill green ichor on impact and never bleed out.
+The DJ’s death starts **MADNESS MODE** and spawns five additional unarmed zombies at the east exit. The club speakers keep playing `resntsdue.opus` on repeat. Everyone else in the club turns, and intact bodies rise, including the DJ. Zombies **Z** pursue you through doors. Only people still alive when the DJ dies keep their weapons. Corpses rise unarmed, and dropped gear stays on the floor. Armed zombies sometimes fire automatic bursts. They spill green ichor on impact and never bleed out.
 
-Walk east from the entrance to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Cyan **@** characters are neutral dancers. They turn gold and sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
+Walk east from the entrance to the dance floor. Walk into a metal door to open it, or use Shift+O and Shift+C to open or close a door within one tile. A closed door blocks sight and muffles noise. Speakers marked **S** play the club track. Each hit reduces that speaker’s range. Yellow **D** characters are neutral dancers. They sprint away when they hear gunfire or a blast. The LIGHT and SOUND meters measure conditions at your tile.
 
 Choose **Rent's Due** under Enter → Debug → Levels or append `?level=rent` to the game URL. Cross the courtyard and head east through the apartment hallway. Gandere [G] lives behind the last door. When Gandere dies, he drops Rent Money [$]. Press G to pick it up and carry it back through the hall to the west street exit [>].
 

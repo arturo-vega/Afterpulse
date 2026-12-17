@@ -5,6 +5,7 @@ import { Keyboard } from "../src/input/Keyboard.ts";
 import { Human } from "../src/game/entities/Human.ts";
 import { Acoustics } from "../src/world/Acoustics.ts";
 import { RelayHall } from "../src/world/RelayHall.ts";
+import { inView } from "../src/world/Viewport.ts";
 import { distance } from "../src/world/geometry.ts";
 
 const entrance = { x: 18, y: 24 };
@@ -256,4 +257,37 @@ test("opening and entering cost exactly two normal strides at either pace", () =
       assert.deepEqual(doors.player.position, { x: 17 + step, y: 24 });
     }
   }
+});
+
+test("neutral club guests stay yellow while fleeing and turn red when zombified", async () => {
+  const { MapView } = await import("../src/render/MapView.ts");
+  const { Yellow, Red } = await import("../src/render/Drawing.ts");
+  const game = club();
+  game.player.position = { x: 31, y: 22 };
+  game.system.debug.fullBright = true;
+  const view = new MapView({ getContext: () => ({ fillRect() {} }) });
+  const marks = [];
+  view.glyph = (_, symbol, color) => marks.push([symbol, color]);
+  for (const h of game.humans) h.frighten(game.tick);
+  view.draw(game);
+
+  for (const symbol of ["D", "C", "J"]) {
+    assert.ok(
+      marks.some(([letter, color]) => letter === symbol && color === Yellow),
+    );
+  }
+  assert.ok(marks.some(([letter, color]) => letter === "H" && color === Red));
+
+  game.humans.find((h) => h.name === "DJ").blood = 0;
+  game.step();
+  marks.length = 0;
+  view.draw(game);
+  const zombies = marks.filter(([letter]) => letter === "Z");
+  const onScreen = game.humans.filter((h) =>
+    inView(game.player.position, h.position),
+  );
+
+  assert.ok(onScreen.length > 0);
+  assert.equal(zombies.length, onScreen.length);
+  assert.ok(zombies.every(([, color]) => color === Red));
 });

@@ -4,6 +4,7 @@ import { supply } from "../items/Item.ts";
 import type { Game } from "../Game.ts";
 import { Sentry } from "../entities/Sentry.ts";
 import { Conflict, conflictLayout } from "./Conflict.ts";
+import { ZombieMadness, zombieLayout } from "./ZombieMadness.ts";
 import { RentDue, rentLayout } from "./RentDue.ts";
 import { Human } from "../entities/Human.ts";
 import { starshipLayout } from "./Starship.ts";
@@ -22,6 +23,13 @@ export const maps = {
     layout: conflictLayout,
     populate(game: Game) {
       game.conflict = new Conflict(game);
+    },
+  },
+  zombies: {
+    name: "Zombie Madness",
+    layout: zombieLayout,
+    populate(game: Game) {
+      game.zombieMadness = new ZombieMadness(game);
     },
   },
   rent: {
@@ -44,7 +52,7 @@ export function placePickups(game: Game) {
   ]);
 
   const drops: { id: string; x: number; y: number; count?: number }[] =
-    placements[game.level];
+    placements[game.level === "zombies" ? "conflict" : game.level];
 
   for (const drop of drops) {
     const { id, x, y, count = 1 } = drop;

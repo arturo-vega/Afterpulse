@@ -327,3 +327,36 @@ test("security switches targets and fires without moving when the player blocks 
   assert.equal(game.flights.length, 1);
   assert.equal(guard.inventory.active.charge, 49);
 });
+
+test("aim skips Security on acquisition and directional snapping but permits manual aiming", () => {
+  const game = new Game(undefined, "conflict");
+  const ally = game.humans.find((h) => h.friendly);
+  const rebel = game.humans.find((h) => h.name === "Rebel");
+  game.player.position = { x: 54, y: 28 };
+  game.inventory.body.add(game.rifle);
+  ally.position = { x: 56, y: 28 };
+  rebel.position = { x: 58, y: 30 };
+  game.humans = [ally];
+
+  game.action("KeyF");
+  assert.equal(game.targeting.tracking, false);
+  assert.deepEqual(game.player.target, game.player.position);
+  game.move(1, 0);
+  assert.deepEqual(game.player.target, { x: 55, y: 28 });
+  assert.equal(game.targeting.tracking, false);
+
+  game.move(1, 0, true);
+  assert.deepEqual(game.player.target, ally.position);
+  assert.equal(game.targeting.tracking, false);
+
+  game.action("Escape");
+  game.humans.push(rebel);
+  game.action("KeyF");
+  assert.deepEqual(game.player.target, rebel.position);
+  assert.equal(game.targeting.tracking, true);
+
+  game.action("Escape");
+  game.player.target = { ...game.player.position };
+  game.move(1, 0);
+  assert.deepEqual(game.player.target, rebel.position);
+});

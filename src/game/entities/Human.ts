@@ -1,4 +1,5 @@
 import type { Assignment } from "../levels/Conflict.ts";
+import { Dummy } from "./Dummy.ts";
 import { CombatMovement } from "./CombatMovement.ts";
 import { ticksPerSecond } from "../timing.ts";
 import { Weapon } from "../items/Weapon.ts";
@@ -11,6 +12,7 @@ import { inView } from "../../world/Viewport.ts";
 import { distance, same, type Point } from "../../world/geometry.ts";
 import { leaveTrail } from "../../world/Fluids.ts";
 
+const retreatRange = 2;
 const guardFireDelay = 3.5 * ticksPerSecond;
 
 // compound independent tick rolls to match the requested chance over one second.
@@ -52,7 +54,9 @@ export class Human extends Player {
     | "Zombie";
   destroyed = false;
   readonly hostile: boolean;
-  aggression = 0;
+  aggression = 50;
+  threatenedByPlayer = false;
+  private noiseOrigin?: Point;
 
   state:
     | "waiting"
@@ -98,7 +102,6 @@ export class Human extends Player {
     if (role === "Civillian") this.state = "wandering";
 
     if (role === true || this.assignment) {
-      this.aggression = 50;
       this.state = "patrolling";
 
       const body = this.inventory.body;
@@ -117,6 +120,10 @@ export class Human extends Player {
       role === "Zombie" || this.assignment
         ? 0
         : 60 + ((position.x * 7 + position.y) % 80);
+  }
+
+  get friendly() {
+    return this.name === "Security";
   }
 
   get onBlood() {
@@ -140,7 +147,11 @@ export class Human extends Player {
   // give guards a place to investigate and send bystanders running.
   hear(tick: number, origin: Point) {
     if (this.assignment) return;
-    if (!this.hostile) return this.frighten(tick);
+    if (!this.hostile) {
+      this.noiseOrigin = { ...origin };
+      return this.frighten(tick);
+    }
+
     if (this.dead || this.target || same(origin, this.position)) return;
 
     // remember a neighborhood, not a live reference to the sound source.
@@ -190,12 +201,42 @@ export class Human extends Player {
       );
   }
 
+  // only the victim remembers the player as a threat after the noise dies away.
+  private visibleDangers(game: Game) {
+    const dangers: Point[] = [];
+
+    const consider = (p: Point) => {
+      if (
+        distance(this.position, p) <= 13 &&
+        game.sight.visibleFrom(this.position, p)
+      )
+        dangers.push(p);
+    };
+
+    for (const human of game.humans) {
+      if (human !== this && human.hostile && !human.dead)
+        consider(human.position);
+    }
+
+    for (const enemy of game.enemies) {
+      if (!(enemy instanceof Dummy)) consider(enemy.position);
+    }
+
+    if (this.threatenedByPlayer && !game.player.dead)
+      consider(game.player.position);
+
+    return dangers;
+  }
+
   // look ahead for an escape route around walls and through doors.
-  private escape(game: Game) {
+  private escape(game: Game, dangers: Point[]) {
+    const clearance = (p: Point) =>
+      Math.min(...dangers.map((danger) => distance(p, danger)));
+
     const queue = [{ p: this.position, first: this.position, steps: 0 }];
     const visited = new Set([game.hall.at(this.position)]);
     let best = queue[0];
-    let farthest = distance(this.position, game.player.position);
+    let farthest = clearance(this.position);
 
     for (const node of queue) {
       if (node.steps === 8) continue;
@@ -214,7 +255,7 @@ export class Human extends Player {
 
         queue.push(next);
 
-        const range = distance(p, game.player.position);
+        const range = clearance(p);
 
         if (range > farthest) {
           best = next;
@@ -338,14 +379,17 @@ export class Human extends Player {
   private findOpponent(game: Game, requireShot = false) {
     if (this.endurance.collapsed) return;
 
-    const candidates: Player[] = game.humans.filter(
-      (h) => h.assignment && h.assignment.side !== this.assignment?.side,
+    const candidates: Player[] = game.humans.filter((h) =>
+      game.zombieMadness
+        ? h.name === "Zombie"
+        : h.assignment && h.assignment.side !== this.assignment?.side,
     );
     if (this.hostile) candidates.push(game.player);
 
     // once on station, close distant gaps between squads on opposite rims.
     const onStation = distance(this.position, this.home) <= 2;
-    const scanRange = onStation || this.target ? 24 : 13;
+    const scanRange =
+      !game.zombieMadness && (onStation || this.target) ? 24 : 13;
     const visible = (actor: Player) =>
       !actor.dead &&
       distance(this.position, actor.position) <=
@@ -353,11 +397,15 @@ export class Human extends Player {
       game.hall.clear(this.position, actor.position);
 
     if (!requireShot && game.tick < this.nextLook) {
-      return this.opponent &&
+      if (
+        this.opponent &&
         candidates.includes(this.opponent) &&
         visible(this.opponent)
-        ? this.opponent
-        : undefined;
+      )
+        return this.opponent;
+
+      // replace a fallen zombie immediately so switching targets preserves aim time.
+      if (!game.zombieMadness || !this.opponent) return;
     }
 
     if (!requireShot) this.nextLook = game.tick + 10;
@@ -370,6 +418,15 @@ export class Human extends Player {
       const range = distance(this.position, actor.position);
       if (range >= nearest) continue;
       if (requireShot && !this.clearShot(game, actor)) continue;
+
+      // keep tracking a close threat through the retreat, including the firing tick.
+      const tracked =
+        actor === this.opponent && (range <= retreatRange + 2 || requireShot);
+      if (game.zombieMadness && (range <= retreatRange || tracked)) {
+        closest = actor;
+        nearest = range;
+        continue;
+      }
 
       const chance = spotChance(game.sight.level(actor.position), range);
       const threshold = actor === this.opponent ? Math.sqrt(chance) : chance;
@@ -393,14 +450,8 @@ export class Human extends Player {
     return preview.impact === (actor === game.player ? "player" : actor);
   }
 
-  // try another hostile before spending a single stride to clear the line.
-  private firingTarget(game: Game, opponent: Player) {
-    if (this.clearShot(game, opponent)) return opponent;
-
-    const alternate = this.assignment && this.findOpponent(game, true);
-    if (alternate) return alternate;
-    if (!this.readyToMove(game.tick)) return;
-
+  // both evasive steps and firing adjustments can use diagonals.
+  private openSteps(game: Game) {
     const steps: Point[] = [];
     const { x, y } = this.position;
 
@@ -414,6 +465,42 @@ export class Human extends Player {
       }
     }
 
+    return steps;
+  }
+
+  // leave melee reach without giving up the next shot or walking into another zombie.
+  private retreat(game: Game, threats: Human[]) {
+    this.combatMovement.reset();
+    this.route = [];
+    if (this.endurance.moving) return;
+
+    const clearance = (p: Point) =>
+      Math.min(...threats.map((h) => distance(p, h.position)));
+    let best = clearance(this.position);
+    let destination: Point | undefined;
+
+    for (const step of this.openSteps(game)) {
+      const gap = clearance(step);
+      if (gap <= best) continue;
+
+      best = gap;
+      destination = step;
+    }
+
+    if (destination) this.walk(game, destination, false);
+  }
+
+  // try another hostile before spending a single stride to clear the line.
+  private firingTarget(game: Game, opponent: Player) {
+    // a closer zombie can cross the line between regular perception checks.
+    const retarget = game.zombieMadness && this.assignment;
+    if (!retarget && this.clearShot(game, opponent)) return opponent;
+
+    const alternate = this.assignment && this.findOpponent(game, true);
+    if (alternate) return alternate;
+    if (!this.readyToMove(game.tick)) return;
+
+    const steps = this.openSteps(game);
     if (!steps.length) return;
     this.combatMovement.reset();
     this.walk(game, steps[Math.floor(Math.random() * steps.length)], false);
@@ -536,6 +623,22 @@ export class Human extends Player {
 
     const range = distance(this.position, game.player.position);
 
+    const armed = !!this.inventory.active;
+    const dangers = armed ? [] : this.visibleDangers(game);
+    const threats = !armed
+      ? []
+      : game.humans.filter(
+          (h) =>
+            h.name === "Zombie" &&
+            !h.dead &&
+            distance(this.position, h.position) <= retreatRange + 2 &&
+            game.hall.clear(this.position, h.position),
+        );
+    const nearby =
+      dangers.length > 0 ||
+      threats.some((h) => distance(this.position, h.position) <= retreatRange);
+    if (nearby && this.assignment) this.nextLook = 0;
+
     const opponent = this.assignment ? this.findOpponent(game) : undefined;
     this.opponent = opponent;
 
@@ -547,7 +650,7 @@ export class Human extends Player {
           (range < 2 || game.sight.level(game.player.position) > 0) &&
           game.hall.clear(this.position, game.player.position);
 
-    if (seesThreat && !this.endurance.collapsed) {
+    if ((nearby || seesThreat) && !this.endurance.collapsed) {
       this.health.care = undefined;
       this.careDelay = 15;
     }
@@ -565,7 +668,7 @@ export class Human extends Player {
 
     if (
       this.wound &&
-      (!seesThreat || this.endurance.collapsed) &&
+      (!(nearby || seesThreat) || this.endurance.collapsed) &&
       !this.health.care &&
       !this.endurance.moving
     ) {
@@ -581,6 +684,9 @@ export class Human extends Player {
       this.target = undefined;
       return;
     }
+
+    if (dangers.length) return this.flee(game, dangers);
+    if (nearby) this.retreat(game, threats);
 
     if (this.name === "Gandere") return;
 
@@ -609,12 +715,24 @@ export class Human extends Player {
     if (this.state === "frightened" && game.tick >= this.calmAt) {
       this.state = this.name === "Civillian" ? "wandering" : "dancing";
       this.home = this.position;
+      this.noiseOrigin = undefined;
     }
 
     if (this.state !== "frightened") return this.wander(game);
     if (!this.readyToMove(game.tick)) return;
 
-    const next = this.escape(game);
+    this.flee(game, [this.noiseOrigin ?? game.player.position]);
+  }
+
+  // sprint through doors and around obstacles as soon as a stride is available.
+  private flee(game: Game, dangers: Point[]) {
+    if (this.endurance.moving) return;
+
+    this.route = [];
+    this.combatMovement.reset();
+    this.target = undefined;
+
+    const next = this.escape(game, dangers);
 
     if (!next) {
       this.nextMove = game.tick + 6;

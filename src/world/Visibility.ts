@@ -48,6 +48,14 @@ export class Visibility {
     return this.glow[index(p)];
   }
 
+  // check a second observer without changing the player's exploration memory.
+  visibleFrom(origin: Point, point: Point) {
+    return (
+      distance(origin, point) <= reach[this.level(point)] &&
+      this.hall.clear(origin, point)
+    );
+  }
+
   sees(p: Point) {
     return !!this.visible[index(p)];
   }
@@ -136,10 +144,7 @@ export class Visibility {
       const i = index(tile);
       this.light[i] = Math.max(this.ambient[i], this.glow[i]);
 
-      if (
-        distance(origin, tile) > reach[this.level(tile)] ||
-        !this.hall.clear(origin, tile)
-      ) {
+      if (!this.visibleFrom(origin, tile)) {
         if (this.visible[i] && tile.stains)
           this.stainMemory.set(i, new Map(tile.stains));
 

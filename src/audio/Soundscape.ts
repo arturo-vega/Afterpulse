@@ -3,7 +3,7 @@ import { speakerStrength } from "../world/Acoustics.ts";
 import { distance } from "../world/geometry.ts";
 import { synthesize, sampleRate, type Cue, type Play } from "./Effects.ts";
 
-const clubTrack = new URL("../../cocaine.opus", import.meta.url).href;
+const clubTrack = new URL("../../resntsdue.opus", import.meta.url).href;
 
 // use the strongest nearby light to set the background hum.
 export function lampVolume({ hall, player }: Game) {

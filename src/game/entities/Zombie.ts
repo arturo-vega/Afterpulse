@@ -1,4 +1,6 @@
 import { defaultRound, type Ballistics } from "../items/catalog.ts";
+import type { Player } from "./Player.ts";
+import { inView } from "../../world/Viewport.ts";
 import { Human } from "./Human.ts";
 import type { Game } from "../Game.ts";
 import type { Weapon } from "../items/Weapon.ts";
@@ -6,6 +8,7 @@ import { distance, type Point } from "../../world/geometry.ts";
 
 // pursue the player with inherited equipment and a separate damage limit.
 export class Zombie extends Human {
+  private reachedCenter = false;
   private integrity = 115;
   private nextAttack: number;
   private remaining = 0;
@@ -51,6 +54,45 @@ export class Zombie extends Human {
     return { part, rate: 0, outcome: this.destroyed ? "destroyed" : "torn" };
   }
 
+  // hunt visible living creatures first. reaching the airlock unlocks pursuit through darkness.
+  private prey(game: Game) {
+    if (!game.zombieMadness) return game.player;
+
+    if (distance(this.position, game.hall.exit) <= 1.5)
+      this.reachedCenter = true;
+
+    let visible: Player | undefined;
+    let nearest: Player | undefined;
+    let sightRange = Infinity;
+    let huntRange = Infinity;
+
+    for (const actor of [game.player, ...game.humans]) {
+      if (actor.dead || actor instanceof Zombie) continue;
+
+      const range = distance(this.position, actor.position);
+      if (
+        range < sightRange &&
+        inView(this.position, actor.position) &&
+        game.sight.visibleFrom(this.position, actor.position)
+      ) {
+        visible = actor;
+        sightRange = range;
+      }
+
+      if (
+        this.reachedCenter &&
+        range < huntRange &&
+        (actor === game.player ||
+          (actor instanceof Human && actor.name === "Security"))
+      ) {
+        nearest = actor;
+        huntRange = range;
+      }
+    }
+
+    return visible ?? nearest;
+  }
+
   // choose between a close strike, a ranged attack, and pursuit.
   override act(game: Game) {
     if (this.dead) return;
@@ -60,7 +102,13 @@ export class Zombie extends Human {
     // finish the current stride before choosing another action.
     if (this.endurance.moving || this.endurance.collapsed) return;
 
-    const p = game.player.position;
+    const victim = this.prey(game);
+    if (!victim) {
+      this.follow(game, game.hall.exit, false);
+      return;
+    }
+
+    const p = victim.position;
     const range = distance(this.position, p);
     const weapon = this.inventory.active;
     if (weapon) game.reloadEnemy(this, weapon);
@@ -71,10 +119,12 @@ export class Zombie extends Human {
       this.combatMovement.reset();
       if (game.tick >= this.nextAttack) {
         this.nextAttack = game.tick + 32;
-        if (game.system.debug.godMode) return;
+        if (victim === game.player && game.system.debug.godMode) return;
 
-        game.player.blood -= 160;
-        game.log("Zombie strike. " + game.player.health.hit(7));
+        victim.blood -= 160;
+        const wound = victim.health.hit(7);
+        if (victim === game.player) game.log("Zombie strike. " + wound);
+        else if (victim instanceof Human) victim.frighten(game.tick);
       }
 
       return;
@@ -102,7 +152,8 @@ export class Zombie extends Human {
         else weapon.selectMode("semi");
       }
 
-      game.fireAtPlayer(this, weapon);
+      if (victim === game.player) game.fireAtPlayer(this, weapon);
+      else game.fireAt(this, weapon, p);
 
       if (this.remaining) this.remaining--;
 

@@ -6,6 +6,7 @@ import { shotDirection } from "./Aim.ts";
 import { panelPhase } from "./levels/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
 import { Zombie } from "./entities/Zombie.ts";
+import type { ZombieMadness } from "./levels/ZombieMadness.ts";
 import type { Conflict } from "./levels/Conflict.ts";
 import type { RentDue } from "./levels/RentDue.ts";
 import { Human } from "./entities/Human.ts";
@@ -31,7 +32,7 @@ import {
 } from "./items/Item.ts";
 import { Pulse } from "./entities/Pulse.ts";
 import { Targeting } from "./Targeting.ts";
-import { same, type Point } from "../world/geometry.ts";
+import { distance, same, type Point } from "../world/geometry.ts";
 import { RelayHall } from "../world/RelayHall.ts";
 import { Player } from "./entities/Player.ts";
 import { Sentry, type IncomingShot } from "./entities/Sentry.ts";
@@ -69,6 +70,7 @@ export class Game {
   objective?: Item;
   rent?: RentDue;
   conflict?: Conflict;
+  zombieMadness?: ZombieMadness;
 
   get carryingObjective() {
     const item = this.objective;
@@ -243,6 +245,11 @@ export class Game {
     this.refreshSight();
 
     if (same(p, this.hall.exit)) {
+      if (this.zombieMadness && !this.zombieMadness.unlocked)
+        return this.log(
+          `Central airlock locked. Hold out until ${this.zombieMadness.unlockTime}.`,
+        );
+
       if (this.rent && !this.carryingObjective)
         return this.log("You need the Rent Money to leave.");
 
@@ -374,6 +381,11 @@ export class Game {
       );
 
     if (this.inventory.atPack(p)) return "A rucksack lies here.";
+    if (same(this.hall.exit, p) && this.zombieMadness)
+      return this.zombieMadness.unlocked
+        ? "Central airlock open."
+        : `Central airlock locked until ${this.zombieMadness.unlockTime}.`;
+
     if (same(this.hall.exit, p) && this.rent)
       return this.carryingObjective
         ? "Way out to the street."
@@ -403,6 +415,9 @@ export class Game {
   }
 
   occupied(p: Point) {
+    // keep the central exit free of patrolling guards and pursuing zombies.
+    if (this.zombieMadness && same(p, this.hall.exit)) return true;
+
     return same(this.player.position, p) || !!this.actorAt(p);
   }
 
@@ -656,6 +671,16 @@ export class Game {
         this.sound,
         this.logSeating,
       );
+    }
+
+    // a survivor already on the airlock can leave without stepping away first.
+    if (
+      key === "KeyG" &&
+      this.zombieMadness?.unlocked &&
+      same(position, this.hall.exit)
+    ) {
+      this.end = "EXTRACTED";
+      return;
     }
 
     if (
@@ -935,6 +960,13 @@ export class Game {
     }
   }
 
+  // a deliberate shot counts even if the round misses.
+  private threatenTarget(target: Point) {
+    const actor = this.actorAt(target);
+    if (actor instanceof Human && this.hall.clear(this.player.position, target))
+      actor.threatenedByPlayer = true;
+  }
+
   // resolve instant effects now and queue moving projectiles for later ticks.
   private fire() {
     const target = this.player.target;
@@ -944,7 +976,10 @@ export class Game {
       return this.feedback("Move the reticle first.");
 
     if (weapon.launcher?.active) {
-      if (weapon.launcher.loaded) this.cooldown = 2;
+      if (weapon.launcher.loaded) {
+        this.threatenTarget(target);
+        this.cooldown = 2;
+      }
       return this.explosions.launch(this, target);
     }
 
@@ -976,6 +1011,7 @@ export class Game {
     this.flash = energy ? 4 : 0;
     this.trace = [];
 
+    this.threatenTarget(target);
     this.fireRounds(this.player, weapon, target, count);
     this.refreshSight();
 
@@ -1085,6 +1121,7 @@ export class Game {
         "energy",
         weapon.ammunition,
         shooter.position,
+        shooter,
       );
     }
 
@@ -1121,6 +1158,7 @@ export class Game {
           flight.source,
           flight.round,
           flight.origin,
+          flight.shooter,
         );
     }
   }
@@ -1184,6 +1222,7 @@ export class Game {
     source: "energy" | "rifle" | "pellet",
     round: Ballistics,
     origin: Point,
+    shooter: Player,
   ) {
     const reach = round.splatterRange;
 
@@ -1209,6 +1248,7 @@ export class Game {
     }
 
     if (impact instanceof Human) {
+      if (shooter === this.player) impact.threatenedByPlayer = true;
       const { part, rate, outcome } = impact.receiveHit(source, round);
       impact.frighten(this.tick);
 
@@ -1259,12 +1299,9 @@ export class Game {
     this.log(message);
   }
 
-  // cut the music and bring back everyone whose body is still intact.
+  // bring back intact bodies without interrupting the club speakers.
   private startMadness() {
     this.madness = true;
-
-    for (const tile of this.hall.tiles)
-      if (tile.object?.definition.speaker) this.hall.setPower(tile, false);
 
     // only people still alive after this tick carry equipment into madness.
     this.humans = this.humans.map((h) => {
@@ -1294,6 +1331,16 @@ export class Game {
       this.humans.push(new Zombie(this, position));
       this.corpses.splice(i, 1);
     }
+
+    // fill the nearest free floor tiles without covering the exit or stacking bodies.
+    const exit = this.hall.exit;
+    const candidates = this.hall.tiles.filter(
+      (tile) => !tile.blocked && !same(tile, exit) && !this.occupied(tile),
+    );
+    candidates.sort((a, b) => distance(a, exit) - distance(b, exit));
+
+    for (const { x, y } of candidates.slice(0, 5))
+      this.humans.push(new Zombie(this, { x, y }));
 
     this.log("MADNESS MODE. The dead are moving. Get to the east exit >.");
   }
@@ -1432,6 +1479,7 @@ export class Game {
 
     this.collectCorpses();
     this.conflict?.reinforce(this);
+    this.zombieMadness?.step(this);
 
     for (const enemy of this.enemies) {
       const previous = enemy.position;

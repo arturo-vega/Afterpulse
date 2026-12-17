@@ -13,6 +13,10 @@ export class ProjectileFlight {
 
   readonly round: Ballistics;
 
+  get shooter() {
+    return this.pulse.shooter;
+  }
+
   get origin() {
     return this.pulse.origin;
   }

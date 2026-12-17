@@ -103,7 +103,18 @@ export class Hud extends Drawing {
 
     this.field(28, "[ENTER] MENU", "");
 
-    if (game.level === "club") {
+    if (game.zombieMadness) {
+      const escape = same(position, game.hall.exit)
+        ? "ESCAPE [G]"
+        : "ESCAPE VIA CENTER >";
+      this.field(
+        31,
+        "OBJECTIVE",
+        game.zombieMadness.unlocked
+          ? escape
+          : `SURVIVE ${game.zombieMadness.unlockTime}`,
+      );
+    } else if (game.level === "club") {
       this.field(
         30,
         "DANCE CLUB",

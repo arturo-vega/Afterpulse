@@ -5,11 +5,34 @@ import type { Tile } from "../world/Tile.ts";
 import type { Fuse } from "../game/Explosions.ts";
 import { inView, halfWidth, halfHeight } from "../world/Viewport.ts";
 import { font } from "./font.ts";
+import type { Human } from "../game/entities/Human.ts";
+import { Dummy } from "../game/entities/Dummy.ts";
 import type { Game } from "../game/Game.ts";
 
 import { Pulse } from "../game/entities/Pulse.ts";
 import { same, type Point } from "../world/geometry.ts";
-import { Drawing, Black, Bright, Gold, Cyan, Green, Red } from "./Drawing.ts";
+import {
+  Drawing,
+  Black,
+  Bright,
+  Gold,
+  Cyan,
+  Green,
+  Red,
+  Yellow,
+} from "./Drawing.ts";
+
+// keep role letters stable while color shows allegiance to the player.
+const humanGlyphs: Record<Human["name"], string> = {
+  Guard: "H",
+  Security: "H",
+  Rebel: "H",
+  Zombie: "Z",
+  Civillian: "C",
+  Dancer: "D",
+  DJ: "J",
+  Gandere: "G",
+};
 
 const faded = {
   pool: "#282828",
@@ -26,7 +49,7 @@ const wall = ["#626462", "#748379", "#89a898", "#afcdbd", "#dbf6e6"];
 function aimColor(accuracy: number) {
   if (accuracy >= 85) return "#599cff";
   if (accuracy >= 60) return Green;
-  if (accuracy >= 35) return "#ffde54";
+  if (accuracy >= 35) return Yellow;
 
   return Red;
 }
@@ -230,31 +253,13 @@ export class MapView extends Drawing {
           this.glyph(this.screen(point), enemy.glyph, "#878787", "#070707");
       }
 
-    for (const human of game.humans)
-      if (
-        this.inside(human.position) &&
-        (edit || game.canSee(human.position))
-      ) {
-        const p = this.screen(human.position);
+    for (const human of game.humans) {
+      const color = human.hostile ? Red : human.friendly ? Green : Yellow;
+      draw(human.position, humanGlyphs[human.name], color);
+    }
 
-        if (human.name === "Zombie") draw(human.position, "Z", Bright);
-        else if (human.name === "Gandere") draw(human.position, "G", Bright);
-        else if (human.name === "DJ") draw(human.position, "J", Gold);
-        else if (human.name === "Civillian") draw(human.position, "C", Green);
-        else if (human.name === "Security") draw(human.position, "H", Green);
-        else if (human.hostile) draw(human.position, "H", Red);
-        else
-          drawTileArt(
-            this.ink,
-            human.state === "frightened" ? "fleeing" : "dancer",
-            (p.x + 1) * 8,
-            (p.y + 1) * 10,
-            4,
-            true,
-          );
-      }
-
-    for (const enemy of game.enemies) draw(enemy.position, enemy.glyph, Red);
+    for (const enemy of game.enemies)
+      draw(enemy.position, enemy.glyph, enemy instanceof Dummy ? Yellow : Red);
 
     if (edit) {
       if (this.inside(player))

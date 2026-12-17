@@ -234,8 +234,16 @@ test("Rent's Due starts without music and pauses the Dance Club track on entry",
 
   assert.equal(volume.mock.calls.at(-1).arguments[0], 0.65);
 
-  assert.match(plays[0].src, /cocaine\.opus$/);
+  assert.match(plays[0].src, /resntsdue\.opus$/);
   assert.ok(plays[0].loop);
+
+  club.humans.find((h) => h.name === "DJ").blood = 0;
+  club.step();
+  audio.update(club);
+
+  assert.ok(club.madness);
+  assert.equal(plays.length, 1);
+  assert.equal(pauses.length, 0);
 
   audio.update(rent);
   audio.update(rent);

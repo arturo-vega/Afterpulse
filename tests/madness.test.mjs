@@ -48,13 +48,29 @@ test("the loop connects the side rooms and booth, and only the DJ's death unlock
 
   assert.equal(dj.state, "mixing");
 
+  const listener = { x: 20, y: 17 };
+  const music = g.acoustics.musicAt(listener);
+  assert.ok(music > 0);
+
   dj.blood = 0;
   g.step();
 
   assert.ok(g.madness);
-  assert.equal(g.acoustics.musicAt({ x: 20, y: 17 }), 0);
-  assert.equal(g.humans.length, 14);
+  assert.equal(g.acoustics.musicAt(listener), music);
+  assert.equal(g.humans.length, 19);
   assert.ok(g.humans.every((h) => h instanceof Zombie && h.hostile));
+
+  const ambush = g.humans.filter(
+    (h) => h.position.x >= 52 && Math.abs(h.position.y - 24) <= 2,
+  );
+  assert.equal(ambush.length, 5);
+  assert.ok(
+    ambush.every((h) => !h.inventory.active && !same(h.position, g.hall.exit)),
+  );
+  assert.equal(new Set(ambush.map((h) => g.hall.at(h.position))).size, 5);
+
+  // clear the ambush before walking back to the airlock.
+  for (const zombie of ambush) zombie.damage(115);
 
   while (g.player.endurance.moving) g.step();
 
@@ -123,7 +139,7 @@ test("everyone rises unarmed if the last guard dies alongside the DJ", () => {
   g.step();
 
   assert.ok(g.madness);
-  assert.equal(g.humans.length, count);
+  assert.equal(g.humans.length, count + 5);
   assert.ok(g.humans.every((z) => !z.inventory.active));
 
   for (const gun of guns)
@@ -141,7 +157,7 @@ test("blasts destroy nearby bodies, including already dead dancers and the DJ", 
 
   assert.ok(g.madness);
   assert.equal(g.corpses.length, 0);
-  assert.equal(g.humans.length, 12);
+  assert.equal(g.humans.length, 17);
   assert.ok(g.hall.at(dancer.position).amount("blood") >= 24);
   assert.ok(g.hall.at({ x: 26, y: 23 }).amount("blood") > 0);
 });

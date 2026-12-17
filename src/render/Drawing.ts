@@ -7,6 +7,7 @@ export const Black = "#030704",
   Dim = "#43995a",
   Rule = "#27603b",
   Red = "#ff5555",
+  Yellow = "#ffde54",
   Cyan = "#58ddff",
   Gold = "#ffbd51";
 

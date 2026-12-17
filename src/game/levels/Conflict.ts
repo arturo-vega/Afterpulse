@@ -8,7 +8,22 @@ import type { Point } from "../../world/geometry.ts";
 export interface Assignment {
   side: "Security" | "Rebel";
   post: Point;
-  blood: (tile: Tile, amount: number) => void;
+  blood?: (tile: Tile, amount: number) => void;
+}
+
+export const rotunda = { x: 54, y: 28 };
+export const barracks = [3, 92];
+export const sideRooms = [25, 40, 54, 68, 83];
+
+// both battles share the same bystanders and supplies.
+export function placeCivilians(game: Game) {
+  for (const [x, y] of [
+    [26, 7],
+    [69, 7],
+    [40, 50],
+    [83, 50],
+  ])
+    game.humans.push(new Human(game.hall, { x, y }, "Civillian"));
 }
 
 // connect opposing barracks through a rotunda, with two flanking routes.
@@ -19,10 +34,10 @@ export function conflictLayout(hall: RelayHall) {
 
   for (let dy = -12; dy <= 12; dy++) {
     const radius = Math.floor(Math.sqrt(144 - dy * dy));
-    hall.box(54 - radius, 28 + dy, 2 * radius + 1, 1, ".");
+    hall.box(rotunda.x - radius, rotunda.y + dy, 2 * radius + 1, 1, ".");
   }
 
-  for (const x of [3, 92]) {
+  for (const x of barracks) {
     hall.box(x, 19, 14, 19, ".");
     hall.box(x + 6, 28, 1, 1, "L");
 
@@ -48,7 +63,7 @@ export function conflictLayout(hall: RelayHall) {
       hall.box(x, corridor + 1, 1, 1, "L");
     }
 
-    for (const x of [25, 40, 54, 68, 83]) {
+    for (const x of sideRooms) {
       hall.box(x - 5, room, 11, 8, ".");
       hall.box(x, north ? 11 : 45, 1, 1, x === 54 ? "." : "D");
       hall.box(x - 4, room + 1, 1, 1, "L");
@@ -87,14 +102,7 @@ export class Conflict {
 
   constructor(game: Game) {
     game.player.position = { x: 54, y: 49 };
-    for (const [x, y] of [
-      [26, 7],
-      [69, 7],
-      [40, 50],
-      [83, 50],
-    ]) {
-      game.humans.push(new Human(game.hall, { x, y }, "Civillian"));
-    }
+    placeCivilians(game);
 
     this.reinforce(game);
     game.log("Security holds the west. Rebels approach from the east.");
