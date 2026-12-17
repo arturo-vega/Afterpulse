@@ -39,7 +39,7 @@ export class Renderer extends Drawing {
 
   private examine(game: Game) {
     const p = game.examine!;
-    const text = game.observation(p);
+    const text = game.system.hints(game.observation(p));
     this.ink.font = uiFont;
     this.ink.textAlign = "left";
     this.ink.textBaseline = "top";

@@ -94,7 +94,11 @@ export class Keyboard {
 
     if (
       e.repeat &&
-      !(this.game.system.open && direction(command(e.code) ?? ""))
+      !(
+        this.game.system.open &&
+        this.game.system.page !== "keys" &&
+        direction(command(e.code) ?? "")
+      )
     )
       return;
 
@@ -124,7 +128,8 @@ export class Keyboard {
 
     if (
       this.game.menu.open &&
-      (e.key === "?" || (e.code === "Slash" && e.shiftKey))
+      e.code === "Slash" &&
+      (e.shiftKey || e.key === "?")
     ) {
       this.game.action("Inspect");
       return;
@@ -143,11 +148,13 @@ export class Keyboard {
       (this.game.canRestart && code === "Enter")
     ) {
       this.choosing = this.showLoadouts;
+      const layout = this.game.system.layout;
 
       this.game = new Game(
         this.game.sound,
         this.game.system.destination ?? this.game.level,
       );
+      this.game.system.layout = layout;
 
       this.reset();
       return;

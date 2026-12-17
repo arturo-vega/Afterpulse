@@ -12,7 +12,7 @@ import {
 
 // show injuries alongside treatment choices and carried supplies.
 export class MedicalView extends Drawing {
-  draw({ player, medical }: Game) {
+  draw({ player, medical, system }: Game) {
     this.ink.font = uiFont;
     this.ink.textBaseline = "top";
     this.ink.textAlign = "left";
@@ -150,7 +150,9 @@ export class MedicalView extends Drawing {
 
     this.line(
       medical.treatment === undefined
-        ? "[UP/DOWN] WOUND   [ENTER] TREATMENTS   [B] BANDAGE   [M/ESC] CLOSE"
+        ? system.hints(
+            "[UP/DOWN] WOUND   [ENTER] TREATMENTS   [B] BANDAGE   [M/ESC] CLOSE",
+          )
         : "[UP/DOWN] TREATMENT   [ENTER] USE   [ESC] BACK",
       20,
       580,

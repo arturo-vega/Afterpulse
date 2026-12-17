@@ -58,7 +58,7 @@ export class Hud extends Drawing {
 
     this.field(
       20,
-      "ARMOR [/]",
+      game.system.hints("ARMOR [/]"),
       armor
         ? armor.name.toUpperCase() + " + HELMET " + armor.condition + "%"
         : "NONE",
@@ -183,7 +183,7 @@ export class Hud extends Drawing {
     this.label(value, right, row * lineHeight, color, "right");
   }
 
-  private vitals({ player, tick, sprintSelected }: Game) {
+  private vitals({ player, tick, sprintSelected, system }: Game) {
     const { pressure, blood, wound } = player;
     const blink = tick % 16 < 8 ? Red : "#782525";
     const warning = player.criticalBlood
@@ -255,7 +255,7 @@ export class Hud extends Drawing {
       );
     }
 
-    this.field(12, "[M] MEDICAL", "");
+    this.field(12, system.hints("[M] MEDICAL"), "");
   }
 
   // reserve the same rows for the active item's controls and status.
@@ -401,7 +401,12 @@ export class Hud extends Drawing {
       const color = message.includes("Wounded") ? Red : Green;
 
       this.label(time, 16, y, Dim);
-      this.label(message, 72, y, highlight ? "#ffffff" : color);
+      this.label(
+        game.system.hints(message),
+        72,
+        y,
+        highlight ? "#ffffff" : color,
+      );
     });
 
     if (
@@ -411,11 +416,16 @@ export class Hud extends Drawing {
       game.notice &&
       game.tick < game.notice.until
     ) {
-      this.label("> " + game.notice.message.toUpperCase(), 16, 699, "#ffffff");
+      this.label(
+        "> " + game.system.hints(game.notice.message.toUpperCase()),
+        16,
+        699,
+        "#ffffff",
+      );
       return;
     }
 
-    const prompt = "> " + this.prompt(game);
+    const prompt = "> " + game.system.hints(this.prompt(game));
     this.label(prompt, 16, 699, game.end === "SIGNAL LOST" ? Red : Bright);
 
     if (game.tick % 20 >= 12) return;

@@ -289,7 +289,7 @@
     "symbol": "+",
     "grams": 180,
     "volume": 1900,
-    "description": "Keep on your body for treatment with M. R packs one loose supply from the same container. U removes the last supply.",
+    "description": "Keep on your body for treatment with [M]. R packs one loose supply from the same container. U removes the last supply.",
     "limits": {
       "Seal patch": 3,
       "Nu-Flesh": 2,
@@ -452,7 +452,7 @@
     "symbol": "[",
     "grams": 3400,
     "volume": 2700,
-    "description": "A vest and helmet. Protects the head, torso and stomach. Press / in inventory to wear.",
+    "description": "A vest and helmet. Protects the head, torso and stomach. Press [/] in inventory to wear.",
     "plated": false,
     "condition": 100
   },
@@ -462,7 +462,7 @@
     "symbol": "[",
     "grams": 7200,
     "volume": 3900,
-    "description": "A heavier vest and helmet with extra protection. Press / in inventory to wear.",
+    "description": "A heavier vest and helmet with extra protection. Press [/] in inventory to wear.",
     "plated": true,
     "condition": 100
   },

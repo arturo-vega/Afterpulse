@@ -204,3 +204,92 @@ test("? opens a dedicated description from inventory and ground, preserving sele
     tap("Escape");
   }
 });
+
+test("AZERTY keeps physical controls and updates the key reference and gameplay prompts", (t) => {
+  const { g, tap } = controls(t);
+  const labels = () => render(g).labels.map(([value]) => value);
+
+  tap("Enter");
+  tap("Enter");
+  assert.ok(labels().includes("< QWERTY >"));
+
+  tap("ArrowRight");
+  window.onkeydown({ code: "ArrowRight", repeat: true, preventDefault() {} });
+
+  const help = labels();
+  for (const label of ["< AZERTY >", "A", ",", "! / NUM /", "SHIFT + !"])
+    assert.ok(help.includes(label), label);
+
+  tap("Escape");
+  tap("Escape");
+
+  g.inventory.body.add(g.rifle);
+  g.inventory.body.add(g.shotgun);
+  g.items = [];
+  const hud = labels();
+
+  assert.ok(hud.includes("[,] MEDICAL"));
+  assert.ok(hud.includes("ARMOR [!]"));
+  assert.ok(hud.some((text) => text.includes("[A] SWITCH")));
+
+  tap("KeyQ");
+  assert.equal(g.inventory.active, g.shotgun);
+
+  tap("KeyM");
+  assert.ok(g.medical.open);
+  assert.ok(labels().some((text) => text.includes("[,/ESC] CLOSE")));
+  tap("KeyM");
+
+  tap("KeyI");
+  assert.ok(labels().some((text) => text.includes("[SHIFT + !] DESCRIPTION")));
+  tap("Slash", true);
+  assert.ok(g.menu.inspecting);
+
+  tap("Escape");
+  tap("Escape");
+  tap("Slash");
+  assert.deepEqual(g.inventory.ground, g.player.position);
+
+  tap("Enter");
+  tap("Enter");
+  tap("ArrowLeft");
+  assert.ok(labels().includes("< QWERTY >"));
+  assert.ok(labels().includes("[M] MEDICAL"));
+});
+
+test("layout survives restart and reload when browser storage is available", (t) => {
+  const { input, tap } = controls(t);
+  const saved = new Map();
+  window.localStorage = {
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+  };
+
+  tap("Enter");
+  tap("Enter");
+  tap("ArrowLeft");
+  tap("Escape");
+  tap("ArrowUp");
+  tap("Enter");
+
+  assert.equal(input.game.system.layout, "AZERTY");
+  assert.equal(new Keyboard().game.system.layout, "AZERTY");
+});
+
+test("blocked browser storage still allows layout changes and restarts", (t) => {
+  const { input, tap } = controls(t);
+  Object.defineProperty(window, "localStorage", {
+    get() {
+      throw new Error("Storage blocked");
+    },
+  });
+
+  tap("Enter");
+  tap("Enter");
+  tap("ArrowRight");
+  tap("Escape");
+  tap("ArrowUp");
+  tap("Enter");
+
+  assert.equal(input.game.system.layout, "AZERTY");
+});

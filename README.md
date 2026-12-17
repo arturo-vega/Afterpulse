@@ -79,7 +79,16 @@ This gear starts the rifle with a 30-round magazine and adds two 50-round magazi
 
 ## Menu and debug tools
 
-Enter pauses the map. Choose Keybinds, Debug, or Restart with Up/Down and Enter. Escape goes back. Edit the physical key codes in `src/input/bindings.ts` to change the keyboard mappings and the key reference.
+Enter pauses the map. Choose Keybinds, Debug, or Restart with Up/Down and Enter. Escape goes back. In **Keybinds**, use Left or Right to switch between QWERTY and French AZERTY. The browser saves your choice when local storage is available. Controls keep their physical positions. The shortcuts in this guide use QWERTY.
+
+| Action | QWERTY | AZERTY |
+| --- | --- | --- |
+| Switch weapon | Q | A |
+| Medical | M | , |
+| Wear or drop gear | / | ! |
+| Inspect item | Shift + / | Shift + ! |
+
+Edit the physical key codes in `src/input/bindings.ts` to change the keyboard mappings and the key reference.
 
 In Debug, Tab or Left/Right switches between Items, Objects, Actors and Levels. Enter drops a fresh copy of the selected item on your tile. For objects and actors, Enter opens a map cursor. Move it with the direction keys, press Enter to place, or Delete to remove from the current category. The cursor stays active for repeated edits. Debug visibility does not add unexplored tiles to map memory. Dummies appear as D and stay stationary.
 

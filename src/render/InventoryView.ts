@@ -56,7 +56,11 @@ export class InventoryView extends Drawing {
 
     const inspected = game.menu.inspecting;
     if (inspected)
-      return this.inspect(inspected, game.inventory.itemLoad(inspected));
+      return this.inspect(
+        inspected,
+        game.inventory.itemLoad(inspected),
+        game.system,
+      );
 
     this.column(game, "body", 20);
     this.column(game, "pack", 468);
@@ -75,7 +79,9 @@ export class InventoryView extends Drawing {
       );
 
       this.line(
-        "[P] BODY/PACK   [TAB] SIDE   [ENTER] MOVE   [R/U] LOAD/UNLOAD   [?] INSPECT   [ESC] CLOSE",
+        game.system.hints(
+          "[P] BODY/PACK   [TAB] SIDE   [ENTER] MOVE   [R/U] LOAD/UNLOAD   [?] INSPECT   [ESC] CLOSE",
+        ),
         20,
         580,
       );
@@ -105,21 +111,23 @@ export class InventoryView extends Drawing {
       game.menu.message ||
         (selected?.kind === "gun"
           ? families[selected.family] + "    " + hint
-          : hint),
+          : game.system.hints(hint)),
       20,
       552,
       game.menu.message ? Bright : Dim,
     );
 
     this.line(
-      "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [D] DROP   [?] DESCRIPTION   [I/ESC] CLOSE",
+      game.system.hints(
+        "[TAB] SIDE   [UP/DOWN] SELECT   [ENTER] TRANSFER   [D] DROP   [?] DESCRIPTION   [I/ESC] CLOSE",
+      ),
       20,
       580,
     );
   }
 
   // show item details and the remaining stock of each medical supply.
-  private inspect(item: Item, grams: number) {
+  private inspect(item: Item, grams: number, system: Game["system"]) {
     this.line(
       item.name.toUpperCase(),
       40,
@@ -138,7 +146,7 @@ export class InventoryView extends Drawing {
     this.ink.fillStyle = Bright;
 
     this.paragraph(
-      item.description ?? "No description available.",
+      system.hints(item.description ?? "No description available."),
       40,
       145,
       808,

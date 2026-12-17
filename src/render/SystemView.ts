@@ -1,5 +1,5 @@
 import type { Game } from "../game/Game.ts";
-import { help, keyLabel } from "../input/bindings.ts";
+import { help, keyLabel, type Layout } from "../input/bindings.ts";
 import { uiFont, Drawing, Black, Rule, Bright, Green, Dim } from "./Drawing.ts";
 
 // draw the pause menu, key reference, and debug tools.
@@ -10,7 +10,7 @@ export class SystemView extends Drawing {
     this.ink.textBaseline = "top";
     this.ink.font = uiFont;
 
-    if (menu.page === "keys") return this.keys();
+    if (menu.page === "keys") return this.keys(menu.layout);
     if (menu.page === "debug") return this.debug(game);
 
     this.panel(292, 192, "PAUSED");
@@ -22,21 +22,18 @@ export class SystemView extends Drawing {
     this.line("[ENTER] SELECT   [ESC] BACK", 326, 365, Dim);
   }
 
-  private keys() {
+  // keep the layout selector visible above both columns of bindings.
+  private keys(layout: Layout) {
     this.panel(866, 536, "KEYBINDS");
+    this.line("[LEFT/RIGHT] KEYBOARD", 570, 53, Green);
+    this.line("< " + layout + " >", 774, 53, Bright);
     this.rect(452, 97, 1, 416, Rule);
 
     help.forEach(([key, description, shift], i) => {
-      const x = i < 16 ? 40 : 472;
-      const y = 100 + (i % 16) * 26;
+      const x = i < 17 ? 40 : 472;
+      const y = 100 + (i % 17) * 25;
 
-      this.line(
-        shift ? "SHIFT + " + keyLabel(key) : keyLabel(key),
-        x,
-        y,
-        Bright,
-      );
-
+      this.line(keyLabel(key, layout, shift), x, y, Bright);
       this.line(description, x + 170, y, Green, 230);
     });
 

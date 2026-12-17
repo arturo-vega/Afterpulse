@@ -44,21 +44,58 @@ export function command(code: string) {
   return lookup.get(code);
 }
 
-// turn configured key codes into readable menu labels.
-export function keyLabel(key: string) {
-  return bindings[key]
-    .map((c) =>
-      c
-        .replace(/^Key/, "")
-        .replace(/^Arrow/, "")
-        .replace("Numpad", "Num ")
-        .replace("Divide", "/")
-        .replace("Slash", "/")
-        .replace("ShiftLeft", "L Shift")
-        .replace("ShiftRight", "R Shift")
-        .toUpperCase(),
-    )
-    .join(" / ");
+export type Layout = "QWERTY" | "AZERTY";
+
+// label the same physical switches on a traditional French AZERTY keyboard.
+const azerty: Record<string, string> = {
+  KeyQ: "A",
+  KeyA: "Q",
+  KeyW: "Z",
+  KeyZ: "W",
+  KeyM: ",",
+  Semicolon: "M",
+  Comma: ";",
+  Period: ":",
+  Slash: "!",
+};
+
+// translate labels only. physical codes stay identical on press and release.
+function keycap(code: string, layout: Layout) {
+  if (layout === "AZERTY" && azerty[code]) return azerty[code];
+
+  return code
+    .replace(/^Key/, "")
+    .replace(/^Arrow/, "")
+    .replace("Numpad", "Num ")
+    .replace("Divide", "/")
+    .replace("Slash", "/")
+    .replace("ShiftLeft", "L Shift")
+    .replace("ShiftRight", "R Shift")
+    .toUpperCase();
+}
+
+// shifted shortcuts use the primary key, even when a keypad alias exists.
+export function keyLabel(
+  key: string,
+  layout: Layout = "QWERTY",
+  shift = false,
+) {
+  if (shift) return "SHIFT + " + keycap(bindings[key][0], layout);
+
+  return bindings[key].map((code) => keycap(code, layout)).join(" / ");
+}
+
+// translate bracketed shortcuts without rewriting prose or action names.
+export function shortcutHints(text: string, layout: Layout) {
+  if (layout === "QWERTY") return text;
+
+  return text.replace(/\[([A-Z/?])(\/ESC)?\]/g, (_, key, alternative) => {
+    const code = key === "/" || key === "?" ? "Slash" : "Key" + key;
+    const label = keycap(code, layout);
+    const prefix = key === "?" ? "SHIFT + " : "";
+
+    return `[${prefix}${label}${alternative ?? ""}]`;
+  });
 }
 
 const directions: Record<string, number> = {
@@ -98,6 +135,7 @@ export const help = [
   ["KeyI", "Inventory"],
   ["KeyP", "Pickup to body / pack"],
   ["Slash", "Wear / drop pack or armor"],
+  ["Slash", "Inspect selected item", true],
   ["KeyD", "Drop held / selected item"],
   ["KeyQ", "Switch held weapon"],
   ["KeyV", "Change mode"],
