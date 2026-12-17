@@ -755,14 +755,14 @@ test("held auto runs on simulation ticks and stops on release or blur", async (t
   assert.equal(g.rifle.magazine.rounds, 42);
 });
 
-test("aim settles over fifteen seconds and close targets stay hittable under strain", () => {
+test("aim settles over three seconds and close targets stay hittable under strain", () => {
   const g = start();
   g.player.target = { x: 18, y: 14 };
 
   const odds = [g.player.accuracy];
 
   for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 100; j++) g.step();
+    for (let j = 0; j < 20; j++) g.step();
 
     odds.push(g.player.accuracy);
   }

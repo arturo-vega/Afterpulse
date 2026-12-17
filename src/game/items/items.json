@@ -76,7 +76,7 @@
     },
     "family": "brass",
     "carry": "slung",
-    "accuracy": 85,
+    "accuracy": 95,
     "sound": "shotgun",
     "tube": {
       "rounds": 5,
@@ -154,7 +154,7 @@
     },
     "family": "brass",
     "carry": "slung",
-    "accuracy": 94,
+    "accuracy": 98,
     "sound": "archaic",
     "magazine": "7.62x39mm 30-round",
     "modes": [
@@ -256,7 +256,7 @@
     },
     "family": "brass",
     "carry": "slung",
-    "accuracy": 85,
+    "accuracy": 95,
     "sound": "shotgun",
     "volley": {
       "spacing": 0.025,

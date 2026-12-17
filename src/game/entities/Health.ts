@@ -3,6 +3,7 @@ import type { Inventory } from "../../inventory/Inventory.ts";
 
 const analgesic = { duration: 900, onset: 100, fade: 240 };
 const stim = { duration: 600, onset: 60, fade: 160 };
+const flinchRecoveryTicks = 20;
 const applicationTicks = 40;
 const regrowthTicks = 90 * 20;
 
@@ -80,7 +81,12 @@ export class Health {
   private flinch() {
     this.pendingFlinch = true;
     this.flinchTicks = 3;
-    this.flinchCooldown = 20;
+    this.flinchCooldown = flinchRecoveryTicks;
+  }
+
+  // recover over one second even if pain remains high after the flash.
+  get flinchPenalty() {
+    return 30 * (this.flinchCooldown / flinchRecoveryTicks);
   }
 
   // one collapse check per flinch, even if several pellets land together.

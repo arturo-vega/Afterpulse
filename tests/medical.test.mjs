@@ -252,7 +252,9 @@ test("severe pain can interrupt activity, medical access remains and relief allo
   assert.equal(health.painkillers.length, 0);
 });
 
-test("stimulants boost readiness and pulse, and overlapping excess medication can be fatal", () => {
+test("stimulants boost readiness and pulse, and overlapping excess medication can be fatal", (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+
   for (const [name, uses] of [
     ["Painkillers", 3],
     ["Stimpack", 2],
@@ -260,6 +262,7 @@ test("stimulants boost readiness and pulse, and overlapping excess medication ca
     const { game, player, step } = setup();
     const h = player.health;
     h.pain = 50;
+    if (name === "Stimpack") player.blood = 3900;
 
     const before = player.readiness;
     game.action("KeyM");
@@ -275,7 +278,9 @@ test("stimulants boost readiness and pulse, and overlapping excess medication ca
 
         step(100);
 
-        assert.ok(player.readiness > before);
+        if (name === "Stimpack") assert.ok(player.readiness > before);
+        else assert.equal(player.readiness, before);
+
         assert.ok(h.effectivePain < 50);
       }
     }
@@ -401,6 +406,48 @@ test("wound selection opens only usable treatments and legacy item keys do nothi
 
   assert.equal(health.care.label, "REGROWING");
   assert.equal(health.care.part, parts[1]);
+});
+
+test("pain affects aim only when a flinch occurs for players and guards", (t) => {
+  const { game, player } = setup();
+  const guard = new Human(game.hall, { x: 8, y: 14 }, true);
+  let roll = 0.9;
+  t.mock.method(Math, "random", () => roll);
+
+  for (const actor of [player, guard]) {
+    actor.target = { x: 16, y: 14 };
+
+    for (let i = 0; i < 60; i++) actor.step();
+
+    const ready = actor.readiness;
+    const accuracy = actor.accuracy;
+    const spread = actor.spread;
+
+    actor.health.pain = 75;
+    actor.step();
+
+    assert.equal(actor.readiness, ready);
+    assert.equal(actor.accuracy, accuracy);
+
+    roll = 0;
+    actor.step();
+
+    assert.ok(actor.health.flinchTicks);
+    assert.equal(actor.readiness, ready - 30);
+    assert.ok(actor.accuracy < accuracy);
+    assert.ok(actor.spread > spread);
+
+    roll = 0.9;
+
+    for (let i = 0; i < 10; i++) actor.step();
+    assert.equal(actor.readiness, ready - 15);
+
+    for (let i = 0; i < 10; i++) actor.step();
+
+    assert.ok(actor.health.effectivePain > 70);
+    assert.equal(actor.readiness, ready);
+    assert.equal(actor.accuracy, accuracy);
+  }
 });
 
 test("pain flinches are brief, more likely at high pain and cannot cause collapse below 80", (t) => {

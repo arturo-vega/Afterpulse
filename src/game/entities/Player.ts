@@ -7,6 +7,9 @@ import { Inventory } from "../../inventory/Inventory.ts";
 import { Endurance } from "./Endurance.ts";
 import { distance, same, type Point } from "../../world/geometry.ts";
 
+const fullFocus = 300;
+const focusPerTick = fullFocus / 60;
+
 // combine health, movement, carried gear, and aim for a single actor.
 export class Player {
   readonly endurance = new Endurance();
@@ -79,23 +82,20 @@ export class Player {
       100 -
       this.stress * 0.45 -
       bloodLoss -
-      this.health.effectivePain * 0.5 -
       Math.min(25, this.health.injury * 0.1);
 
-    return Math.max(
-      0,
-      Math.min(
-        100,
-        condition * (1 - this.movementPenalty) * (1 - 0.55 * strain) +
-          20 * this.health.stimEffect,
-      ),
-    );
+    const ready =
+      condition * (1 - this.movementPenalty) * (1 - 0.55 * strain) +
+      20 * this.health.stimEffect;
+
+    return Math.max(0, Math.min(100, ready) - this.health.flinchPenalty);
   }
 
   get aimQuality() {
     const base = this.inventory.active?.definition.accuracy ?? 85;
-    // 300 simulation ticks to settle, with diminishing gains.
-    const settled = 1 - (1 - this.focus / 300) ** 2;
+
+    // gain most of the benefit early while keeping the same maximum accuracy.
+    const settled = 1 - (1 - this.focus / fullFocus) ** 2;
     const quality = (base * (0.62 + 0.38 * settled) * this.readiness) / 100;
 
     return Math.max(6, quality - this.firingPenalty);
@@ -170,7 +170,7 @@ export class Player {
     this.stress = Math.max(0, this.stress - 0.22);
 
     if (this.target && !same(this.target, this.position))
-      this.focus = Math.min(300, this.focus + 1);
+      this.focus = Math.min(fullFocus, this.focus + focusPerTick);
     else this.focus = 0;
 
     const infusion = this.infusionRate;
