@@ -1,0 +1,10 @@
+{
+  "patch": {
+    "kind": "patch",
+    "name": "Seal patch",
+    "symbol": "%",
+    "grams": 200,
+    "volume": 250,
+    "description": "A sealed dressing for treating a wound."
+  }
+}

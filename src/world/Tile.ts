@@ -18,10 +18,15 @@ export class Tile {
   stains?: Map<Fluid, number>;
 
   // accumulate each fluid independently so different stains can coexist.
-  spill(fluid: Fluid, amount: number) {
+  spill(
+    fluid: Fluid,
+    amount: number,
+    onBlood?: (tile: Tile, amount: number) => void,
+  ) {
     if (!Number.isFinite(amount) || amount <= 0) return;
     this.stains ??= new Map();
     this.stains.set(fluid, this.amount(fluid) + amount);
+    if (fluid === "blood") onBlood?.(this, amount);
   }
 
   amount(fluid: Fluid) {

@@ -1,3 +1,4 @@
+import { defaultRound, type Ballistics } from "../items/catalog.ts";
 import type { Point } from "../../world/geometry.ts";
 import type { Pulse } from "./Pulse.ts";
 
@@ -10,8 +11,7 @@ export class ProjectileFlight {
   private previous = -1;
   private landed?: { tick: number; point: Point };
 
-  readonly damage: number;
-  readonly splatterRange: number;
+  readonly round: Ballistics;
 
   get origin() {
     return this.pulse.origin;
@@ -25,13 +25,11 @@ export class ProjectileFlight {
     start: number,
     origin?: Point,
     source: "rifle" | "pellet" = "rifle",
-    damage = 1,
-    splatterRange = source === "pellet" ? 1 : 2,
+    round: Ballistics = defaultRound(source),
   ) {
     this.launcherOrigin = origin;
     this.source = source;
-    this.damage = damage;
-    this.splatterRange = splatterRange;
+    this.round = round;
     this.pulse = pulse;
     this.start = start;
   }

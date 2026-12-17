@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
 import { Keyboard } from "../src/input/Keyboard.ts";
 import { Renderer } from "../src/render/Renderer.ts";
-import { deploy, loadouts, prepareLoadout } from "../src/game/levels/Loadouts.ts";
+import {
+  deploy,
+  loadouts,
+  prepareLoadout,
+} from "../src/game/levels/Loadouts.ts";
 import { manageAmmo } from "../src/game/items/Ammo.ts";
-import { medicine, looseAmmo } from "../src/game/items/Item.ts";
+import { medicine, looseAmmo, weight } from "../src/game/items/Item.ts";
 
 function start(index) {
   const game = new Game(undefined, "relay");
@@ -57,12 +61,12 @@ test("Operator carries matching spares and can refill a used medkit", () => {
   assert.equal(g.player.patches, 0);
 });
 
-test("Standard uses only 3.0 mm ammunition and heats faster in automatic mode", () => {
+test("Standard uses only 3.9 mm ammunition and heats faster in automatic mode", () => {
   const g = start(0);
   const [rifle, pistol] = g.inventory.weapons;
   g.action("KeyQ");
 
-  assert.equal(pistol.charge + Number(pistol.chambered), 20);
+  assert.equal(pistol.charge + Number(pistol.chambered), 25);
 
   g.action("KeyV");
 
@@ -76,19 +80,19 @@ test("Standard uses only 3.0 mm ammunition and heats faster in automatic mode", 
   g.action("KeyU");
   g.action("KeyR");
 
-  assert.equal(pistol.magazine.caliber, "3.0 mm");
+  assert.equal(pistol.magazine.caliber, "3.9 mm");
 
   const spare = pistol.spares[0];
   const { body } = g.inventory;
-  body.add(looseAmmo(1));
+  body.add(looseAmmo(1, ".44"));
   manageAmmo(body, spare, false);
 
-  assert.equal(spare.rounds, 19);
+  assert.equal(spare.rounds, 24);
 
-  body.add(looseAmmo(1, "3.0 mm"));
+  body.add(looseAmmo(1, "3.9 mm"));
   manageAmmo(body, spare, false);
 
-  assert.equal(spare.rounds, 20);
+  assert.equal(spare.rounds, 25);
   assert.equal(spare.unauthorized, true);
 });
 
@@ -122,7 +126,7 @@ test("Standard favors a factory magazine and needs repeated smacks for a manuall
   }
 
   assert.equal(active.magazine, spare);
-  assert.equal(active.charge, 19);
+  assert.equal(active.charge, 24);
 });
 
 test("Hunter drops both spent and live shells, and loads one at a time", () => {
@@ -215,9 +219,10 @@ test("Naked starts empty and can collect the Archaic rifle", () => {
   g.action("KeyF");
 
   assert.equal(w.heat, 0);
-  assert.ok(g.player.readiness < 85);
+  assert.equal(g.player.stress, 0);
+  assert.equal(g.player.readiness, 100);
   assert.equal(g.items.at(-1).item.name, "7.62x39mm casing");
-  assert.equal(g.flights[0].damage, 2);
+  assert.equal(g.flights[0].round.damage, 64);
 });
 
 test("Standard cook-off consumes ammunition without leaving a casing", (t) => {
@@ -304,7 +309,7 @@ test("a new kit scrolls into view and deploys the equipment shown", (t) => {
         quote: "Travel light.",
         gear: {
           weapons: [{ id: "standard" }],
-          items: { "3.0 mm 20-round": 2, grenade: 2, "Re-Blood": 1 },
+          items: { "3.9 mm 25-round": 2, grenade: 2, "Re-Blood": 1 },
           armor: "none",
           rucksack: true,
         },
@@ -335,8 +340,8 @@ test("a new kit scrolls into view and deploys the equipment shown", (t) => {
 
   assert.ok(text.includes(">  SCOUT 10"));
   assert.ok(text.includes("Travel light."));
-  assert.ok(text.includes("Standard   20-round mag fitted"));
-  assert.ok(text.includes("2 × 3.0 mm 20-round magazine"));
+  assert.ok(text.includes("Standard   25-round mag fitted"));
+  assert.ok(text.includes("2 × 3.9 mm 25-round magazine"));
   assert.ok(text.includes("2 × Hand grenade"));
   assert.ok(text.includes("Re-Blood"));
 
@@ -417,26 +422,52 @@ test("loose ammo fills both containers and warns once for the remainder", (t) =>
   assert.match(warn.mock.calls[0].arguments[0], /Discarded 20 × Shells/);
 });
 
-test("a rifle can start with a 30-round magazine and carry both sizes", () => {
-  const kit = customKit({ "3.7 mm 50-round": 2, "3.7 mm 30-round": 1 }, true, [
-    { id: "rifle", magazine: "3.7 mm 30-round" },
-  ]);
+test("caseless guns share loose rounds and damage but reject each other's magazines", () => {
   const inv = start(2).inventory;
+  customKit({}, true, [{ id: "rifle" }, { id: "standard" }]).deploy(inv);
+  const {
+    body,
+    weapons: [rifle, pistol],
+  } = inv;
+  const large = rifle.magazine;
+  const small = pistol.magazine;
 
-  kit.deploy(inv);
+  assert.equal(rifle.ammunition, pistol.ammunition);
+  assert.equal(pistol.ammunition.damage, 32);
+  assert.equal(small.capacity, 25);
+  assert.equal(large.capacity, 50);
 
-  assert.equal(inv.active.magazine.capacity, 30);
-  assert.equal(inv.active.magazine.rounds, 30);
-  assert.deepEqual(
-    inv.active.spares.map((mag) => mag.capacity),
-    [50, 50, 30],
-  );
-  assert.notEqual(inv.active.spares[0], inv.active.spares[1]);
+  manageAmmo(body, rifle, true);
+  manageAmmo(body, pistol, true);
+  assert.deepEqual(rifle.spares, [large]);
+  assert.deepEqual(pistol.spares, [small]);
+
+  const before = weight(large) + weight(small);
+  manageAmmo(body, large, true);
+  manageAmmo(body, small, false);
+
+  assert.equal(large.rounds, 49);
+  assert.equal(small.rounds, 25);
+  assert.equal(weight(large) + weight(small), before);
+  assert.equal(weight(small), small.grams + 25 * pistol.ammunition.grams);
+
+  for (const [gun, matching] of [
+    [rifle, large],
+    [pistol, small],
+  ]) {
+    body.remove(matching);
+    assert.equal(manageAmmo(body, gun, false), "No spare magazine here.");
+    assert.equal(gun.magazine, undefined);
+    body.add(matching);
+  }
 });
 
 test("unknown items and incompatible fitted magazines are rejected", () => {
   assert.throws(() => customKit({ typo: 1 }), /Test.*Unknown item typo/);
 
-  const wrong = { id: "standard", magazine: "3.7 mm 30-round" };
-  assert.throws(() => customKit({}, true, [wrong]), /Invalid magazine/);
+  for (const wrong of [
+    { id: "standard", magazine: "3.9 mm 50-round" },
+    { id: "rifle", magazine: "3.9 mm 25-round" },
+  ])
+    assert.throws(() => customKit({}, true, [wrong]), /Invalid magazine/);
 });

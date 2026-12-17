@@ -22,11 +22,12 @@
         "count": 1,
         "penalty": 0
       }
-    ]
+    ],
+    "ammunition": "cell"
   },
   "rifle": {
     "kind": "gun",
-    "name": "3.7 mm rifle + GL",
+    "name": "3.9 mm rifle + GL",
     "symbol": ")",
     "grams": 3100,
     "volume": 2400,
@@ -39,29 +40,29 @@
     "carry": "slung",
     "accuracy": 94,
     "sound": "rifle",
-    "magazine": "3.7 mm 50-round",
+    "magazine": "3.9 mm 50-round",
     "modes": [
       {
         "id": "semi",
         "label": "SEMI-AUTO",
         "count": 1,
-        "penalty": 2
+        "penalty": 1
       },
       {
         "id": "burst",
         "label": "BURST",
         "count": 2,
-        "penalty": 3
+        "penalty": 2
       },
       {
         "id": "auto",
         "label": "FULL-AUTO",
         "count": 1,
-        "penalty": 4
+        "penalty": 3
       }
     ],
     "launcher": true,
-    "caliber": "3.7 mm"
+    "ammunition": "3.9 mm"
   },
   "shotgun": {
     "kind": "gun",
@@ -83,8 +84,7 @@
       "capacity": 6
     },
     "volley": {
-      "spacing": 0.025,
-      "damage": 2
+      "spacing": 0.025
     },
     "modes": [
       {
@@ -101,11 +101,11 @@
         "manual": true
       }
     ],
-    "casing": "Spent shell"
+    "ammunition": "shells"
   },
   "plainRifle": {
     "kind": "gun",
-    "name": "3.7 mm rifle",
+    "name": "3.9 mm rifle",
     "symbol": ")",
     "grams": 2700,
     "volume": 2100,
@@ -118,28 +118,28 @@
     "carry": "slung",
     "accuracy": 94,
     "sound": "rifle",
-    "magazine": "3.7 mm 50-round",
+    "magazine": "3.9 mm 50-round",
     "modes": [
       {
         "id": "semi",
         "label": "SEMI-AUTO",
         "count": 1,
-        "penalty": 2
+        "penalty": 1
       },
       {
         "id": "burst",
         "label": "BURST",
         "count": 2,
-        "penalty": 3
+        "penalty": 2
       },
       {
         "id": "auto",
         "label": "FULL-AUTO",
         "count": 1,
-        "penalty": 4
+        "penalty": 3
       }
     ],
-    "caliber": "3.7 mm"
+    "ammunition": "3.9 mm"
   },
   "archaic": {
     "kind": "gun",
@@ -147,7 +147,7 @@
     "symbol": ")",
     "grams": 3800,
     "volume": 2100,
-    "description": "A loud 7.62x39mm rifle. Full auto burns through readiness. No heat buildup.",
+    "description": "A loud 7.62x39mm rifle. No heat buildup.",
     "melee": {
       "damage": 42,
       "recovery": 12
@@ -162,21 +162,17 @@
         "id": "semi",
         "label": "SEMI-AUTO",
         "count": 1,
-        "penalty": 22,
-        "stress": 22
+        "penalty": 4
       },
       {
         "id": "auto",
         "label": "FULL-AUTO",
         "count": 1,
-        "penalty": 38,
-        "stress": 38
+        "penalty": 6
       }
     ],
-    "caliber": "7.62x39mm",
-    "damage": 2,
     "chamberFromMagazine": true,
-    "casing": "7.62x39mm casing"
+    "ammunition": "7.62x39mm"
   },
   "standard": {
     "kind": "gun",
@@ -184,7 +180,7 @@
     "symbol": ")",
     "grams": 700,
     "volume": 650,
-    "description": "Standard issue 3.0 mm caseless pistol. Its 20-round magazine empties fast on automatic. Watch for cook-off.",
+    "description": "Standard issue 3.9 mm caseless pistol. Its 25-round magazine empties fast on automatic. Watch for cook-off.",
     "melee": {
       "damage": 21,
       "recovery": 6
@@ -193,7 +189,7 @@
     "carry": "holstered",
     "accuracy": 83,
     "sound": "rifle",
-    "magazine": "3.0 mm 20-round",
+    "magazine": "3.9 mm 25-round",
     "modes": [
       {
         "id": "semi",
@@ -208,11 +204,10 @@
         "penalty": 4
       }
     ],
-    "caliber": "3.0 mm",
-    "damage": 0.75,
     "heat": 5,
     "autoHeat": 6,
-    "chamberFromMagazine": true
+    "chamberFromMagazine": true,
+    "ammunition": "3.9 mm"
   },
   "dirty": {
     "kind": "gun",
@@ -227,10 +222,8 @@
     },
     "family": "brass",
     "carry": "holstered",
-    "caliber": ".44",
     "accuracy": 82,
     "sound": "rifle",
-    "damage": 1.5,
     "breech": "Cylinder",
     "modes": [
       {
@@ -241,7 +234,7 @@
       }
     ],
     "capacity": 6,
-    "casing": ".44 casing"
+    "ammunition": ".44"
   },
   "hunter": {
     "kind": "gun",
@@ -259,8 +252,7 @@
     "accuracy": 95,
     "sound": "shotgun",
     "volley": {
-      "spacing": 0.025,
-      "damage": 2
+      "spacing": 0.025
     },
     "breech": "Barrels",
     "modes": [
@@ -272,7 +264,7 @@
       }
     ],
     "capacity": 2,
-    "casing": "Spent shell"
+    "ammunition": "shells"
   },
   "cell": {
     "kind": "cell",
@@ -281,32 +273,21 @@
     "grams": 600,
     "volume": 500,
     "description": "A removable power supply for the pulse caster.",
-    "capacity": 6
+    "capacity": 6,
+    "damage": 44,
+    "splatterRange": 2,
+    "armorStopChance": 0.28,
+    "armorWear": 14
   },
-  "medkit": {
-    "kind": "medkit",
-    "name": "Medkit",
-    "symbol": "+",
-    "grams": 180,
-    "volume": 1900,
-    "description": "Keep on your body for treatment with [M]. R packs one loose supply from the same container. U removes the last supply.",
-    "limits": {
-      "Seal patch": 3,
-      "Nu-Flesh": 2,
-      "Re-Blood": 1,
-      "Stimpack": 2,
-      "Painkillers": 3
-    }
-  },
-  "3.0 mm 20-round": {
+  "3.9 mm 25-round": {
     "kind": "magazine",
-    "name": "3.0 mm magazine",
+    "name": "3.9 mm pistol mag",
     "symbol": "!",
     "grams": 180,
     "volume": 200,
-    "description": "A 20-round magazine for the Standard.",
-    "caliber": "3.0 mm",
-    "capacity": 20,
+    "description": "A 25-round magazine for the Standard.",
+    "caliber": "3.9 mm",
+    "capacity": 25,
     "factorySealed": true
   },
   "7.62x39mm 30-round": {
@@ -327,17 +308,12 @@
     "volume": 5,
     "description": "Brass-jacketed .44 rounds for the Dirty Gun.",
     "caliber": ".44",
-    "debugCount": 12
-  },
-  "3.0 mm": {
-    "kind": "ammo",
-    "name": "3.0 mm loose",
-    "symbol": "!",
-    "grams": 10,
-    "volume": 5,
-    "description": "Loose rounds for a 3.0 mm magazine.",
-    "caliber": "3.0 mm",
-    "debugCount": 20
+    "debugCount": 12,
+    "damage": 48,
+    "splatterRange": 5,
+    "casing": ".44 casing",
+    "armorStopChance": 0.72,
+    "armorWear": 9
   },
   "7.62x39mm": {
     "kind": "ammo",
@@ -347,39 +323,37 @@
     "volume": 5,
     "description": "Loose rounds for a 7.62x39mm magazine.",
     "caliber": "7.62x39mm",
-    "debugCount": 30
+    "debugCount": 30,
+    "damage": 64,
+    "splatterRange": 4,
+    "casing": "7.62x39mm casing",
+    "armorStopChance": 0.72,
+    "armorWear": 9
   },
-  "3.7 mm 30-round": {
+  "3.9 mm 50-round": {
     "kind": "magazine",
-    "name": "3.7 mm magazine",
-    "symbol": "!",
-    "grams": 180,
-    "volume": 350,
-    "description": "A detachable magazine for 3.7 mm rounds.",
-    "caliber": "3.7 mm",
-    "capacity": 30,
-    "factorySealed": true
-  },
-  "3.7 mm 50-round": {
-    "kind": "magazine",
-    "name": "3.7 mm magazine",
+    "name": "3.9 mm rifle mag",
     "symbol": "!",
     "grams": 250,
     "volume": 550,
-    "description": "A detachable magazine for 3.7 mm rounds.",
-    "caliber": "3.7 mm",
+    "description": "A 50-round magazine for either caseless rifle.",
+    "caliber": "3.9 mm",
     "capacity": 50,
     "factorySealed": true
   },
-  "3.7 mm": {
+  "3.9 mm": {
     "kind": "ammo",
-    "name": "3.7 mm loose",
+    "name": "3.9 mm loose",
     "symbol": "!",
-    "grams": 10,
+    "grams": 4,
     "volume": 5,
-    "description": "Loose rounds for a rifle magazine.",
-    "caliber": "3.7 mm",
-    "debugCount": 30
+    "description": "Loose caseless rounds for the Standard and both caseless rifles.",
+    "caliber": "3.9 mm",
+    "debugCount": 30,
+    "damage": 32,
+    "splatterRange": 2,
+    "armorStopChance": 0.72,
+    "armorWear": 9
   },
   "shells": {
     "kind": "shells",
@@ -388,7 +362,12 @@
     "grams": 40,
     "volume": 50,
     "description": "A handful of shotgun shells.",
-    "debugCount": 10
+    "debugCount": 10,
+    "damage": 22,
+    "splatterRange": 1,
+    "casing": "Spent shell",
+    "armorStopChance": 0.9,
+    "armorWear": 3
   },
   "grenade": {
     "kind": "grenade",
@@ -405,98 +384,6 @@
     "grams": 400,
     "volume": 350,
     "description": "A payload for the rifle's launcher."
-  },
-  "patch": {
-    "kind": "patch",
-    "name": "Seal patch",
-    "symbol": "%",
-    "grams": 200,
-    "volume": 250,
-    "description": "A sealed dressing for treating a wound."
-  },
-  "Nu-Flesh": {
-    "kind": "medicine",
-    "name": "Nu-Flesh",
-    "symbol": "+",
-    "grams": 80,
-    "volume": 100,
-    "description": "Closes a wound after application. Tissue regrows over 90 seconds with mild soreness."
-  },
-  "Re-Blood": {
-    "kind": "medicine",
-    "name": "Re-Blood",
-    "symbol": "+",
-    "grams": 450,
-    "volume": 400,
-    "description": "An infusion that gradually restores lost blood. It does not close wounds."
-  },
-  "Painkillers": {
-    "kind": "medicine",
-    "name": "Painkillers",
-    "symbol": "+",
-    "grams": 80,
-    "volume": 100,
-    "description": "Suppresses pain temporarily. Repeated use can cause an overdose."
-  },
-  "Stimpack": {
-    "kind": "medicine",
-    "name": "Stimpack",
-    "symbol": "+",
-    "grams": 80,
-    "volume": 100,
-    "description": "Temporarily improves readiness and suppresses pain. Overuse can cause fatal cardiac overload."
-  },
-  "kevlar": {
-    "kind": "armor",
-    "name": "Kevlar",
-    "symbol": "[",
-    "grams": 3400,
-    "volume": 2700,
-    "description": "A vest and helmet. Protects the head, torso and stomach. Press [/] in inventory to wear.",
-    "plated": false,
-    "condition": 100
-  },
-  "plated": {
-    "kind": "armor",
-    "name": "Plates + Kevlar",
-    "symbol": "[",
-    "grams": 7200,
-    "volume": 3900,
-    "description": "A heavier vest and helmet with extra protection. Press [/] in inventory to wear.",
-    "plated": true,
-    "condition": 100
-  },
-  "battery": {
-    "kind": "cargo",
-    "name": "Relay battery",
-    "symbol": "B",
-    "grams": 7200,
-    "volume": 3700,
-    "description": "A heavy battery from the relay station."
-  },
-  "fieldKit": {
-    "kind": "cargo",
-    "name": "Field kit",
-    "symbol": "K",
-    "grams": 2500,
-    "volume": 6000,
-    "description": "A bundle of field supplies."
-  },
-  "rentMoney": {
-    "kind": "cargo",
-    "name": "Rent Money",
-    "symbol": "$",
-    "grams": 50,
-    "volume": 50,
-    "description": "Three months of back rent. Carry it to the west street exit."
-  },
-  "recorder": {
-    "kind": "cargo",
-    "name": "Flight recorder",
-    "symbol": "B",
-    "grams": 1800,
-    "volume": 1200,
-    "description": "The ship’s sealed record of its last voyage."
   },
   ".44 casing": {
     "kind": "casing",

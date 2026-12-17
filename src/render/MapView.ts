@@ -65,6 +65,7 @@ export class MapView extends Drawing {
       : (game.examine ?? player);
 
     const sight = game.sight;
+    const reveal = edit || game.system.debug.fullBright;
     game.refreshSight();
 
     this.rect(
@@ -85,11 +86,11 @@ export class MapView extends Drawing {
         if (!game.hall.contains(p)) continue;
 
         const tile = game.hall.at(p);
-        const symbol = edit ? sight.symbol(tile) : sight.remembered(p);
+        const symbol = reveal ? sight.symbol(tile) : sight.remembered(p);
         if (!symbol || symbol === " ") continue;
 
-        const visible = !!edit || sight.sees(p);
-        const level = edit ? Math.max(2, sight.level(p)) : sight.level(p);
+        const visible = !!edit || game.canSee(p);
+        const level = reveal ? Math.max(2, sight.level(p)) : sight.level(p);
         const flash = visible && sight.highlight(p);
         const deck = flash ? glow[flash] : visible ? decks[level] : "#070707";
         const px = (x + 1) * 8,
@@ -188,12 +189,12 @@ export class MapView extends Drawing {
     }
 
     const draw = (p: Point, symbol: string, color: string) => {
-      if (this.inside(p) && (edit || sight.sees(p)))
+      if (this.inside(p) && (edit || game.canSee(p)))
         this.glyph(this.screen(p), symbol, color);
     };
 
     const overlay = (p: Point, symbol: string, color: string) => {
-      if (!this.inside(p) || (!edit && !sight.sees(p))) return;
+      if (!this.inside(p) || (!edit && !game.canSee(p))) return;
       const { x, y } = this.screen(p);
       this.text(symbol, x + 1, y + 1, color);
     };
@@ -204,7 +205,7 @@ export class MapView extends Drawing {
     if (game.inventory.ground) overlay(game.inventory.ground, "R", Cyan);
 
     for (const body of game.corpses) {
-      if (!this.inside(body) || (!edit && !sight.sees(body))) continue;
+      if (!this.inside(body) || (!edit && !game.canSee(body))) continue;
 
       const pos = this.screen(body);
       const x = (pos.x + 1) * 8,
@@ -225,18 +226,22 @@ export class MapView extends Drawing {
 
     if (!edit)
       for (const [enemy, point] of game.lastSeen) {
-        if (this.inside(point) && !sight.sees(point))
+        if (this.inside(point) && !game.canSee(point))
           this.glyph(this.screen(point), enemy.glyph, "#878787", "#070707");
       }
 
     for (const human of game.humans)
-      if (this.inside(human.position) && (edit || sight.sees(human.position))) {
+      if (
+        this.inside(human.position) &&
+        (edit || game.canSee(human.position))
+      ) {
         const p = this.screen(human.position);
 
         if (human.name === "Zombie") draw(human.position, "Z", Bright);
         else if (human.name === "Gandere") draw(human.position, "G", Bright);
         else if (human.name === "DJ") draw(human.position, "J", Gold);
         else if (human.name === "Civillian") draw(human.position, "C", Green);
+        else if (human.name === "Security") draw(human.position, "H", Green);
         else if (human.hostile) draw(human.position, "H", Red);
         else
           drawTileArt(
@@ -299,7 +304,7 @@ export class MapView extends Drawing {
 
     if (game.flash && game.pulseTrace?.path === game.trace) {
       for (const [i, tile] of game.trace.entries()) {
-        if (!this.inside(tile) || !sight.sees(tile)) continue;
+        if (!this.inside(tile) || !game.canSee(tile)) continue;
 
         const p = this.screen(game.pulseTrace.samples[i]);
 
@@ -321,7 +326,7 @@ export class MapView extends Drawing {
 
       if (!flight.launcherOrigin)
         for (const { tile, position } of flight.trail()) {
-          if (!this.inside(tile) || !sight.sees(tile)) continue;
+          if (!this.inside(tile) || !game.canSee(tile)) continue;
 
           const dot = this.screen(position);
 
@@ -338,7 +343,7 @@ export class MapView extends Drawing {
           );
         }
 
-      if (!this.inside(frame.point) || !sight.sees(frame.point)) continue;
+      if (!this.inside(frame.point) || !game.canSee(frame.point)) continue;
 
       const p = this.screen(flight.visualPosition() ?? frame.point);
       const x = Math.round(p.x * 8 + 11),
@@ -375,7 +380,7 @@ export class MapView extends Drawing {
         actor.dead ||
         !actor.endurance.collapsed ||
         !this.inside(actor.position) ||
-        !sight.sees(actor.position)
+        !game.canSee(actor.position)
       )
         continue;
 
@@ -427,7 +432,7 @@ export class MapView extends Drawing {
         };
 
         const tile = { x: Math.round(point.x), y: Math.round(point.y) };
-        if (!this.inside(tile) || !game.sight.sees(tile)) continue;
+        if (!this.inside(tile) || !game.canSee(tile)) continue;
 
         const p = this.screen(point);
         const x = Math.round(p.x * 8 + 12 - size / 2);
@@ -503,7 +508,7 @@ export class MapView extends Drawing {
       };
 
       const tile = fuse.path[Math.round(step)];
-      if (!this.inside(tile) || !game.sight.sees(tile)) return;
+      if (!this.inside(tile) || !game.canSee(tile)) return;
 
       const screen = this.screen(point);
       const lift = Math.round(12 * Math.sin(Math.PI * progress));
@@ -518,7 +523,7 @@ export class MapView extends Drawing {
       return;
     }
 
-    if (!this.inside(fuse.position) || !game.sight.sees(fuse.position)) return;
+    if (!this.inside(fuse.position) || !game.canSee(fuse.position)) return;
 
     const p = this.screen(fuse.position);
     const x = p.x * 8 + 11,

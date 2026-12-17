@@ -27,7 +27,12 @@ test("sidebar groups held gear and shows blood loss only while wounded", () => {
 
   assert.equal(rows.get(7), "PAIN0 / 100");
   assert.equal(rows.get(1), "TIME00:00");
-  assert.equal(rows.get(6), "SPEED2.87 TILES/S");
+  const speed = game.player.endurance.speed(
+    game.sprintSelected,
+    game.inventory.loadFactor,
+  );
+
+  assert.equal(rows.get(6), `SPEED${speed.toFixed(2)} TILES/S`);
   assert.match(rows.get(5), /^LIGHT/);
   assert.equal(rows.get(2), "PACEWALKING");
   assert.equal(rows.get(4), "SOUND0");

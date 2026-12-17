@@ -1,7 +1,7 @@
+import { ticksPerSecond } from "../timing.ts";
 import { Circulation } from "./Circulation.ts";
 import type { Player } from "./Player.ts";
 
-const ticksPerSecond = 20;
 const depletionRate = 0.04;
 
 // track available effort, movement timing, and recovery from collapse.

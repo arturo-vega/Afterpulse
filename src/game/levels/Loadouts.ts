@@ -1,7 +1,7 @@
 import definitions from "./loadouts.json" with { type: "json" };
 import type { Container } from "../../inventory/Container.ts";
 import { Inventory } from "../../inventory/Inventory.ts";
-import { loadedMagazine, supply, type Item } from "../items/Item.ts";
+import { supply, type Item } from "../items/Item.ts";
 import { definition } from "../items/catalog.ts";
 import { Weapon } from "../items/Weapon.ts";
 import { weapons, type WeaponDefinition } from "../items/weaponCatalog.ts";
@@ -13,7 +13,7 @@ interface Gear {
   rucksack: boolean;
 }
 
-// choose the magazine before the weapon chambers its first round.
+// sharing loose rounds does not make magazines interchangeable.
 function weaponFor(entry: Gear["weapons"][number]): WeaponDefinition {
   const { id, magazine } = entry;
   if (!Object.hasOwn(weapons, id)) throw new Error(`Unknown weapon ${id}`);
@@ -22,20 +22,10 @@ function weaponFor(entry: Gear["weapons"][number]): WeaponDefinition {
     throw new Error(`List extra magazines for ${id} in items`);
 
   const definition = weapons[id];
-  if (magazine === undefined) return definition;
-
-  const create = () => loadedMagazine(magazine);
-  const standard = definition.magazine?.();
-  const chosen = create();
-
-  if (
-    !standard ||
-    standard.kind !== chosen.kind ||
-    standard.caliber !== chosen.caliber
-  )
+  if (magazine !== undefined && magazine !== definition.magazine)
     throw new Error(`Invalid magazine ${magazine} for ${id}`);
 
-  return { ...definition, magazine: create };
+  return definition;
 }
 
 // split loose rounds at both stack and storage limits, keeping magazines intact.

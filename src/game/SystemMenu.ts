@@ -46,7 +46,7 @@ export class SystemMenu {
 
   show() {
     this.page = "main";
-    this.debug = new DebugMenu();
+    this.debug.resetSelection();
     this.index = 0;
     this.open = true;
   }

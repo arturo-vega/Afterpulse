@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import data from "../src/game/items/items.json" with { type: "json" };
+import cargo from "../src/game/items/cargo.json" with { type: "json" };
 import placements from "../src/game/levels/pickups.json" with { type: "json" };
 
 // inject one extra JSON entry before the game reads the catalog in this test process.
-data.transitPass = {
+cargo.transitPass = {
   kind: "cargo",
   name: "Transit pass",
   symbol: "=",
@@ -17,6 +17,7 @@ placements.rent.push(
   { id: "transitPass", x: 17, y: 28, count: 2 },
 );
 
+const { catalog } = await import("../src/game/items/catalog.ts");
 const { Game } = await import("../src/game/Game.ts");
 const { prepareLoadout } = await import("../src/game/levels/Loadouts.ts");
 const { pickup } = await import("../src/game/items/weaponCatalog.ts");
@@ -37,7 +38,7 @@ test("a JSON-only item can be collected, examined, spawned and deployed", () => 
   game.action("KeyG");
 
   const pass = inventory.body.items.at(-1);
-  assert.deepEqual(pass, data.transitPass);
+  assert.deepEqual(pass, cargo.transitPass);
 
   const debug = system.debug;
   debug.index = debug.rows.indexOf(pass.name);
@@ -67,7 +68,7 @@ test("a JSON-only item can be collected, examined, spawned and deployed", () => 
 test("every catalog entry produces a fresh pickup with its own state", () => {
   const { body } = new Game().inventory;
 
-  for (const [id, entry] of Object.entries(data)) {
+  for (const [id, entry] of catalog) {
     const first = pickup(id, body);
     const second = pickup(id, body);
 

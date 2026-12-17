@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game/Game.ts";
-import { Human, spotChance } from "../src/game/entities/Human.ts";
+import { Human, spotChance, fireChance } from "../src/game/entities/Human.ts";
 import { distance } from "../src/world/geometry.ts";
 
 function scene(x, y = 14, hostile = true) {
@@ -152,4 +152,110 @@ test("a pursuing human can pause between strides without losing the route", (t) 
   g.step();
 
   assert.notDeepEqual(human.position, first);
+});
+
+test("aggression gives the specified chance across twenty eligible ticks", () => {
+  for (const aggression of [0, 10, 30, 50, 100]) {
+    const chance = 1 - (1 - fireChance(aggression)) ** 20;
+
+    assert.ok(Math.abs(chance - aggression / 100) < 1e-12);
+  }
+});
+
+test("guards time their own shots from contact and the last successful shot", (t) => {
+  const { g, human: first } = scene(12);
+  const second = new Human(g.hall, { x: 14, y: 14 }, true);
+  const shots = [];
+
+  assert.equal(first.aggression, 50);
+  t.mock.method(Math, "random", () => 0.9);
+  first.aggression = second.aggression = 100;
+  t.mock.method(g.sight, "level", () => 4);
+  t.mock.method(g, "fireAtPlayer", (guard) => {
+    shots.push([guard.position.x, g.tick]);
+    return true;
+  });
+
+  for (let tick = 1; tick <= 155; tick++) {
+    if (tick === 15) g.humans.push(second);
+    if (tick === 45) g.player.position = { x: 9, y: 14 };
+
+    g.step();
+  }
+
+  assert.deepEqual(shots, [
+    [12, 71],
+    [14, 85],
+    [12, 141],
+    [14, 155],
+  ]);
+});
+
+test("reacquiring sight starts a fresh delay and failed rolls retry next tick", (t) => {
+  const { g, human } = scene(14);
+  const door = { x: 11, y: 14 };
+  const shots = [];
+
+  t.mock.method(g.sight, "level", () => 4);
+  t.mock.method(Math, "random", () => 0.01);
+  t.mock.method(g, "fireAtPlayer", () => {
+    shots.push(g.tick);
+    return true;
+  });
+
+  g.step();
+  g.hall.place(door, "D");
+  g.tick = 69;
+  g.step();
+  assert.equal(human.target, undefined);
+
+  g.hall.setDoor(door, true);
+  g.step();
+  assert.deepEqual(human.target, g.player.position);
+
+  g.tick = 139;
+  g.step();
+  assert.deepEqual(shots, []);
+
+  human.aggression = 0;
+  g.step();
+  assert.deepEqual(shots, []);
+
+  human.aggression = 30;
+  g.step();
+  assert.deepEqual(shots, [142]);
+});
+
+test("a guard holds range and moves one stride at a time on a successful two-second roll", (t) => {
+  const { g, human } = scene(16);
+  human.aggression = 0;
+  t.mock.method(g.sight, "level", () => 4);
+  let roll = 0.9;
+  t.mock.method(Math, "random", () => roll);
+  const start = { ...human.position };
+
+  for (let i = 0; i < 80; i++) g.step();
+  assert.deepEqual(human.position, start);
+
+  roll = 0;
+  g.step();
+  assert.equal(
+    Math.max(
+      Math.abs(human.position.x - start.x),
+      Math.abs(human.position.y - start.y),
+    ),
+    1,
+  );
+
+  for (let i = 0; i < 39; i++) g.step();
+
+  assert.equal(
+    Math.max(
+      Math.abs(human.position.x - start.x),
+      Math.abs(human.position.y - start.y),
+    ),
+    2,
+  );
+  assert.ok(distance(human.position, g.player.position) <= 13);
+  assert.ok(g.hall.clear(human.position, g.player.position));
 });

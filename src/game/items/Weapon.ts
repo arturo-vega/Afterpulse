@@ -1,12 +1,20 @@
 import type { Play } from "../../audio/Effects.ts";
 import { eject, fit, type Overflow } from "./Ammo.ts";
-import { casing, looseAmmo, shells, type Magazine } from "./Item.ts";
+import { ammunition } from "./catalog.ts";
+import {
+  loadedMagazine,
+  casing,
+  looseAmmo,
+  shells,
+  type Magazine,
+} from "./Item.ts";
 import type { Container } from "../../inventory/Container.ts";
 import type { Game } from "../Game.ts";
 import type { WeaponDefinition } from "./weaponCatalog.ts";
 
 // hold the changing state of one item independently of its catalog entry.
 export class Weapon {
+  readonly ammunition;
   readonly kind = "gun";
   readonly definition: WeaponDefinition;
   readonly tube?: { rounds: number; capacity: number };
@@ -24,7 +32,7 @@ export class Weapon {
   };
 
   get caliber() {
-    return this.definition.caliber ?? "3.7 mm";
+    return this.definition.ammunition;
   }
 
   heat = 0;
@@ -69,14 +77,15 @@ export class Weapon {
     return count;
   }
 
-  private firedSinceDrop = false;
   private modeIndex = 0;
   #body: Container;
 
   constructor(definition: WeaponDefinition, body: Container) {
     this.definition = definition;
     this.#body = body;
-    this.magazine = definition.magazine?.();
+    this.ammunition = ammunition(definition.ammunition);
+    if (definition.magazine)
+      this.magazine = loadedMagazine(definition.magazine);
     this.chambered = definition.family !== "energy" && !definition.breech;
 
     if (definition.breech) {
@@ -95,21 +104,7 @@ export class Weapon {
   }
 
   get splatterRange() {
-    if (this.definition.volley) return 1;
-
-    switch (this.definition.caliber) {
-      case ".44":
-        return 5;
-
-      case "7.62x39mm":
-        return 4;
-
-      case "3.0 mm":
-        return 1;
-
-      default:
-        return 2;
-    }
+    return this.ammunition.splatterRange;
   }
 
   get symbol() {
@@ -166,13 +161,15 @@ export class Weapon {
   }
 
   get cells() {
-    return this.#body.items.filter((i) => i.kind === "cell");
+    return this.#body.items
+      .filter((i) => i.kind === "cell")
+      .filter((i) => i.magazineId === this.definition.magazine);
   }
 
   get spares() {
-    return this.#body.items.filter(
-      (i) => i.kind === "magazine" && i.caliber === this.caliber,
-    );
+    return this.#body.items
+      .filter((i) => i.kind === "magazine")
+      .filter((i) => i.magazineId === this.definition.magazine);
   }
 
   // route the same controls to the fitted attachment or active mechanism.
@@ -202,7 +199,7 @@ export class Weapon {
   }
 
   dropCases(game: Game, count: number) {
-    const id = this.definition.casing;
+    const id = this.ammunition.casing;
     if (!id) return;
 
     for (let i = 0; i < count; i++)
@@ -285,20 +282,38 @@ export class Weapon {
       count++;
     }
 
-    if (count) this.firedSinceDrop = true;
-
     return count;
   }
 
-  // a revived enemy can drop the same rifle again. only reroll after a new shot.
-  prepareEnemyDrop() {
-    const mag = this.magazine;
+  // only AI carriers draw from an unlimited reserve between shots.
+  reloadEnemy() {
+    if (this.chambered) return;
 
-    if (this.firedSinceDrop && mag?.caliber === "3.7 mm" && mag.rounds > 0) {
-      mag.rounds = 1 + Math.floor(Math.random() * mag.rounds);
+    if (this.breech) {
+      if (!this.breech.rounds) {
+        this.breech.spent = 0;
+        this.breech.rounds = this.breech.capacity;
+      }
+      return;
     }
 
-    this.firedSinceDrop = false;
+    let discarded: Magazine | undefined;
+    if (this.tube) {
+      if (!this.tube.rounds) this.tube.rounds = this.tube.capacity;
+    } else if (this.definition.magazine && !this.charge) {
+      discarded = this.magazine;
+      this.magazine = loadedMagazine(this.definition.magazine);
+    }
+
+    if (this.family !== "energy") this.feed();
+    return discarded;
+  }
+
+  // roll only against rounds still present and preserve any chambered round.
+  prepareEnemyDrop() {
+    const supply = this.magazine ?? this.tube ?? this.breech;
+    if (supply?.rounds)
+      supply.rounds = 1 + Math.floor(Math.random() * supply.rounds);
   }
 
   private feed() {

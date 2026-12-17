@@ -1,3 +1,4 @@
+import type { Ballistics } from "./items/catalog.ts";
 import { manageAmmo } from "./items/Ammo.ts";
 import { Container } from "../inventory/Container.ts";
 import { direction } from "../input/bindings.ts";
@@ -5,6 +6,7 @@ import { shotDirection } from "./Aim.ts";
 import { panelPhase } from "./levels/Layouts.ts";
 import { Acoustics, loudness } from "../world/Acoustics.ts";
 import { Zombie } from "./entities/Zombie.ts";
+import type { Conflict } from "./levels/Conflict.ts";
 import type { RentDue } from "./levels/RentDue.ts";
 import { Human } from "./entities/Human.ts";
 import { maps, placePickups, type LevelId } from "./levels/Levels.ts";
@@ -19,8 +21,10 @@ import { Visibility } from "../world/Visibility.ts";
 import { ProjectileFlight } from "./entities/ProjectileFlight.ts";
 import { InventoryMenu } from "../inventory/InventoryMenu.ts";
 import {
-  rifleMagazine,
-  cell,
+  looseAmmo,
+  loadedMagazine,
+  medicine,
+  medications,
   shells,
   type Magazine,
   type Item,
@@ -64,6 +68,7 @@ export class Game {
   examine?: Point;
   objective?: Item;
   rent?: RentDue;
+  conflict?: Conflict;
 
   get carryingObjective() {
     const item = this.objective;
@@ -304,9 +309,14 @@ export class Game {
     return "There is a " + item.name + " and other items here.";
   }
 
+  // full bright changes the view without writing to sight memory or lighting.
+  canSee(p: Point) {
+    return this.system.debug.fullBright || this.sight.sees(p);
+  }
+
   // describe only what the player can see on the selected tile.
   observation(p: Point) {
-    if (!this.sight.sees(p)) return "This tile is out of sight.";
+    if (!this.canSee(p)) return "This tile is out of sight.";
 
     const tile = this.hall.at(p);
 
@@ -912,18 +922,14 @@ export class Game {
             this.tick + 1,
             undefined,
             "rifle",
-            weapon.definition.damage,
-            weapon.splatterRange,
+            weapon.ammunition,
           ),
         );
 
         if (held) this.player.disturbAim(weapon.fireMode.penalty);
       }
 
-      if (held) {
-        this.player.focus = 0;
-        this.player.stress = Math.min(55, this.player.stress + count * 2);
-      }
+      if (held) this.player.focus = 0;
 
       this.sight.flash([origin], 8, this.tick + 1);
     }
@@ -981,18 +987,24 @@ export class Game {
 
   // keep enemy timing decisions separate from shared ballistics.
   fireAtPlayer(shooter: Human, weapon: Weapon) {
-    const target = this.player.position;
+    return this.fireAt(shooter, weapon, this.player.position);
+  }
+
+  // faction combat uses the same projectiles, cover and recoil as attacks on the player.
+  fireAt(shooter: Human, weapon: Weapon, target: Point) {
     if (shooter.dead || shooter.endurance.collapsed || shooter.health.care)
-      return;
-    if (!this.hall.clear(shooter.position, target)) return;
+      return false;
+    if (!this.hall.clear(shooter.position, target)) return false;
 
     const count = weapon.spend();
-    if (!count) return;
+    if (!count) return false;
 
     if (!this.flash) this.trace = [];
-    this.incoming ??= "miss";
+    if (same(target, this.player.position)) this.incoming ??= "miss";
     this.flash = 5;
     this.fireRounds(shooter, weapon, target, count);
+
+    return true;
   }
 
   // sample each round from its shooter's current focus, readiness and recoil.
@@ -1037,7 +1049,7 @@ export class Game {
               this.tick + 1 + 2 * i,
               undefined,
               "pellet",
-              volley.damage,
+              weapon.ammunition,
             ),
           );
 
@@ -1058,8 +1070,7 @@ export class Game {
             this.tick + 1 + 2 * i,
             undefined,
             "rifle",
-            weapon.definition.damage,
-            weapon.splatterRange,
+            weapon.ammunition,
           ),
         );
 
@@ -1072,7 +1083,7 @@ export class Game {
         pulse.impact,
         pulse.path[pulse.path.length - 1],
         "energy",
-        1,
+        weapon.ammunition,
         shooter.position,
       );
     }
@@ -1084,11 +1095,6 @@ export class Game {
     );
 
     shooter.focus = energy ? 0 : Math.max(0, shooter.focus - count * penalty);
-
-    shooter.stress = Math.min(
-      55,
-      shooter.stress + (energy ? 12 : count * (weapon.fireMode.stress ?? 2)),
-    );
   }
 
   // check each projectile against the current positions of actors.
@@ -1113,28 +1119,47 @@ export class Game {
           hit.impact,
           hit.point,
           flight.source,
-          flight.damage,
+          flight.round,
           flight.origin,
-          flight.splatterRange,
         );
     }
   }
 
-  private dropWeapon(position: Point, weapon: Weapon) {
-    const { x, y } = position;
+  // track discarded magazines and loot by the same ground entry identity.
+  private dropEnemyItem(position: Point, item: Item, battle?: Conflict) {
+    const entry = { x: position.x, y: position.y, item };
+    this.items.push(entry);
+    battle?.track(this.items, entry, 40);
+  }
+
+  // reload between attacks without adding supplies to a lootable inventory.
+  reloadEnemy(actor: Human | Sentry, weapon: Weapon) {
+    const discarded = weapon.reloadEnemy();
+    if (!discarded) return;
+
+    const battle =
+      actor instanceof Human && actor.assignment ? this.conflict : undefined;
+    this.dropEnemyItem(actor.position, discarded, battle);
+  }
+
+  private dropWeapon(position: Point, weapon: Weapon, battle?: Conflict) {
     weapon.prepareEnemyDrop();
     weapon.changeOwner(this.inventory.body);
-
-    this.items.push({ x, y, item: weapon });
+    this.dropEnemyItem(position, weapon, battle);
 
     if (Math.random() < 0.25) {
-      const spare = weapon.tube
-        ? shells(5)
-        : weapon.family === "energy"
-          ? cell()
-          : rifleMagazine();
+      const spare = weapon.definition.magazine
+        ? loadedMagazine(weapon.definition.magazine)
+        : weapon.definition.volley
+          ? shells(5)
+          : looseAmmo(weapon.definition.capacity ?? 1, weapon.caliber);
 
-      this.items.push({ x, y, item: spare });
+      this.dropEnemyItem(position, spare, battle);
+    }
+
+    if (Math.random() < 0.1) {
+      const name = medications[Math.floor(Math.random() * medications.length)];
+      this.dropEnemyItem(position, medicine(name), battle);
     }
   }
 
@@ -1156,17 +1181,20 @@ export class Game {
   private resolveImpact(
     impact: Pulse["impact"],
     point: Point,
-    source: "energy" | "rifle" | "pellet" = "energy",
-    damage = 1,
-    origin = this.player.position,
-    reach = 2,
+    source: "energy" | "rifle" | "pellet",
+    round: Ballistics,
+    origin: Point,
   ) {
+    const reach = round.splatterRange;
+
     if (impact === "player") {
       if (this.player.dead) return;
 
-      const { part, rate, outcome } = this.player.receiveHit(source, damage);
       this.incoming = "hit";
       this.flash = 5;
+      if (this.system.debug.godMode) return;
+
+      const { part, rate, outcome } = this.player.receiveHit(source, round);
 
       if (rate) splatter(this.hall, origin, point, this.player.fluid, reach);
 
@@ -1181,11 +1209,18 @@ export class Game {
     }
 
     if (impact instanceof Human) {
-      const { part, rate, outcome } = impact.receiveHit(source, damage);
+      const { part, rate, outcome } = impact.receiveHit(source, round);
       impact.frighten(this.tick);
 
       if (rate || impact instanceof Zombie)
-        splatter(this.hall, origin, point, impact.fluid, reach);
+        splatter(
+          this.hall,
+          origin,
+          point,
+          impact.fluid,
+          reach,
+          impact.assignment?.blood,
+        );
 
       return this.reportImpact(
         impact.name +
@@ -1279,11 +1314,20 @@ export class Game {
 
       if (weapon) {
         h.inventory.body.remove(weapon);
-        this.dropWeapon(h.position, weapon);
+        this.dropWeapon(
+          h.position,
+          weapon,
+          h.assignment ? this.conflict : undefined,
+        );
       }
 
-      if (h.destroyed) gore(this.hall, h.position, h.fluid);
-      else this.corpses.push({ ...h.position, name: h.name });
+      if (h.destroyed)
+        gore(this.hall, h.position, h.fluid, h.assignment?.blood);
+      else {
+        const body = { ...h.position, name: h.name };
+        this.corpses.push(body);
+        if (h.assignment) this.conflict?.track(this.corpses, body, 20);
+      }
 
       if (this.sight.sees(h.position)) this.log(h.name + " died.");
 
@@ -1387,6 +1431,7 @@ export class Game {
     }
 
     this.collectCorpses();
+    this.conflict?.reinforce(this);
 
     for (const enemy of this.enemies) {
       const previous = enemy.position;

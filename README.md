@@ -24,19 +24,25 @@ Use Node 24 and run `npm ci` to install dependencies.
 
 New runs start in **Rent's Due**. Use Up and Down to pick a loadout and Enter to deploy. Q switches weapons. The menu lists fitted magazines separately from extra magazines.
 
-- Operator carries the launcher rifle with five magazines, the Standard with two, plated Kevlar, a helmet, a medkit and two hand grenades. One grenade starts in the rucksack. The Standard uses its own 20-round magazines. V toggles automatic fire, which builds heat faster.
+- Operator carries the launcher rifle with five magazines, the Standard with two, plated Kevlar, a helmet, a medkit and two hand grenades. One grenade starts in the rucksack. The Standard uses its own 25-round magazines. V toggles automatic fire, which builds heat faster.
 - Cowboy carries the Hunter, Dirty Gun, 36 spare shells, 30 spare .44 rounds and unplated Kevlar with a helmet. C opens or closes the selected weapon. The Hunter drops both shells when opened. U opens and empties the Hunter. On the Dirty Gun, open the cylinder with C before pressing U to empty it. R adds one round while open.
 - Naked starts with empty pockets and no rucksack or armor.
 
-In Relay Hall the Archaic rifle is three tiles east and two north of spawn. Its spare magazine is one tile farther east. Automatic fire rapidly drains readiness.
+In Relay Hall the Archaic rifle is three tiles east and two north of spawn. Its spare magazine is one tile farther east.
 
 M shows medkit stock and lets you use supplies carried on your body. In inventory select the kit and press R to pack one compatible supply from the same container, U to remove the last supply or ? to inspect limits.
 
 ## Adding pickups
 
-Each key in [items.json](src/game/items/items.json) is an item ID. The game uses the same catalog for level pickups, loadouts, the debug item list and inspection text. A new item using an existing behavior needs only data edits. A new mechanic, such as a medicine with a new effect, still needs behavior in TypeScript.
+Each key is an item ID and must be unique across the files in [src/game/items](src/game/items).
 
-For example, add this entry alongside the other items in the catalog.
+- [weapons.json](src/game/items/weapons.json) contains guns, ammunition, magazines, shells, cells, spent casings, hand grenades and launcher payloads.
+- [medicine.json](src/game/items/medicine.json) contains medications. [medkits.json](src/game/items/medkits.json) defines kit limits and [patches.json](src/game/items/patches.json) defines seal patches.
+- [armor.json](src/game/items/armor.json) contains armor and [cargo.json](src/game/items/cargo.json) contains ordinary carryable items and quest items.
+
+The game uses the same catalog for level pickups, loadouts, the debug item list and inspection text. A new item using an existing behavior needs only data edits. A new mechanic, such as a medicine with a new effect, still needs behavior in TypeScript.
+
+For example, add this entry to `cargo.json`.
 
 ```json
 {
@@ -54,24 +60,25 @@ For example, add this entry alongside the other items in the catalog.
 - Open **Debug → Items** to spawn it, or put `{ "x": 16, "y": 28, "id": "transitPass" }` in the `rent` array in [pickups.json](src/game/levels/pickups.json). Coordinates use tiles, starting at zero in the upper left. Scripted drops such as Gandere's money still appear when the event happens.
 - To start with one, add `"transitPass": 1` to the loadout's `gear.items`. Use `cargo` for ordinary carryable objects. For specialized equipment, copy a similar entry and give it a unique ID.
 - `grams` and `volume` use grams and milliliters. For loose ammo, shells and spent cases these values apply to one unit. Use `count` on a map placement for a stack and `debugCount` on the catalog entry for the default debug stack. Guns, magazines and medkits specify empty weight. Contents add weight as they change.
-- A gun's `magazine` and `casing` refer to item IDs. A magazine's `caliber` identifies its loose ammo. Set `factorySealed` on magazines that trigger the warranty warning when opened.
+- A gun's `magazine` identifies the only magazine or cell that fits. Its `ammunition` points to the round, shell or cell that supplies `damage`, `splatterRange` and optional `casing`. Damage is per projectile, including each shotgun pellet. Location, glancing hits and armor affect human wounds.
+- Each round sets `armorStopChance` (0 to 1 against intact plated armor) and `armorWear` (condition lost per armored hit). A magazine's `caliber` identifies its loose ammo. Set `factorySealed` on magazines that trigger the warranty warning when opened.
 
 ## Editing loadouts
 
 Edit [src/game/levels/loadouts.json](src/game/levels/loadouts.json). Copy an entry, change its name, quote and gear, and put it where you want it in the menu. The game generates the equipment list from the same data it uses to fill the inventory. The development server reloads changes. Rebuild with `npm run build` before publishing an updated game.
 
-- `weapons` lists weapons in switch order. Use an ID with `"kind": "gun"` from [items.json](src/game/items/items.json). Set `magazine` to choose the fitted magazine or omit it for the weapon's default.
-- `items` maps individual supplies to quantities. For magazines and cells, use `3.7 mm 30-round`, `3.7 mm 50-round`, `3.0 mm 20-round`, `7.62x39mm 30-round` or `cell`. These counts exclude fitted magazines.
-- Loose ammunition uses `shells`, `.44`, `3.0 mm`, `3.7 mm` or `7.62x39mm`. Other supplies include `medkit`, `patch`, `grenade`, `payload` (rifle grenade) and medication names.
+- `weapons` lists weapons in switch order. Use an ID with `"kind": "gun"` from [weapons.json](src/game/items/weapons.json). An optional `magazine` must match the gun's catalog entry.
+- `items` maps individual supplies to quantities. For magazines and cells, use `3.9 mm 50-round`, `3.9 mm 25-round`, `7.62x39mm 30-round` or `cell`. These counts exclude fitted magazines.
+- Loose ammunition uses `shells`, `.44`, `3.9 mm` or `7.62x39mm`. Other supplies include `medkit`, `patch`, `grenade`, `payload` (rifle grenade) and medication names.
 - `armor` accepts `none`, `kevlar` or `plated`. Both armor types include a helmet.
 - `rucksack` is true or false. Weapons get space first, followed by items in JSON order. Each item goes on the body if possible, then into the rucksack if available. Loose rounds can split between both. The menu shows packed quantities. Anything that fits nowhere is discarded with a warning in the browser console when the loadouts are read.
 
-This gear starts the rifle with a 30-round magazine and adds two 50-round magazines and another 30-round magazine.
+The rifle and Standard share loose 3.9 mm rounds. This kit adds two spare rifle magazines, one spare pistol magazine and 25 loose rounds.
 
 ```json
 {
-  "weapons": [{ "id": "rifle", "magazine": "3.7 mm 30-round" }],
-  "items": { "3.7 mm 50-round": 2, "3.7 mm 30-round": 1 },
+  "weapons": [{ "id": "rifle" }, { "id": "standard" }],
+  "items": { "3.9 mm 50-round": 2, "3.9 mm 25-round": 1, "3.9 mm": 25 },
   "armor": "kevlar",
   "rucksack": true
 }
@@ -90,7 +97,9 @@ Enter pauses the map. Choose Keybinds, Debug, or Restart with Up/Down and Enter.
 
 Edit the physical key codes in `src/input/bindings.ts` to change the keyboard mappings and the key reference.
 
-In Debug, Tab or Left/Right switches between Items, Objects, Actors and Levels. Enter drops a fresh copy of the selected item on your tile. For objects and actors, Enter opens a map cursor. Move it with the direction keys, press Enter to place, or Delete to remove from the current category. The cursor stays active for repeated edits. Debug visibility does not add unexplored tiles to map memory. Dummies appear as D and stay stationary.
+In Debug, Tab or Left/Right switches between Items, Objects, Actors, Cheats and Levels. Enter drops a fresh copy of the selected item on your tile. For objects and actors, Enter opens a map cursor. Move it with the direction keys, press Enter to place, or Delete to remove from the current category. The cursor stays active for repeated edits. Debug visibility does not add unexplored tiles to map memory. Dummies appear as D and stay stationary.
+
+Under **Debug → Cheats**, select a cheat and press Enter to toggle it for the current run. **Full bright** reveals live terrain, actors and items without changing exploration memory, light levels or enemy perception. **God mode** blocks incoming shots, zombie strikes and blast damage. Existing wounds still need treatment.
 
 ## World and health
 
@@ -113,7 +122,9 @@ Repeated medication can cause a fatal overdose. Watch the active effects and pul
 
 Injuries keep causing pain until tissue regrows. Brief red flashes around the screen mark flinches. Higher pain makes flinches more likely. Each flinch drops readiness by 30 points and widens shot spread. The penalty fades over one second even if pain stays high. A flinch can trigger collapse at 80 or more pain. Players and living NPCs also collapse below 3,000 mL of blood. They can recover after four seconds without bleeding or as soon as Re-Blood restores them to 3,000 mL, provided pain and exhaustion allow it. Exhaustion can cause collapse during exertion with an empty reserve and a pulse of at least 165. A red ! marks a downed character. Players can still use medical care. Human guards (H) and dancers can self-bandage while down or out of sight of the player. Guards may delay treatment. Once started, bandaging takes one second for everyone. They can stand again when recovered. Automatic targeting skips downed humans. Shift and direction keys still move the reticle freely.
 
-Unarmored guards lose more blood on impact than the player, and unarmored civilians are more vulnerable still. Guards start with a shotgun or a plain 3.7 mm rifle. The plain rifle shares the firing modes of the launcher variant. Guards and sentries with 3.7 mm rifles start with a full 50-round magazine 80% of the time and a full 30-round magazine otherwise. Unfired rifles drop full. After firing, the magazine drops with a random count from one through the remaining rounds, or stays empty if depleted.
+Each guard waits 3.5 seconds after spotting you or firing. Losing sight and spotting you again restarts the wait. Once in range and ready, guards roll independently each tick for a 50% chance of firing over one second. Armed zombies have a 10% chance per eligible second to start shooting. Once a burst begins, its rounds are spaced 100 ms apart. The `aggression` setting on each character runs from 0 to 100.
+
+Unarmored guards lose more blood on impact than the player, and unarmored civilians are more vulnerable still. Guards start with a shotgun or a plain 3.9 mm rifle. The plain rifle shares the firing modes of the launcher variant. Guards and sentries with 3.9 mm rifles start with a full 50-round magazine. Armed enemies reload from unlimited reserves between attacks and discard their empty magazines or cells. Shotguns refill their tubes. Dropped guns retain a random amount of their remaining ammunition. Spare ammunition drops 25% of the time and a random medication has a separate 10% chance to drop.
 
 Gunshots can graze or land solidly. Bleeding depends on the projectile and body region. Both Kevlar and plated Kevlar include a helmet and cover the head, torso and stomach. A stop causes pain without bleeding. Partial protection reduces bleeding. Each covered hit wears down the kit, and its remaining condition determines protection.
 
@@ -150,18 +161,26 @@ The chance-to-hit readout estimates the next round’s chance against a stationa
 
 ## Equipment controls
 
-The pulse caster starts at your feet. The 3.7 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with a full 50-round magazine, a separate chambered round and a full 50-round spare.
+The pulse caster starts at your feet. The 3.9 mm caseless rifle is one tile east, with a spare magazine another tile east. Pickups use G. The rifle starts with a full 50-round magazine, a separate chambered round and a full 50-round spare.
 
 - Q cycles weapons on the body. V cycles the rifle's semi-auto, burst and full-auto modes. Semi fires once and burst fires twice. In full-auto, press F to aim, then hold F to fire every 100 ms. Release F to stop. Holding F after a kill keeps firing at the last aimed tile until you release F or the weapon stops firing.
 - The launcher rifle and Standard hide their heat levels. During an overheat the held weapon name flashes red. A cook-off empties the chamber and magazine at four times normal speed, even after releasing F. Inserting a magazine alone is safe in-game. Cycling it with C while the name still flashes triggers another cook-off.
 - On the map, U removes the fitted magazine and R prefers loaded factory magazines and fits the fullest matching spare on the body only when the magazine slot is empty. Pressing R with a magazine already fitted smacks it into the well. If the removed magazine cannot fit, it drops on the current tile and a white notice appears for three seconds.
-- Adding or removing a round by hand permanently marks a caseless magazine white in inventory. This applies to the Standard’s 20-round 3.0 mm magazines and both sizes of 3.7 mm rifle magazine. After the warranty warning, keep pressing R until the magazine seats. The effort varies each time. Both the remaining rounds and capacity cycle through false readings in white until you fit a factory magazine. Eject the magazine to check its actual contents.
+- Adding or removing a round by hand permanently marks a caseless magazine white in inventory. This applies to the Standard’s 25-round 3.9 mm magazines and the 50-round 3.9 mm rifle magazines. After the warranty warning, keep pressing R until the magazine seats. The effort varies each time. Both the remaining rounds and capacity cycle through false readings in white until you fit a factory magazine. Eject the magazine to check its actual contents.
 - C cycles the rifle in game. An ejected round appears as loose ammo at your feet. After running empty, the HUD shows when C is needed. The caster keeps its original sync action.
 - In inventory, U on the rifle ejects its magazine intact into the current column. R fits a magazine when empty. On a separate magazine, U and R move one round per press between the magazine and loose stacks in that column. Energy cells stay sealed.
 
+## Conflict
+
+Select **Debug → Levels → Conflict** or open `?level=conflict`. You start in the south supply room beside a rifle and spare magazine. The southern exit is behind you. Explore the side corridors for civilians, medical supplies and other weapons.
+
+Five green Security guards march from the west barracks and five red Rebels from the east. Each soldier picks a random rally point in their half of the central rotunda and wanders nearby when idle. Floor lights illuminate the arena until destroyed. Ranged enemies stop advancing once they have a target in range. Every two seconds in combat they have a 50% chance to move within a 5×5 square around their current position while keeping a clear shot. Rebels also target you. Security holds fire if you block its line to a Rebel, but stray rounds can still hit you. Every 30 seconds each team replaces missing soldiers at its barracks.
+
+The battle retains the newest 20 faction bodies, 40 faction drops and 70 distinct blood tiles across both teams. Other actors, player drops and map pickups are exempt.
+
 ## Debug levels
 
-Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Rent's Due**, **Dance Club**, **Relay Hall**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
+Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Rent's Due**, **Dance Club**, **Relay Hall**, **Conflict**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
 
 In the Dance Club, kill the DJ **J** in the north booth and leave through the east exit **>**. The loop hallway runs behind the booth and past seven side rooms. Guards **H** patrol some rooms. Neutral Civillians **C** wander and flee danger without dancing.
 

@@ -1,0 +1,22 @@
+{
+  "kevlar": {
+    "kind": "armor",
+    "name": "Kevlar",
+    "symbol": "[",
+    "grams": 3400,
+    "volume": 2700,
+    "description": "A vest and helmet. Protects the head, torso and stomach. Press [/] in inventory to wear.",
+    "plated": false,
+    "condition": 100
+  },
+  "plated": {
+    "kind": "armor",
+    "name": "Plates + Kevlar",
+    "symbol": "[",
+    "grams": 7200,
+    "volume": 3900,
+    "description": "A heavier vest and helmet with extra protection. Press [/] in inventory to wear.",
+    "plated": true,
+    "condition": 100
+  }
+}

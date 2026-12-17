@@ -286,7 +286,12 @@ export class Explosions {
         continue;
 
       game.corpses.splice(i, 1);
-      gore(hall, body, "blood");
+      gore(
+        hall,
+        body,
+        "blood",
+        game.conflict?.owns(body) ? game.conflict.blood : undefined,
+      );
     }
 
     for (const human of game.humans) {
@@ -313,7 +318,11 @@ export class Explosions {
       human.frighten(game.tick);
     }
 
-    if (!player.dead && affected(player.position)) {
+    if (
+      !game.system.debug.godMode &&
+      !player.dead &&
+      affected(player.position)
+    ) {
       player.blood -= Math.round(
         3200 - distance(center, player.position) * 600,
       );

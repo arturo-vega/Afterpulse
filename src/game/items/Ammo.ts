@@ -126,7 +126,7 @@ export function fit(
 
   const next = storage.items
     .filter((item) => item.kind === "magazine")
-    .filter((item) => item.caliber === weapon.caliber)
+    .filter((item) => item.magazineId === weapon.definition.magazine)
     .sort((a, b) => {
       if (!a.rounds || !b.rounds) return b.rounds - a.rounds;
 

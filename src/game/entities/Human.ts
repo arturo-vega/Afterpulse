@@ -1,11 +1,23 @@
+import type { Assignment } from "../levels/Conflict.ts";
+import { CombatMovement } from "./CombatMovement.ts";
+import { ticksPerSecond } from "../timing.ts";
 import { Weapon } from "../items/Weapon.ts";
-import { enemyRifle, weapons } from "../items/weaponCatalog.ts";
+import { weapons } from "../items/weaponCatalog.ts";
 import { Player } from "./Player.ts";
 import type { Game } from "../Game.ts";
 import type { RelayHall } from "../../world/RelayHall.ts";
 import { inView } from "../../world/Viewport.ts";
-import { distance, same, type Point } from "../../world/geometry.ts";
+import { distance, ray, same, type Point } from "../../world/geometry.ts";
 import { leaveTrail } from "../../world/Fluids.ts";
+
+const guardFireDelay = 3.5 * ticksPerSecond;
+
+// compound independent tick rolls to match the requested chance over one second.
+export function fireChance(aggression: number) {
+  const chance = Math.max(0, Math.min(100, aggression)) / 100;
+
+  return 1 - (1 - chance) ** (1 / ticksPerSecond);
+}
 
 const directions = [
   [1, 0],
@@ -27,9 +39,19 @@ export function spotChance(light: number, range: number) {
 
 // share movement, perception, and injury handling across nonplayer roles.
 export class Human extends Player {
-  readonly name: "Dancer" | "Guard" | "Civillian" | "DJ" | "Gandere" | "Zombie";
+  readonly assignment?: Assignment;
+  private opponent?: Player;
+  readonly name:
+    | Assignment["side"]
+    | "Dancer"
+    | "Guard"
+    | "Civillian"
+    | "DJ"
+    | "Gandere"
+    | "Zombie";
   destroyed = false;
   readonly hostile: boolean;
+  aggression = 0;
 
   state:
     | "waiting"
@@ -51,6 +73,8 @@ export class Human extends Player {
   private lastContact?: Point;
   private searchUntil = 0;
 
+  protected combatMovement = new CombatMovement();
+  private nextShot = 0;
   private nextLook = 0;
   private previousLight = -1;
   private route: Point[] = [];
@@ -58,29 +82,44 @@ export class Human extends Player {
   constructor(
     hall: RelayHall,
     position: Point,
-    role: boolean | "Civillian" | "DJ" | "Gandere" | "Zombie" = false,
+    role:
+      Assignment | boolean | "Civillian" | "DJ" | "Gandere" | "Zombie" = false,
   ) {
     super(hall);
-    this.name = typeof role === "string" ? role : role ? "Guard" : "Dancer";
-    this.hostile = role === true || role === "Zombie";
+    if (typeof role === "object") this.assignment = role;
+    this.name =
+      this.assignment?.side ??
+      (typeof role === "string" ? role : role ? "Guard" : "Dancer");
+    this.hostile = role === true || role === "Zombie" || this.name === "Rebel";
 
     if (role === "Gandere") this.state = "waiting";
     if (role === "DJ") this.state = "mixing";
     if (role === "Civillian") this.state = "wandering";
 
-    if (role === true) {
+    if (role === true || this.assignment) {
+      this.aggression = 50;
       this.state = "patrolling";
 
       const body = this.inventory.body;
 
       body.add(
-        new Weapon(Math.random() < 0.5 ? enemyRifle : weapons.shotgun, body),
+        new Weapon(
+          Math.random() < 0.5 ? weapons.plainRifle : weapons.shotgun,
+          body,
+        ),
       );
     }
 
-    this.position = this.home = position;
+    this.position = position;
+    this.home = this.assignment?.post ?? position;
     this.nextMove =
-      role === "Zombie" ? 0 : 60 + ((position.x * 7 + position.y) % 80);
+      role === "Zombie" || this.assignment
+        ? 0
+        : 60 + ((position.x * 7 + position.y) % 80);
+  }
+
+  get onBlood() {
+    return this.assignment?.blood;
   }
 
   override get dead() {
@@ -88,7 +127,7 @@ export class Human extends Player {
   }
 
   protected override get unarmoredLoss() {
-    return this.hostile ? 42 : 82;
+    return this.hostile || this.assignment ? 42 : 82;
   }
 
   woundMessage(rate: number) {
@@ -99,6 +138,7 @@ export class Human extends Player {
 
   // give guards a place to investigate and send bystanders running.
   hear(tick: number, origin: Point) {
+    if (this.assignment) return;
     if (!this.hostile) return this.frighten(tick);
     if (this.dead || this.target || same(origin, this.position)) return;
 
@@ -126,7 +166,7 @@ export class Human extends Player {
   frighten(tick: number) {
     if (this.name === "DJ" || this.name === "Gandere") return;
 
-    if (this.hostile) {
+    if (this.hostile || this.assignment) {
       this.stress = 55;
       return;
     }
@@ -278,7 +318,7 @@ export class Human extends Player {
     this.walk(game, next, sprint);
   }
 
-  private walk(game: Game, next: Point, sprint: boolean) {
+  protected walk(game: Game, next: Point, sprint: boolean) {
     this.endurance.stride(sprint, this.inventory.loadFactor);
 
     if (game.hall.at(next).blocked) return;
@@ -288,10 +328,64 @@ export class Human extends Player {
     leaveTrail(game.hall, this, from);
   }
 
+  // an unsuccessful roll leaves the shooter eligible on the next tick.
+  protected wantsToFire() {
+    return Math.random() < fireChance(this.aggression);
+  }
+
+  // scan independently of the camera, using real illumination and guard perception.
+  private findOpponent(game: Game) {
+    if (this.endurance.collapsed) return;
+
+    const candidates: Player[] = game.humans.filter(
+      (h) => h.assignment && h.assignment.side !== this.assignment?.side,
+    );
+    if (this.hostile) candidates.push(game.player);
+
+    // once on station, close distant gaps between squads on opposite rims.
+    const onStation = distance(this.position, this.home) <= 2;
+    const scanRange = onStation || this.target ? 24 : 13;
+    const visible = (actor: Player) =>
+      !actor.dead &&
+      distance(this.position, actor.position) <=
+        (actor === game.player ? 13 : scanRange) &&
+      game.hall.clear(this.position, actor.position);
+
+    if (game.tick < this.nextLook) {
+      return this.opponent &&
+        candidates.includes(this.opponent) &&
+        visible(this.opponent)
+        ? this.opponent
+        : undefined;
+    }
+
+    this.nextLook = game.tick + 10;
+    let closest: Player | undefined;
+    let nearest = Infinity;
+
+    for (const actor of candidates) {
+      if (!visible(actor)) continue;
+      const range = distance(this.position, actor.position);
+      if (range >= nearest) continue;
+
+      const chance = spotChance(game.sight.level(actor.position), range);
+      const threshold = actor === this.opponent ? Math.sqrt(chance) : chance;
+      if (Math.random() >= threshold) continue;
+
+      closest = actor;
+      nearest = range;
+    }
+
+    return closest;
+  }
+
   // pursue visible targets and search the last known area after losing sight.
-  private guard(game: Game, seesPlayer: boolean) {
-    if (seesPlayer) {
-      const p = game.player.position;
+  private guard(game: Game, opponent?: Player) {
+    if (opponent) {
+      const p = opponent.position;
+
+      // reacquiring a lost target starts a fresh wait. tracking movement does not.
+      if (!this.target) this.nextShot = game.tick + guardFireDelay;
 
       if (!this.target || !same(p, this.target)) {
         this.route = [];
@@ -302,19 +396,49 @@ export class Human extends Player {
       this.target = this.lastContact = { ...p };
       this.searchUntil = game.tick + 200;
 
-      if (game.tick < 160) return;
-      if (distance(p, this.position) > 13) return this.follow(game, p, true);
+      if (distance(p, this.position) > 13) {
+        this.combatMovement.reset();
+
+        // preserve the opening pause for distant pursuit only.
+        if (game.tick >= 8 * ticksPerSecond) this.follow(game, p, true);
+        return;
+      }
+
+      // suspend pursuit while in range, even during the initial firing delay.
+      this.route = [];
+      const next = this.combatMovement.step(
+        game,
+        this.position,
+        p,
+        13,
+        this.readyToMove(game.tick),
+      );
+      if (next) this.walk(game, next, false);
 
       const weapon = this.inventory.active;
+      if (!weapon || game.tick < this.nextShot) return;
 
-      if (weapon && game.tick % 70 === 0) game.fireAtPlayer(this, weapon);
+      // hold fire when the player stands between security and a rebel.
+      if (
+        this.name === "Security" &&
+        ray(this.position, p).some((tile) => same(tile, game.player.position))
+      )
+        return;
+
+      if (!this.wantsToFire()) return;
+      const fired =
+        opponent === game.player
+          ? game.fireAtPlayer(this, weapon)
+          : game.fireAt(this, weapon, p);
+      if (fired) this.nextShot = game.tick + guardFireDelay;
 
       return;
     }
 
     this.target = undefined;
+    this.combatMovement.reset();
 
-    if (this.lastContact && game.tick < this.searchUntil) {
+    if (!this.assignment && this.lastContact && game.tick < this.searchUntil) {
       this.state = "investigating";
 
       if (distance(this.position, this.lastContact) > 1)
@@ -357,13 +481,18 @@ export class Human extends Player {
 
     const range = distance(this.position, game.player.position);
 
-    const seesPlayer = this.hostile
-      ? this.spot(game)
-      : range <= 13 &&
-        (range < 2 || game.sight.level(game.player.position) > 0) &&
-        game.hall.clear(this.position, game.player.position);
+    const opponent = this.assignment ? this.findOpponent(game) : undefined;
+    this.opponent = opponent;
 
-    if (seesPlayer && !this.endurance.collapsed) {
+    const seesThreat = this.assignment
+      ? !!opponent
+      : this.hostile
+        ? this.spot(game)
+        : range <= 13 &&
+          (range < 2 || game.sight.level(game.player.position) > 0) &&
+          game.hall.clear(this.position, game.player.position);
+
+    if (seesThreat && !this.endurance.collapsed) {
       this.health.care = undefined;
       this.careDelay = 15;
     }
@@ -381,18 +510,19 @@ export class Human extends Player {
 
     if (
       this.wound &&
-      (!seesPlayer || this.endurance.collapsed) &&
+      (!seesThreat || this.endurance.collapsed) &&
       !this.health.care &&
       !this.endurance.moving
     ) {
-      if (!this.hostile || --this.careDelay <= 0) {
+      if ((!this.hostile && !this.assignment) || --this.careDelay <= 0) {
         this.careDelay = 30;
-        if (!this.hostile || Math.random() < 0.55)
+        if ((!this.hostile && !this.assignment) || Math.random() < 0.55)
           this.health.start(this.health.worst, false, this.inventory);
       }
     }
 
     if (this.endurance.collapsed || this.health.care) {
+      this.combatMovement.reset();
       this.target = undefined;
       return;
     }
@@ -414,7 +544,12 @@ export class Human extends Player {
       return;
     }
 
-    if (this.hostile) return this.guard(game, seesPlayer);
+    const weapon = this.inventory.active;
+    if (weapon) game.reloadEnemy(this, weapon);
+
+    if (this.assignment) return this.guard(game, opponent);
+    if (this.hostile)
+      return this.guard(game, seesThreat ? game.player : undefined);
 
     if (this.state === "frightened" && game.tick >= this.calmAt) {
       this.state = this.name === "Civillian" ? "wandering" : "dancing";

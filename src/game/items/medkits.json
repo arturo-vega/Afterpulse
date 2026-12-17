@@ -1,0 +1,17 @@
+{
+  "medkit": {
+    "kind": "medkit",
+    "name": "Medkit",
+    "symbol": "+",
+    "grams": 180,
+    "volume": 1900,
+    "description": "Keep on your body for treatment with [M]. R packs one loose supply from the same container. U removes the last supply.",
+    "limits": {
+      "Seal patch": 3,
+      "Nu-Flesh": 2,
+      "Re-Blood": 1,
+      "Stimpack": 2,
+      "Painkillers": 3
+    }
+  }
+}

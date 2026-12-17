@@ -1,7 +1,8 @@
+import { CombatMovement } from "./CombatMovement.ts";
 import { splatter } from "../../world/Fluids.ts";
 import { Container } from "../../inventory/Container.ts";
 import { Weapon } from "../items/Weapon.ts";
-import { enemyRifle, weapons } from "../items/weaponCatalog.ts";
+import { weapons } from "../items/weaponCatalog.ts";
 import type { Fluid } from "../../world/Fluids.ts";
 import { distance, ray, type Point } from "../../world/geometry.ts";
 import type { Game } from "../Game.ts";
@@ -16,11 +17,12 @@ export class Sentry {
   spillOnDeath = 8;
 
   readonly weapon: Weapon;
+  private combatMovement = new CombatMovement();
   private integrity = 60;
 
   constructor(position: Point, energy = false) {
     this.weapon = new Weapon(
-      energy ? weapons.caster : enemyRifle,
+      energy ? weapons.caster : weapons.plainRifle,
       new Container(8000, 4000),
     );
 
@@ -34,16 +36,26 @@ export class Sentry {
   }
 
   step(game: Game) {
+    game.reloadEnemy(this, this.weapon);
     const { player, hall, tick } = game;
     const range = distance(this.position, player.position);
-    if (range > 21) return;
 
     if (range <= 13 && hall.clear(this.position, player.position)) {
+      const next = this.combatMovement.step(
+        game,
+        this.position,
+        player.position,
+        13,
+        tick % 14 === 0,
+      );
+      if (next) this.position = next;
+
       if (tick % 70 === 0) attack(game, this.position, this.weapon);
       return;
     }
 
-    if (tick % 14) return;
+    this.combatMovement.reset();
+    if (range > 21 || tick % 14) return;
 
     const next = ray(this.position, player.position)[0];
 
@@ -121,15 +133,16 @@ export function attack(
   }
 
   game.incoming = "hit";
+  if (game.system.debug.godMode) return;
 
   const source = energy ? "energy" : weapon.tube ? "pellet" : "rifle";
-  const hit = game.player.receiveHit(source, weapon.definition.damage);
+  const hit = game.player.receiveHit(source, weapon.ammunition);
   let bleeding = hit.rate;
 
   if (weapon.tube) {
     for (let i = 1; i < 5; i++)
       if (Math.random() < chance && !game.player.dead)
-        bleeding += game.player.receiveHit(source).rate;
+        bleeding += game.player.receiveHit(source, weapon.ammunition).rate;
   }
 
   if (bleeding)

@@ -1,3 +1,4 @@
+import type { Tile } from "./Tile.ts";
 import type { Point } from "./geometry.ts";
 import type { RelayHall } from "./RelayHall.ts";
 
@@ -38,7 +39,10 @@ export const fluids = {
 export type Fluid = keyof typeof fluids;
 export type Stains = ReadonlyMap<Fluid, number>;
 
+type BloodTracker = (tile: Tile, amount: number) => void;
+
 export interface FluidSource {
+  onBlood?: BloodTracker;
   position: Point;
   fluid?: Fluid;
   leakRate: number;
@@ -57,7 +61,7 @@ export function leaveTrail(hall: RelayHall, source: FluidSource, from?: Point) {
 
     hall
       .at(from ?? position)
-      .spill(fluid, from ? 0.6 : Math.max(0.5, leakRate / 12));
+      .spill(fluid, from ? 0.6 : Math.max(0.5, leakRate / 12), source.onBlood);
 
     return;
   }
@@ -75,8 +79,9 @@ export function splatter(
   point: Point,
   fluid: Fluid,
   reach: number,
+  onBlood?: BloodTracker,
 ) {
-  hall.at(point).spill(fluid, 2);
+  hall.at(point).spill(fluid, 2, onBlood);
 
   const dx = point.x - origin.x,
     dy = point.y - origin.y;
@@ -94,13 +99,18 @@ export function splatter(
 
       if (!hall.contains(p) || hall.at(p).solid || !hall.clear(point, p)) break;
 
-      hall.at(p).spill(fluid, 1.5 / i);
+      hall.at(p).spill(fluid, 1.5 / i, onBlood);
     }
   }
 }
 
 // scatter a dense stain around a destroyed body within sight of the impact.
-export function gore(hall: RelayHall, center: Point, fluid: Fluid) {
+export function gore(
+  hall: RelayHall,
+  center: Point,
+  fluid: Fluid,
+  onBlood?: BloodTracker,
+) {
   for (let y = center.y - 3; y <= center.y + 3; y++)
     for (let x = center.x - 3; x <= center.x + 3; x++) {
       const p = { x, y };
@@ -118,6 +128,10 @@ export function gore(hall: RelayHall, center: Point, fluid: Fluid) {
 
       hall
         .at(p)
-        .spill(fluid, range === 0 ? 24 : (3 + Math.random() * 6) / range);
+        .spill(
+          fluid,
+          range === 0 ? 24 : (3 + Math.random() * 6) / range,
+          onBlood,
+        );
     }
 }

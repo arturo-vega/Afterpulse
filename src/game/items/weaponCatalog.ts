@@ -1,14 +1,7 @@
 import type { Container } from "../../inventory/Container.ts";
 import { Weapon } from "./Weapon.ts";
-import { catalog, type Gear } from "./catalog.ts";
-import {
-  supply,
-  loadedMagazine,
-  type Caliber,
-  rifleMagazine,
-  type Magazine,
-  type WeaponFamily,
-} from "./Item.ts";
+import { ammunition, catalog, type Gear } from "./catalog.ts";
+import { supply, loadedMagazine, type WeaponFamily } from "./Item.ts";
 import type { loudness } from "../../world/Acoustics.ts";
 
 export interface FireMode {
@@ -17,7 +10,6 @@ export interface FireMode {
   count: number;
   penalty: number;
   manual?: boolean;
-  stress?: number;
 }
 
 // recovery is measured in simulation ticks between swings.
@@ -32,51 +24,47 @@ export interface WeaponDefinition extends Gear {
   carry: "slung" | "holstered";
   modes: readonly [FireMode, ...FireMode[]];
 
-  magazine?: () => Magazine;
+  magazine?: string;
   tube?: { rounds: number; capacity: number };
   launcher?: boolean;
-  volley?: { spacing: number; damage: number };
+  volley?: { spacing: number };
 
-  caliber?: Caliber;
-  damage?: number;
+  ammunition: string;
   heat?: number;
   autoHeat?: number;
   breech?: "Cylinder" | "Barrels";
   capacity?: number;
-  casing?: string;
   chamberFromMagazine?: boolean;
 }
 
-// bind the magazine factory once but create a fresh magazine for every gun.
+// validate weapon references before any actors spawn.
 export const weapons: Record<string, WeaponDefinition> = Object.create(null);
 
 for (const [id, entry] of catalog) {
   if (entry.kind !== "gun") continue;
 
-  const { magazine, ...stats } = entry;
-  if (!stats.modes?.length || !stats.melee || !stats.family)
+  const { magazine } = entry;
+  if (!entry.modes?.length || !entry.melee || !entry.family)
     throw new Error(`Invalid weapon data for ${id}`);
 
-  if (stats.breech && (!stats.capacity || stats.capacity < 1))
+  if (entry.breech && (!entry.capacity || entry.capacity < 1))
     throw new Error(`Missing breech capacity for ${id}`);
 
-  if (magazine && loadedMagazine(magazine).caliber !== stats.caliber)
+  const round = ammunition(entry.ammunition);
+  if (
+    magazine &&
+    (loadedMagazine(magazine).caliber ?? magazine) !== entry.ammunition
+  )
     throw new Error(`Incompatible magazine for ${id}`);
 
-  if (stats.casing && catalog.get(stats.casing)?.kind !== "casing")
-    throw new Error(`Invalid casing for ${id}`);
+  if (
+    !!entry.volley !== (round.kind === "shells") ||
+    (entry.family === "energy") !== (round.kind === "cell")
+  )
+    throw new Error(`Incompatible ammunition for ${id}`);
 
-  weapons[id] = {
-    ...stats,
-    magazine: magazine ? () => loadedMagazine(magazine) : undefined,
-  };
+  weapons[id] = entry;
 }
-
-// roll the magazine size separately for each enemy rifle.
-export const enemyRifle = {
-  ...weapons.plainRifle,
-  magazine: () => rifleMagazine(Math.random() < 0.2 ? 30 : 50),
-} satisfies WeaponDefinition;
 
 // spawn independent pickups for level placements and the debug menu.
 export function pickup(id: string, body: Container, count = 1) {

@@ -3,6 +3,7 @@ import { pickup } from "../items/weaponCatalog.ts";
 import { supply } from "../items/Item.ts";
 import type { Game } from "../Game.ts";
 import { Sentry } from "../entities/Sentry.ts";
+import { Conflict, conflictLayout } from "./Conflict.ts";
 import { RentDue, rentLayout } from "./RentDue.ts";
 import { Human } from "../entities/Human.ts";
 import { starshipLayout } from "./Starship.ts";
@@ -15,6 +16,13 @@ export const maps = {
     name: "Procedural Starship",
     layout: starshipLayout,
     populate: populateShip,
+  },
+  conflict: {
+    name: "Conflict",
+    layout: conflictLayout,
+    populate(game: Game) {
+      game.conflict = new Conflict(game);
+    },
   },
   rent: {
     name: "Rent's Due",

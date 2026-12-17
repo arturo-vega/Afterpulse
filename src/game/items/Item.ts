@@ -11,7 +11,7 @@ export const families = {
 } as const;
 
 export type WeaponFamily = keyof typeof families;
-export type Caliber = "3.7 mm" | "3.0 mm" | "7.62x39mm" | ".44";
+export type Caliber = string;
 
 export type Magazine = Gear &
   (
@@ -23,6 +23,7 @@ export type Magazine = Gear &
         unauthorized?: boolean;
       }
   ) & {
+    magazineId: string;
     rounds: number;
     capacity: number;
   };
@@ -60,12 +61,6 @@ export type Supply = Gear &
 
 export function medicine(name: Medication): Supply {
   return { ...definition(name, "medicine") };
-}
-
-export function magazine(caliber: "3.0 mm" | "7.62x39mm"): Magazine {
-  return loadedMagazine(
-    caliber === "3.0 mm" ? "3.0 mm 20-round" : "7.62x39mm 30-round",
-  );
 }
 
 // create fresh contents so consuming a supply never changes another kit.
@@ -108,7 +103,13 @@ export function loadedMagazine(id: string, rounds?: number): Magazine {
   if (entry?.kind !== "magazine" && entry?.kind !== "cell")
     throw new Error(`Invalid magazine ${id}`);
 
-  return { ...entry, rounds: rounds ?? entry.capacity };
+  if (
+    rounds !== undefined &&
+    (!Number.isSafeInteger(rounds) || rounds < 0 || rounds > entry.capacity)
+  )
+    throw new Error(`Invalid round count for ${id}`);
+
+  return { ...entry, magazineId: id, rounds: rounds ?? entry.capacity };
 }
 
 export function cell(): Magazine {
@@ -119,11 +120,11 @@ export function patch(): Supply {
   return { ...definition("patch", "patch") };
 }
 
-export function rifleMagazine(
-  capacity: 30 | 50 = 50,
-  rounds?: number,
-): Magazine {
-  return loadedMagazine(`3.7 mm ${capacity}-round`, rounds);
+export function rifleMagazine(rounds?: number): Magazine {
+  const id = definition("rifle", "gun").magazine;
+  if (!id) throw new Error("Missing rifle magazine");
+
+  return loadedMagazine(id, rounds);
 }
 
 // stacks use per-unit values, including after a split, merge or reload.
@@ -144,7 +145,7 @@ function stack<T extends Gear>(entry: T, rounds: number) {
 
 export function looseAmmo(
   rounds: number,
-  caliber: Caliber = "3.7 mm",
+  caliber: Caliber = definition("rifle", "gun").ammunition,
 ): LooseAmmo {
   return stack(definition(caliber, "ammo"), rounds);
 }
@@ -205,11 +206,7 @@ export function weight(item: Item): number {
   const rounds = loaded + Number(item.chambered);
   if (!rounds) return grams;
 
-  const round = item.definition.volley
-    ? definition("shells", "shells")
-    : definition(item.caliber, "ammo");
-
-  return grams + rounds * round.grams;
+  return grams + rounds * item.ammunition.grams;
 }
 
 export function kg(grams: number) {

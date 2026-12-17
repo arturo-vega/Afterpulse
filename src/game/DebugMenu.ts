@@ -37,18 +37,36 @@ const levels = Object.keys(maps) as LevelId[];
 
 // manage level changes and placement of items, props, and actors.
 export class DebugMenu {
-  readonly tabs = ["ITEMS", "OBJECTS", "ACTORS", "LEVELS"];
+  readonly tabs = ["ITEMS", "OBJECTS", "ACTORS", "CHEATS", "LEVELS"];
+  fullBright = false;
+  godMode = false;
   tab = 0;
   index = 0;
   cursor?: Point;
   private lastCursor?: Point;
   message = "";
 
+  // clear transient placement state while preserving cheats for this run.
+  resetSelection() {
+    this.tab = 0;
+    this.index = 0;
+    this.cursor = undefined;
+    this.lastCursor = undefined;
+    this.message = "";
+  }
+
   get rows() {
     if (this.tab === 0) return drops.map(({ name }) => name);
     if (this.tab === 1)
       return [...props.map((id) => objects[id].name), "Remove object"];
-    if (this.tab === 3) return levels.map((id) => maps[id].name);
+    if (this.tabs[this.tab] === "LEVELS")
+      return levels.map((id) => maps[id].name);
+
+    if (this.tabs[this.tab] === "CHEATS")
+      return [
+        "Full bright   " + (this.fullBright ? "ON" : "OFF"),
+        "God mode      " + (this.godMode ? "ON" : "OFF"),
+      ];
 
     return [...actors, "Remove actor"];
   }
@@ -73,7 +91,13 @@ export class DebugMenu {
 
     if (key !== "Enter") return;
 
-    if (this.tab === 3) {
+    if (this.tabs[this.tab] === "CHEATS") {
+      if (this.index === 0) this.fullBright = !this.fullBright;
+      else this.godMode = !this.godMode;
+      return;
+    }
+
+    if (this.tabs[this.tab] === "LEVELS") {
       game.system.destination = levels[this.index];
       game.system.restart = true;
       return;

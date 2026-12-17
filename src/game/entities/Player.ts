@@ -1,3 +1,4 @@
+import type { Ballistics } from "../items/catalog.ts";
 import { aimSpread, hitChance } from "../Aim.ts";
 import type { Fluid } from "../../world/Fluids.ts";
 import type { Tile } from "../../world/Tile.ts";
@@ -144,12 +145,12 @@ export class Player {
   }
 
   // apply immediate blood loss separately from continued bleeding.
-  receiveHit(source: "rifle" | "pellet" | "energy", damage = 1) {
+  receiveHit(source: "rifle" | "pellet" | "energy", round?: Ballistics) {
     const hit = this.health.gunshot(
       source,
       this.inventory.armor,
       undefined,
-      damage,
+      round,
     );
 
     const exposed = hit.outcome === "solid" || hit.outcome === "glancing";

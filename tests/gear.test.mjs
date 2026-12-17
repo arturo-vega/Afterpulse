@@ -80,7 +80,7 @@ test("pile ammo management preserves items, sounds and destination", (t) => {
   const cues = [];
   const g = new Game((cue) => cues.push(cue), "relay");
   const p = g.player.position;
-  const mag = rifleMagazine(30, 29);
+  const mag = rifleMagazine(29);
   g.rifle.magazine = undefined;
   g.items = [mag, looseAmmo(1), g.rifle].map((item) => ({ ...p, item }));
   g.action("KeyG");
@@ -154,7 +154,7 @@ test("guard and robot drops retain the fired weapon and use player storage after
     const guard = new Human(g.hall, pos, true);
     const gun = guard.inventory.active;
 
-    assert.equal(gun.name, roll < 0.5 ? "3.7 mm rifle" : "Shotgun");
+    assert.equal(gun.name, roll < 0.5 ? "3.9 mm rifle" : "Shotgun");
     assert.equal(gun.launcher, undefined);
 
     gun.spend();
@@ -179,11 +179,11 @@ test("guard and robot drops retain the fired weapon and use player storage after
     assert.ok(gun.equipped);
 
     if (roll < 0.5) {
-      assert.equal(gun.charge, 3);
+      assert.equal(gun.charge, 5);
 
       g.action("KeyU");
 
-      assert.equal(gun.spares[0].rounds, 3);
+      assert.equal(gun.spares[0].rounds, 5);
     } else assert.equal(gun.tube.rounds, 4);
 
     const robot = new Sentry({ x: 13, y: 15 }, roll > 0.5);
@@ -197,18 +197,15 @@ test("guard and robot drops retain the fired weapon and use player storage after
   }
 });
 
-test("unfired enemy rifles drop full in either magazine size", async (t) => {
+test("unfired enemy rifles also randomize ammunition in the 50-round magazine", async (t) => {
   const { Sentry } = await import("../src/game/entities/Sentry.ts");
   const game = new Game();
   let roll = 0;
 
   t.mock.method(Math, "random", () => roll);
 
-  for (const [sample, capacity] of [
-    [0.19, 30],
-    [0.2, 50],
-    [0.99, 50],
-  ]) {
+  const capacity = 50;
+  for (const sample of [0.19, 0.2, 0.99]) {
     roll = sample;
 
     const enemy = new Sentry({ x: 14, y: 24 });
@@ -216,7 +213,7 @@ test("unfired enemy rifles drop full in either magazine size", async (t) => {
     game.disable(enemy);
 
     assert.equal(enemy.weapon.magazine.capacity, capacity);
-    assert.equal(enemy.weapon.charge, capacity);
+    assert.equal(enemy.weapon.charge, 1 + Math.floor(sample * capacity));
   }
 });
 

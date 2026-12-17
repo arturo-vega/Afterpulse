@@ -1,3 +1,4 @@
+import { ticksPerSecond } from "./game/timing.ts";
 import { Soundscape } from "./audio/Soundscape.ts";
 import { maps, type LevelId } from "./game/levels/Levels.ts";
 import { Keyboard } from "./input/Keyboard.ts";
@@ -14,7 +15,7 @@ document.addEventListener("visibilitychange", audio.visibility);
 const requested = new URLSearchParams(location.search).get("level");
 const level = (Object.keys(maps) as LevelId[]).find((id) => id === requested);
 const input = new Keyboard(audio.play, true, level);
-const tickMs = 50;
+const tickMs = 1000 / ticksPerSecond;
 let last = performance.now();
 
 // run fixed simulation steps and redraw early when input changes the screen.

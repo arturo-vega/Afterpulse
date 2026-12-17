@@ -11,7 +11,7 @@
     { "x": 72, "y": 40, "id": "payload" },
     { "x": 40, "y": 34, "id": "shells", "count": 8 },
     { "x": 9, "y": 14, "id": "rifle" },
-    { "x": 10, "y": 14, "id": "3.7 mm 50-round" },
+    { "x": 10, "y": 14, "id": "3.9 mm 50-round" },
     { "x": 10, "y": 12, "id": "cell" },
     { "x": 11, "y": 12, "id": "archaic" },
     { "x": 12, "y": 12, "id": "7.62x39mm 30-round" },
@@ -48,5 +48,19 @@
     { "x": 12, "y": 25, "id": "Painkillers" },
     { "x": 12, "y": 25, "id": "Stimpack" }
   ],
-  "ship": []
+  "ship": [],
+  "conflict": [
+    { "x": 55, "y": 49, "id": "rifle" },
+    { "x": 56, "y": 49, "id": "3.9 mm 50-round" },
+    { "x": 25, "y": 49, "id": "shotgun" },
+    { "x": 26, "y": 49, "id": "shells", "count": 10 },
+    { "x": 39, "y": 50, "id": "medkit" },
+    { "x": 68, "y": 49, "id": "Re-Blood" },
+    { "x": 84, "y": 50, "id": "grenade" },
+    { "x": 25, "y": 6, "id": "kevlar" },
+    { "x": 40, "y": 7, "id": "patch" },
+    { "x": 54, "y": 6, "id": "caster" },
+    { "x": 68, "y": 7, "id": "Nu-Flesh" },
+    { "x": 83, "y": 6, "id": "standard" }
+  ]
 }

@@ -1,3 +1,4 @@
+import { defaultRound, type Ballistics } from "../items/catalog.ts";
 import type { Armor, Medication } from "../items/Item.ts";
 import type { Inventory } from "../../inventory/Inventory.ts";
 
@@ -198,7 +199,7 @@ export class Health {
     source: "rifle" | "pellet" | "energy",
     armor?: Armor,
     part = this.randomPart(),
-    damage = 1,
+    round: Ballistics = defaultRound(source),
   ) {
     // spread the same risk across the five pellets of a shotgun blast.
     this.breakBandages(source === "pellet" ? 0.004 : 0.02);
@@ -214,11 +215,9 @@ export class Health {
             ? 1
             : 0.65;
 
-    const base = { rifle: 32, pellet: 11, energy: 44 }[source];
-
     let rate = Math.max(
       1,
-      Math.round(base * damage * location * (glancing ? 0.2 : 1)),
+      Math.round(round.damage * location * (glancing ? 0.2 : 1)),
     );
 
     let outcome = glancing ? "glancing" : "solid";
@@ -229,14 +228,10 @@ export class Health {
       ["HEAD", "TORSO", "STOMACH"].includes(part.name)
     ) {
       const strength = (armor.condition / 100) * (armor.plated ? 1 : 0.72);
-      const catchChance =
-        { rifle: 0.72, pellet: 0.9, energy: 0.28 }[source] * strength;
+      const catchChance = round.armorStopChance * strength;
       const roll = Math.random();
 
-      armor.condition = Math.max(
-        0,
-        armor.condition - { rifle: 9, pellet: 3, energy: 14 }[source],
-      );
+      armor.condition = Math.max(0, armor.condition - round.armorWear);
 
       if (roll < catchChance) {
         this.care = undefined;

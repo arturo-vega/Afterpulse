@@ -1,0 +1,34 @@
+{
+  "battery": {
+    "kind": "cargo",
+    "name": "Relay battery",
+    "symbol": "B",
+    "grams": 7200,
+    "volume": 3700,
+    "description": "A heavy battery from the relay station."
+  },
+  "fieldKit": {
+    "kind": "cargo",
+    "name": "Field kit",
+    "symbol": "K",
+    "grams": 2500,
+    "volume": 6000,
+    "description": "A bundle of field supplies."
+  },
+  "rentMoney": {
+    "kind": "cargo",
+    "name": "Rent Money",
+    "symbol": "$",
+    "grams": 50,
+    "volume": 50,
+    "description": "Three months of back rent. Carry it to the west street exit."
+  },
+  "recorder": {
+    "kind": "cargo",
+    "name": "Flight recorder",
+    "symbol": "B",
+    "grams": 1800,
+    "volume": 1200,
+    "description": "The ship’s sealed record of its last voyage."
+  }
+}

@@ -1,3 +1,4 @@
+import { defaultRound, type Ballistics } from "../items/catalog.ts";
 import { Human } from "./Human.ts";
 import type { Game } from "../Game.ts";
 import type { Weapon } from "../items/Weapon.ts";
@@ -12,6 +13,7 @@ export class Zombie extends Human {
   constructor(game: Game, position: Point, weapon?: Weapon) {
     super(game.hall, { ...position }, "Zombie");
 
+    this.aggression = 10;
     this.endurance.speedFactor = 0.5;
     this.state = "hunting";
     this.fluid = "ichor";
@@ -38,10 +40,13 @@ export class Zombie extends Human {
   }
 
   // record impact damage without starting a bleeding wound.
-  override receiveHit(source: "rifle" | "pellet" | "energy", damage = 1) {
+  override receiveHit(
+    source: "rifle" | "pellet" | "energy",
+    round: Ballistics = defaultRound(source),
+  ) {
     const part = this.health.randomPart();
 
-    this.damage({ rifle: 32, pellet: 11, energy: 44 }[source] * damage);
+    this.damage(round.damage);
 
     return { part, rate: 0, outcome: this.destroyed ? "destroyed" : "torn" };
   }
@@ -58,12 +63,16 @@ export class Zombie extends Human {
     const p = game.player.position;
     const range = distance(this.position, p);
     const weapon = this.inventory.active;
+    if (weapon) game.reloadEnemy(this, weapon);
 
     this.target = undefined;
 
     if (range <= 1.5 && game.hall.clear(this.position, p)) {
+      this.combatMovement.reset();
       if (game.tick >= this.nextAttack) {
         this.nextAttack = game.tick + 32;
+        if (game.system.debug.godMode) return;
+
         game.player.blood -= 160;
         game.log("Zombie strike. " + game.player.health.hit(7));
       }
@@ -73,9 +82,21 @@ export class Zombie extends Human {
 
     if (weapon?.chambered && range <= 12 && game.hall.clear(this.position, p)) {
       this.target = { ...p };
+      const next = this.combatMovement.step(
+        game,
+        this.position,
+        p,
+        12,
+        !this.remaining,
+      );
+      if (next) this.walk(game, next, false);
+
       if (game.tick < this.nextAttack) return;
 
+      // roll once to start a burst, then keep the weapon's automatic cadence.
       if (!this.remaining) {
+        if (!this.wantsToFire()) return;
+
         if (Math.random() < 0.3 && weapon.selectMode("auto"))
           this.remaining = 4;
         else weapon.selectMode("semi");
@@ -89,6 +110,7 @@ export class Zombie extends Human {
       return;
     }
 
+    this.combatMovement.reset();
     this.remaining = 0;
     this.follow(game, p, false);
   }

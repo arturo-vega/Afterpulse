@@ -1,0 +1,34 @@
+{
+  "Nu-Flesh": {
+    "kind": "medicine",
+    "name": "Nu-Flesh",
+    "symbol": "+",
+    "grams": 80,
+    "volume": 100,
+    "description": "Closes a wound after application. Tissue regrows over 90 seconds with mild soreness."
+  },
+  "Re-Blood": {
+    "kind": "medicine",
+    "name": "Re-Blood",
+    "symbol": "+",
+    "grams": 450,
+    "volume": 400,
+    "description": "An infusion that gradually restores lost blood. It does not close wounds."
+  },
+  "Painkillers": {
+    "kind": "medicine",
+    "name": "Painkillers",
+    "symbol": "+",
+    "grams": 80,
+    "volume": 100,
+    "description": "Suppresses pain temporarily. Repeated use can cause an overdose."
+  },
+  "Stimpack": {
+    "kind": "medicine",
+    "name": "Stimpack",
+    "symbol": "+",
+    "grams": 80,
+    "volume": 100,
+    "description": "Temporarily improves readiness and suppresses pain. Overuse can cause fatal cardiac overload."
+  }
+}

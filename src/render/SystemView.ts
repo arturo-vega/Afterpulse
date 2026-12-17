@@ -116,7 +116,7 @@ export class SystemView extends Drawing {
     debug.tabs.forEach((name, i) =>
       this.line(
         (debug.tab === i ? "> " : "  ") + name,
-        256 + i * 99,
+        256 + i * 80,
         108,
         debug.tab === i ? Bright : Dim,
       ),
@@ -134,11 +134,13 @@ export class SystemView extends Drawing {
 
     this.line(
       debug.message ||
-        (debug.tab === 3
-          ? "Enter loads a fresh level."
-          : debug.tab
-            ? "Select a tool, then move the cursor."
-            : "Items drop at your feet."),
+        (debug.tabs[debug.tab] === "CHEATS"
+          ? "Enter toggles the selected cheat."
+          : debug.tabs[debug.tab] === "LEVELS"
+            ? "Enter loads a fresh level."
+            : debug.tab
+              ? "Select a tool, then move the cursor."
+              : "Items drop at your feet."),
       256,
       491,
       Bright,

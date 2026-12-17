@@ -179,21 +179,21 @@ test("armed zombies can fire short automatic strings and unarmed ones chase thro
   const z = new Zombie(g, { x: 15, y: 24 }, g.rifle);
   g.humans = [z];
 
-  let first = true;
+  assert.equal(z.aggression, 10);
 
-  t.mock.method(Math, "random", () => {
-    if (first) {
-      first = false;
-      return 0.25;
-    }
-
-    return 0.8;
-  });
+  // fail the first roll, then start a burst and miss with each shot.
+  const rolls = [0.01, 0, 0.25];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.8);
 
   const rounds = g.rifle.charge;
 
-  for (let i = 0; i < 36; i++) g.step();
+  for (let i = 0; i < 23; i++) g.step();
+  assert.equal(g.rifle.charge, rounds);
 
+  g.step();
+  assert.equal(g.rifle.charge, rounds - 1);
+
+  for (let i = 0; i < 6; i++) g.step();
   assert.equal(g.rifle.charge, rounds - 4);
 
   const walker = new Zombie(g, { x: 19, y: 24 });

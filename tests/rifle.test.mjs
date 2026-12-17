@@ -35,7 +35,7 @@ test("auto taps fire once and cost more aim than semi, less than a two-round bur
     g.action("KeyF");
 
     assert.equal(g.rifle.magazine.rounds, 50 - count);
-    assert.equal(g.inventory.grams, grams - count * 10);
+    assert.equal(g.inventory.grams, grams - count * g.rifle.ammunition.grams);
 
     losses.push(before - g.player.accuracy);
     g.action("KeyF");
@@ -496,7 +496,7 @@ test("empty chamber stays empty across reload until C, and C drops a live round"
 
   assert.equal(rifle.magazine.rounds, 48);
   assert.equal(g.items.at(-1).item.rounds, 1);
-  assert.equal(g.inventory.grams, before - 10);
+  assert.equal(g.inventory.grams, before - rifle.ammunition.grams);
 
   g.action("KeyF");
 
@@ -610,7 +610,8 @@ test("ground pickups merge loose rounds in the body or pack", () => {
 
     assert.equal(stacks.length, 1);
     assert.equal(stacks[0].rounds, 5);
-    assert.equal(g.inventory.grams, mass + (usePack ? 12 : 20));
+    const added = 2 * g.rifle.ammunition.grams * (usePack ? 0.6 : 1);
+    assert.equal(g.inventory.grams, mass + added);
     assert.equal(storage.volume, volume + 10);
   }
 });
@@ -937,66 +938,62 @@ test("held auto spends rounds on an empty tile after the last target dies", asyn
 test("a hand-filled rifle magazine keeps its seating progress across reload views", (t) => {
   t.mock.method(Math, "random", () => 0.1);
 
-  for (const capacity of [30, 50]) {
-    const g = start();
-    const { body } = g.inventory;
-    const mag = rifleMagazine(capacity, capacity - 1);
-    const sounds = [];
+  const capacity = 50;
+  const g = start();
+  const { body } = g.inventory;
+  const mag = rifleMagazine(capacity - 1);
+  const sounds = [];
 
-    g.rifle.magazine = undefined;
-    for (const spare of g.rifle.spares) body.remove(spare);
-    body.add(mag);
+  g.rifle.magazine = undefined;
+  for (const spare of g.rifle.spares) body.remove(spare);
+  body.add(mag);
 
-    manageAmmo(body, mag, false);
-    g.action("KeyR");
-    assert.equal(g.rifle.magazine, mag);
+  manageAmmo(body, mag, false);
+  g.action("KeyR");
+  assert.equal(g.rifle.magazine, mag);
 
-    g.action("KeyU");
-    body.add(looseAmmo(1));
-    manageAmmo(body, mag, false);
-    g.sound = (cue) => sounds.push(cue);
+  g.action("KeyU");
+  body.add(looseAmmo(1));
+  manageAmmo(body, mag, false);
+  g.sound = (cue) => sounds.push(cue);
 
-    g.action("KeyI");
-    g.menu.index = body.items.indexOf(g.rifle);
-    g.action("KeyR");
+  g.action("KeyI");
+  g.menu.index = body.items.indexOf(g.rifle);
+  g.action("KeyR");
 
-    assert.equal(g.menu.message, "Unauthorized Magazines Will Void Warranty.");
+  assert.equal(g.menu.message, "Unauthorized Magazines Will Void Warranty.");
 
-    g.action("KeyR");
-    g.action("Escape");
-    g.action("KeyR");
+  g.action("KeyR");
+  g.action("Escape");
+  g.action("KeyR");
 
-    assert.equal(g.rifle.magazine, undefined);
-    assert.ok(body.items.includes(mag));
-    assert.equal(mag.rounds, capacity);
+  assert.equal(g.rifle.magazine, undefined);
+  assert.ok(body.items.includes(mag));
+  assert.equal(mag.rounds, capacity);
 
-    g.action("KeyR");
+  g.action("KeyR");
 
-    assert.equal(g.rifle.magazine, mag);
-    assert.equal(body.items.includes(mag), false);
-    assert.deepEqual(sounds, ["smack", "smack", "smack", "insert"]);
+  assert.equal(g.rifle.magazine, mag);
+  assert.equal(body.items.includes(mag), false);
+  assert.deepEqual(sounds, ["smack", "smack", "smack", "insert"]);
 
-    const smack = "You smack the magazine into the well.";
-    assert.deepEqual(
-      g.logEntries.map((entry) => entry.message),
-      [
-        "Magazine fitted.",
-        smack,
-        smack,
-        smack,
-        "Unauthorized Magazines Will Void Warranty.",
-      ],
-    );
-
-    g.action("KeyU");
-    g.action("KeyR");
-
-    assert.equal(g.rifle.magazine, undefined);
-    assert.equal(
-      g.notice.message,
+  const smack = "You smack the magazine into the well.";
+  assert.deepEqual(
+    g.logEntries.map((entry) => entry.message),
+    [
+      "Magazine fitted.",
+      smack,
+      smack,
+      smack,
       "Unauthorized Magazines Will Void Warranty.",
-    );
-  }
+    ],
+  );
+
+  g.action("KeyU");
+  g.action("KeyR");
+
+  assert.equal(g.rifle.magazine, undefined);
+  assert.equal(g.notice.message, "Unauthorized Magazines Will Void Warranty.");
 });
 
 test("faulty rifle digits roll independently until a factory magazine is fitted", async () => {
@@ -1004,7 +1001,7 @@ test("faulty rifle digits roll independently until a factory magazine is fitted"
   const g = start();
   const { body } = g.inventory;
   const factory = g.rifle.magazine;
-  const mag = rifleMagazine(30, 12);
+  const mag = rifleMagazine(12);
 
   g.rifle.magazine = undefined;
   for (const spare of g.rifle.spares) body.remove(spare);
@@ -1040,7 +1037,7 @@ test("faulty rifle digits roll independently until a factory magazine is fitted"
   for (const sequence of digits) assert.equal(new Set(sequence).size, 10);
 
   assert.equal(new Set(digits).size, 4);
-  assert.equal(mag.capacity, 30);
+  assert.equal(mag.capacity, 50);
   assert.equal(mag.rounds, 13);
 
   g.rifle.spend();
@@ -1060,7 +1057,7 @@ test("manual unloading marks rifle magazines white and gives loaded factory mags
   const g = start();
   const { body } = g.inventory;
   const mag = g.rifle.spares[0];
-  const factory = rifleMagazine(30, 6);
+  const factory = rifleMagazine(6);
 
   g.rifle.magazine = undefined;
   body.add(factory);
