@@ -2,7 +2,7 @@ import { catalog } from "./items/catalog.ts";
 import { direction } from "../input/bindings.ts";
 import { objects, type ObjectId } from "../world/Objects.ts";
 import { same, type Point } from "../world/geometry.ts";
-import { maps, type LevelId } from "./levels/Levels.ts";
+import { maps, selectableLevels as levels } from "./levels/Levels.ts";
 import { Human } from "./entities/Human.ts";
 import { Dummy } from "./entities/Dummy.ts";
 import { Sentry } from "./entities/Sentry.ts";
@@ -33,13 +33,12 @@ const actors = [
   "Civillian",
 ];
 
-const levels = Object.keys(maps) as LevelId[];
-
 // manage level changes and placement of items, props, and actors.
 export class DebugMenu {
   readonly tabs = ["ITEMS", "OBJECTS", "ACTORS", "CHEATS", "LEVELS"];
   fullBright = false;
   godMode = false;
+  invisible = false;
   tab = 0;
   index = 0;
   cursor?: Point;
@@ -66,6 +65,7 @@ export class DebugMenu {
       return [
         "Full bright   " + (this.fullBright ? "ON" : "OFF"),
         "God mode      " + (this.godMode ? "ON" : "OFF"),
+        "Invisibility  " + (this.invisible ? "ON" : "OFF"),
       ];
 
     return [...actors, "Remove actor"];
@@ -93,7 +93,13 @@ export class DebugMenu {
 
     if (this.tabs[this.tab] === "CHEATS") {
       if (this.index === 0) this.fullBright = !this.fullBright;
-      else this.godMode = !this.godMode;
+      else if (this.index === 1) this.godMode = !this.godMode;
+      else {
+        this.invisible = !this.invisible;
+
+        if (this.invisible)
+          for (const human of game.humans) human.forgetPlayer(game.player);
+      }
       return;
     }
 

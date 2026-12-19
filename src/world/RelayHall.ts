@@ -1,5 +1,5 @@
 import { relayLayout } from "../game/levels/Layouts.ts";
-import { WorldObject, type ObjectId } from "./Objects.ts";
+import { objects, WorldObject, type ObjectId } from "./Objects.ts";
 import { type Point } from "./geometry.ts";
 import { tile, type Tile, type Glyph } from "./Tile.ts";
 
@@ -57,8 +57,9 @@ export class RelayHall {
           x++
         ) {
           const neighbor = this.tiles[y * Width + x];
-          if (neighbor.glyph !== "X") skin = true;
-          else if (x === t.x || y === t.y) exterior.add(neighbor);
+          if (neighbor.glyph !== "X") {
+            if (neighbor.object?.definition !== objects.reinforced) skin = true;
+          } else if (x === t.x || y === t.y) exterior.add(neighbor);
         }
 
       if (!skin) empty.push(t);
@@ -177,13 +178,18 @@ export class RelayHall {
     return !this.obstruction(a, b);
   }
 
+  // let transparent barriers stop projectiles without casting shadows.
+  visibleBetween(a: Point, b: Point) {
+    return !this.obstruction(a, b, "vision");
+  }
+
   intercepted(a: Point, b: Point, roll: number) {
     const cover = this.firstCover(a, b);
     if (cover && roll >= 1 - cover.projectileBlock) return cover;
   }
 
   firstCover(a: Point, b: Point) {
-    const obstacle = this.obstruction(a, b, true);
+    const obstacle = this.obstruction(a, b, "cover");
     if (obstacle?.cover) return obstacle;
   }
 
@@ -216,7 +222,7 @@ export class RelayHall {
   private obstruction(
     a: Point,
     b: Point,
-    includeCover = false,
+    mode: "vision" | "cover" | "solid" = "solid",
   ): Tile | undefined {
     let { x, y } = a;
     const dx = Math.abs(b.x - x),
@@ -235,8 +241,13 @@ export class RelayHall {
         const across = this.tiles[y * Width + x + sx];
         const down = this.tiles[(y + sy) * Width + x];
 
-        const blocker = this.cornerBlocker(across, down);
-        if (blocker) return blocker;
+        if (mode === "vision") {
+          if (across.opaque) return across;
+          if (down.opaque) return down;
+        } else {
+          const blocker = this.cornerBlocker(across, down);
+          if (blocker) return blocker;
+        }
       }
 
       if (nextX <= nextY) {
@@ -252,8 +263,8 @@ export class RelayHall {
       if (x === b.x && y === b.y) return;
 
       const current = this.tiles[y * Width + x];
-      if (current.solid) return current;
-      if (includeCover && current.cover && !this.touches(a, current))
+      if (mode === "vision" ? current.opaque : current.solid) return current;
+      if (mode === "cover" && current.cover && !this.touches(a, current))
         return current;
     }
   }

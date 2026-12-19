@@ -99,7 +99,7 @@ Edit the physical key codes in `src/input/bindings.ts` to change the keyboard ma
 
 In Debug, Tab or Left/Right switches between Items, Objects, Actors, Cheats and Levels. Enter drops a fresh copy of the selected item on your tile. For objects and actors, Enter opens a map cursor. Move it with the direction keys, press Enter to place, or Delete to remove from the current category. The cursor stays active for repeated edits. Debug visibility does not add unexplored tiles to map memory. Dummies appear as D and stay stationary.
 
-Under **Debug → Cheats**, select a cheat and press Enter to toggle it for the current run. **Full bright** reveals live terrain, actors and items without changing exploration memory, light levels or enemy perception. **God mode** blocks incoming shots, zombie strikes and blast damage. Existing wounds still need treatment.
+Under **Debug → Cheats**, select a cheat and press Enter to toggle it for the current run. **Full bright** reveals live terrain, actors and items without changing exploration memory, light levels or enemy perception. **God mode** blocks incoming shots, zombie strikes and blast damage. Existing wounds still need treatment. **Invisibility** clears pursuit and prevents units from noticing you or your gunfire. NPCs can still fight each other. You still occupy your tile and can take damage from stray shots and explosions.
 
 ## World and health
 
@@ -192,7 +192,7 @@ Starting at 3:00, five more zombies arrive in a random room every five seconds u
 
 ## Debug levels
 
-Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Rent's Due**, **Dance Club**, **Relay Hall**, **Conflict**, **Zombie Madness**, or **Procedural Starship** and press Enter to start a fresh run. Restart reloads the current level.
+Press Enter, choose **Debug**, and switch to **Levels** with Tab or the left/right arrows. Select **Rent's Due**, **Dance Club**, **Relay Hall**, **Conflict**, **Zombie Madness**, or **Space Station** and press Enter to start a fresh run. Restart reloads the current level.
 
 In the Dance Club, kill the DJ **J** in the north booth and leave through the east exit **>**. The loop hallway runs behind the booth and past seven side rooms. Guards **H** patrol some rooms. Neutral Civillians **C** wander and flee danger without dancing.
 
@@ -202,9 +202,13 @@ Walk east from the entrance to the dance floor. Walk into a metal door to open i
 
 Choose **Rent's Due** under Enter → Debug → Levels or append `?level=rent` to the game URL. Cross the courtyard and head east through the apartment hallway. Gandere [G] lives behind the last door. When Gandere dies, he drops Rent Money [$]. Press G to pick it up and carry it back through the hall to the west street exit [>].
 
-The procedural starship starts at the boarding collar after the drill has sealed the breach. Explore the small compartments and branching service passages, collect the flight recorder on the bridge with G, and carry it back to the boarding airlock. Each run grows a new network of furnished rooms, with the bridge at the end of a long branch. The hull separates pressurized decks from exterior vacuum.
+Open **Space Station** with `?level=station`. Follow the promenade east from the docks or take the parallel service halls. The station has no required mission. Step onto **>** at the docks to leave.
 
-To add a level, register its name, layout builder and population function in `src/game/levels/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and scripted drops. Add a matching array in `src/game/levels/pickups.json` for fixed pickups. Use an empty array for a level with none. Registered levels appear in the debug menu.
+Move north into the **U** terminal at arrival. Use Up/Down and Enter to disconnect or restore grid power, then Escape to leave. Time keeps running. Terminals stay online during outages and emergency wall lights switch to dim red. Both window types admit light. Shots and nearby explosions break regular panes **=**. Reinforced panes **%** stay intact.
+
+Each run starts with 52 civilians and 56 guards. Guards are allied on a quarter of runs. Hostile guards stay near their posts at low security, patrol the halls after six guard deaths and receive up to 12 reinforcements at the docks after sixteen deaths. Allied runs skip escalation.
+
+To add a level, register its name, layout builder and population function in `src/game/levels/Levels.ts`. The builder sets terrain, fixtures and exits. The population function sets the spawn, actors and scripted drops. Add a matching array in `src/game/levels/pickups.json` for fixed pickups. Use an empty array for a level with none. Use `selectableLevels` to control menu and URL access. Shared objects and furniture arrangements live in `src/world/Objects.ts` and `src/world/Furniture.ts`.
 
 ## Exploration
 

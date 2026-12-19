@@ -112,6 +112,57 @@ export class Renderer extends Drawing {
     line("[ENTER] DEPLOY", 930, 542, Bright);
   }
 
+  // keep the sidebar and incoming fire indicators visible while connected.
+  private terminal(game: Game) {
+    const { ink } = this;
+    ink.font = uiFont;
+    ink.textBaseline = "top";
+    ink.textAlign = "left";
+    const line = (text: string, x: number, y: number, color = Green) => {
+      ink.fillStyle = color;
+      ink.fillText(text, x, y);
+    };
+
+    const circuits = game.hall.tiles.filter(
+      (t) => t.object?.definition.requiresElectricity,
+    );
+    const online = circuits.filter((t) => t.object?.powered).length;
+    line("POWER DISTRIBUTION", 32, 32, Bright);
+    this.rect(32, 60, 840, 1, Rule);
+    line("Powered devices", 32, 88);
+    line(online + " / " + circuits.length, 275, 88, Bright);
+    line("Emergency lighting", 32, 118);
+    line(
+      circuits.some(
+        (t) =>
+          t.object?.definition.backupRadius &&
+          t.object.light &&
+          !t.object.powered,
+      )
+        ? "ACTIVE"
+        : "STANDBY",
+      275,
+      118,
+      Bright,
+    );
+
+    [
+      "Restore grid power",
+      "Disconnect grid power",
+      "Disconnect terminal",
+    ].forEach((label, i) => {
+      const y = 198 + i * 36;
+      const selected = game.terminal.index === i;
+      if (selected) this.rect(32, y - 6, 330, 26, Bright);
+      line(label, 44, y, selected ? Black : Green);
+    });
+
+    line("Backup lights and terminals remain available", 416, 198);
+    line("when grid power is disconnected.", 416, 222);
+    this.rect(32, 536, 840, 1, Rule);
+    line("[UP/DOWN] SELECT     [ENTER] APPLY     [ESC] LEAVE", 32, 560);
+  }
+
   // layer the active menus and feedback over the current game state.
   draw(game: Game) {
     const flinch = !game.end && game.player.health.flinchTicks > 0;
@@ -120,7 +171,8 @@ export class Renderer extends Drawing {
     this.rect(904, 0, 1, 720, border);
     this.rect(16, 608, 888, 1, border);
 
-    if (game.medical.open) this.medical.draw(game);
+    if (game.terminal.open) this.terminal(game);
+    else if (game.medical.open) this.medical.draw(game);
     else if (game.menu.open) {
       this.inventory.draw(game);
     } else {
@@ -160,7 +212,11 @@ export class Renderer extends Drawing {
       this.rect(1278, 0, 2, 720, border);
     }
 
-    if ((!game.menu.open && !game.medical.open) || !game.incoming) return;
+    if (
+      (!game.menu.open && !game.medical.open && !game.terminal.open) ||
+      !game.incoming
+    )
+      return;
 
     const tint = game.incoming === "hit" ? "#ff2020" : "#ffe000";
     this.ink.save();

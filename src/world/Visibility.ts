@@ -21,6 +21,7 @@ export class Visibility {
   private base = new Uint8Array(Width * Height);
   private ambient = this.base.slice();
   private light = this.base.slice();
+  private emergency = this.base.slice();
   private glow = this.base.slice();
 
   private visible = new Uint8Array(Width * Height);
@@ -44,6 +45,15 @@ export class Visibility {
     return this.light[index(p)];
   }
 
+  emergencyAt(p: Point) {
+    const i = index(p);
+    return (
+      this.emergency[i] > 0 &&
+      this.emergency[i] >= this.light[i] &&
+      !this.glow[i]
+    );
+  }
+
   highlight(p: Point) {
     return this.glow[index(p)];
   }
@@ -52,7 +62,7 @@ export class Visibility {
   visibleFrom(origin: Point, point: Point) {
     return (
       distance(origin, point) <= reach[this.level(point)] &&
-      this.hall.clear(origin, point)
+      this.hall.visibleBetween(origin, point)
     );
   }
 
@@ -102,10 +112,14 @@ export class Visibility {
     if (changed) {
       this.revision = this.hall.revision;
       this.base.fill(0);
+      this.emergency.fill(0);
 
       for (const lamp of this.hall.tiles) {
         const light = lamp.object?.light;
-        if (light) this.shine(this.base, lamp, light.radius);
+        if (!light) continue;
+
+        if (lamp.object?.powered) this.shine(this.base, lamp, light.radius);
+        else this.shine(this.emergency, lamp, light.radius, 2);
       }
     }
 
@@ -142,7 +156,11 @@ export class Visibility {
 
     for (const tile of this.hall.tiles) {
       const i = index(tile);
-      this.light[i] = Math.max(this.ambient[i], this.glow[i]);
+      this.light[i] = Math.max(
+        this.ambient[i],
+        this.glow[i],
+        this.emergency[i],
+      );
 
       if (!this.visibleFrom(origin, tile)) {
         if (this.visible[i] && tile.stains)
@@ -168,7 +186,7 @@ export class Visibility {
     // descending passes let newly lit tiles carry the next, weaker level.
     for (let level = levels.length - 1; level >= 2; level--) {
       for (const source of this.hall.tiles) {
-        if (buffer[index(source)] !== level || source.solid) continue;
+        if (buffer[index(source)] !== level || source.opaque) continue;
 
         for (
           let y = Math.max(0, source.y - 1);
@@ -182,7 +200,7 @@ export class Visibility {
           ) {
             const i = y * Width + x;
             if (buffer[i] >= level - 1) continue;
-            if (this.hall.clear(source, this.hall.tiles[i]))
+            if (this.hall.visibleBetween(source, this.hall.tiles[i]))
               buffer[i] = level - 1;
           }
         }
@@ -191,9 +209,14 @@ export class Visibility {
   }
 
   // trace light from a source through the surrounding terrain.
-  private shine(buffer: Uint8Array, source: Point, radius: number) {
+  private shine(
+    buffer: Uint8Array,
+    source: Point,
+    radius: number,
+    brightness = 4,
+  ) {
     // an impact can light the wall itself without shining through its back.
-    if (this.hall.at(source).solid) {
+    if (this.hall.at(source).solid && buffer === this.glow) {
       buffer[index(source)] = 4;
       return;
     }
@@ -209,8 +232,10 @@ export class Visibility {
         x++
       ) {
         const p = { x, y };
-        const level = 4 - Math.floor((4 * distance(source, p)) / radius);
-        if (level <= buffer[index(p)] || !this.hall.clear(source, p)) continue;
+        const level =
+          brightness - Math.floor((brightness * distance(source, p)) / radius);
+        if (level <= buffer[index(p)] || !this.hall.visibleBetween(source, p))
+          continue;
 
         buffer[index(p)] = level;
       }

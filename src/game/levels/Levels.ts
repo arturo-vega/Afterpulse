@@ -1,3 +1,4 @@
+import { stationLayout, populateStation } from "./Station.ts";
 import placements from "./pickups.json" with { type: "json" };
 import { pickup } from "../items/weaponCatalog.ts";
 import { supply } from "../items/Item.ts";
@@ -13,6 +14,11 @@ import { relayLayout, clubLayout } from "./Layouts.ts";
 export const maps = {
   relay: { name: "Relay Hall", layout: relayLayout, populate: populateRelay },
   club: { name: "Dance Club", layout: clubLayout, populate: populateClub },
+  station: {
+    name: "Space Station",
+    layout: stationLayout,
+    populate: populateStation,
+  },
   ship: {
     name: "Procedural Starship",
     layout: starshipLayout,
@@ -42,6 +48,11 @@ export const maps = {
 };
 
 export type LevelId = keyof typeof maps;
+
+// keep the legacy ship available to simulations only.
+export const selectableLevels = (Object.keys(maps) as LevelId[]).filter(
+  (id) => id !== "ship",
+);
 
 // keep the first map copy of each starter weapon linked to its game instance.
 export function placePickups(game: Game) {

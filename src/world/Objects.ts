@@ -14,6 +14,8 @@ export interface ObjectDefinition extends Appearance {
   projectileBlock: number;
 
   lightSource?: { radius: number; humRadius?: number };
+  terminal?: boolean;
+  backupRadius?: number;
   requiresElectricity?: boolean;
   explosive?: boolean;
   door?: boolean;
@@ -58,7 +60,43 @@ const barrel = {
   maxHp: 1,
 };
 
+const windowPane = {
+  ...wall,
+  name: "Window",
+  glyph: "=",
+  material: "glass",
+  blocksVision: false,
+  maxHp: 1,
+};
+
+const sconce = {
+  ...wall,
+  name: "Wall light",
+  glyph: "*",
+  requiresElectricity: true,
+  lightSource: { radius: 17 },
+};
+
 export const objects = {
+  pane: windowPane,
+  reinforced: {
+    ...windowPane,
+    name: "Reinforced window",
+    glyph: "%",
+    destructible: false,
+    maxHp: Infinity,
+  },
+  sconce,
+  backup: { ...sconce, name: "Emergency wall light", backupRadius: 5 },
+  shelf: { ...crate, name: "Shelf", glyph: "I", material: "steel" },
+  counter: { ...crate, name: "Bar counter", glyph: "_" },
+  terminal: {
+    ...crate,
+    name: "Terminal",
+    glyph: "U",
+    material: "steel",
+    terminal: true,
+  },
   "#": wall,
   "+": crate,
   O: barrel,
@@ -154,10 +192,12 @@ export class WorldObject {
     this.hp = this.definition.maxHp;
   }
 
-  get light() {
+  get light(): ObjectDefinition["lightSource"] {
     const def = this.definition;
-    if (this.hp < def.maxHp || (def.requiresElectricity && !this.powered))
-      return;
+    if (this.hp < def.maxHp) return;
+
+    if (def.requiresElectricity && !this.powered)
+      return def.backupRadius ? { radius: def.backupRadius } : undefined;
 
     return def.lightSource;
   }

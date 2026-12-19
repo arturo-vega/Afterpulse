@@ -137,6 +137,17 @@ export class Hud extends Drawing {
 
       this.field(30, "RENT'S DUE", collected ? "COLLECTED" : "UNPAID");
       this.field(31, "OBJECTIVE", objective);
+    } else if (game.level === "station") {
+      this.field(
+        30,
+        "SECTION",
+        game.hall.at(position).room?.toUpperCase() ?? "BULKHEAD",
+      );
+      this.field(
+        31,
+        "SECURITY",
+        game.security?.level.toUpperCase() ?? "ALLIED",
+      );
     } else if (game.objective) {
       this.field(
         30,

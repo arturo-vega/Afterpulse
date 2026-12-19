@@ -1,3 +1,5 @@
+import { Terminal } from "./Terminal.ts";
+import type { Security } from "./Security.ts";
 import type { Ballistics } from "./items/catalog.ts";
 import { manageAmmo } from "./items/Ammo.ts";
 import { Container } from "../inventory/Container.ts";
@@ -45,6 +47,8 @@ export class Game {
   readonly sight: Visibility;
 
   readonly player: Player;
+  readonly terminal = new Terminal();
+  security?: Security;
   readonly medical: MedicalMenu;
   readonly inventory: Player["inventory"];
   readonly menu: InventoryMenu;
@@ -193,7 +197,12 @@ export class Game {
   ) {
     if (this.system.open || this.end || this.player.health.care) return;
 
-    if (this.menu.open || this.medical.open || this.player.endurance.collapsed)
+    if (
+      this.terminal.open ||
+      this.menu.open ||
+      this.medical.open ||
+      this.player.endurance.collapsed
+    )
       return;
 
     if (this.adjacentPickup) return;
@@ -216,6 +225,12 @@ export class Game {
 
     if (this.player.endurance.moving || (!dx && !dy)) return;
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) return;
+    if (this.hall.at(p).object?.definition.terminal && this.hall.clear(a, p)) {
+      this.explosions.ready = false;
+      this.triggerHeld = false;
+      return this.terminal.show(p);
+    }
+
     if (!this.hall.canMove(a, p, true)) return;
 
     const actor = this.actorAt(p);
@@ -273,6 +288,7 @@ export class Game {
       !actor.hostile &&
       !this.rent?.isTarget(actor)
     ) {
+      if (this.system.debug.invisible) return;
       if (this.lastReply?.actor === actor && this.tick < this.lastReply.until)
         return;
 
@@ -292,7 +308,7 @@ export class Game {
     } else if (actor instanceof Human) {
       actor.blood -= damage * 30;
       actor.health.hit(Math.ceil(damage / 4));
-      actor.frighten(this.tick);
+      if (!this.system.debug.invisible) actor.frighten(this.tick);
     } else if (actor.meleeHit(damage)) {
       this.disable(actor);
       return this.reportImpact(actor.name + " disabled.");
@@ -425,8 +441,10 @@ export class Game {
   emit(cue: keyof typeof loudness, origin: Point, delay = 0) {
     const heard = this.acoustics.emit(origin, loudness[cue], this.tick);
 
-    for (const human of this.humans)
-      if (heard(human.position) >= 9) human.hear(this.tick, origin);
+    if (!this.system.debug.invisible || !same(origin, this.player.position)) {
+      for (const human of this.humans)
+        if (heard(human.position) >= 9) human.hear(this.tick, origin);
+    }
 
     this.sound(cue, delay, heard(this.player.position) / loudness[cue]);
   }
@@ -512,6 +530,7 @@ export class Game {
     if (key !== "KeyF") this.triggerHeld = false;
 
     if (this.system.open) return this.system.input(this, key);
+    if (this.terminal.open) return this.terminal.input(this, key);
 
     if (
       key === "Enter" &&
@@ -962,6 +981,8 @@ export class Game {
 
   // a deliberate shot counts even if the round misses.
   private threatenTarget(target: Point) {
+    if (this.system.debug.invisible) return;
+
     const actor = this.actorAt(target);
     if (actor instanceof Human && this.hall.clear(this.player.position, target))
       actor.threatenedByPlayer = true;
@@ -1248,9 +1269,10 @@ export class Game {
     }
 
     if (impact instanceof Human) {
-      if (shooter === this.player) impact.threatenedByPlayer = true;
+      const hidden = shooter === this.player && this.system.debug.invisible;
+      if (!hidden && shooter === this.player) impact.threatenedByPlayer = true;
       const { part, rate, outcome } = impact.receiveHit(source, round);
-      impact.frighten(this.tick);
+      if (!hidden) impact.frighten(this.tick);
 
       if (rate || impact instanceof Zombie)
         splatter(
@@ -1354,7 +1376,9 @@ export class Game {
       !this.madness &&
       this.humans.some((h) => h.name === "DJ" && h.dead);
 
+    let guardsLost = 0;
     this.humans = this.humans.filter((h) => {
+      if (h.dead && h.name === "Guard") guardsLost++;
       if (!h.dead) return true;
 
       const weapon = h.inventory.active;
@@ -1383,6 +1407,7 @@ export class Game {
       return false;
     });
 
+    if (guardsLost) this.security?.casualties(this, guardsLost);
     if (madness) this.startMadness();
   }
 
@@ -1418,6 +1443,10 @@ export class Game {
     this.updateHeat();
     this.explosions.step(this);
 
+    const consolePoint = this.terminal.position;
+    if (consolePoint && !this.hall.at(consolePoint).object?.definition.terminal)
+      this.terminal.position = undefined;
+
     if (this.cooldown) this.cooldown--;
     if (this.flash) this.flash--;
     if (!this.flash) this.incoming = undefined;
@@ -1440,6 +1469,7 @@ export class Game {
       this.log("You got back up.");
 
     if (this.player.dead) {
+      this.terminal.position = undefined;
       this.medical.open = false;
       this.menu.open = false;
       this.menu.inspecting = undefined;

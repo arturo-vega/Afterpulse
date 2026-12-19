@@ -56,7 +56,8 @@ export class Zombie extends Human {
 
   // hunt visible living creatures first. reaching the airlock unlocks pursuit through darkness.
   private prey(game: Game) {
-    if (!game.zombieMadness) return game.player;
+    if (!game.zombieMadness)
+      return game.system.debug.invisible ? undefined : game.player;
 
     if (distance(this.position, game.hall.exit) <= 1.5)
       this.reachedCenter = true;
@@ -67,6 +68,7 @@ export class Zombie extends Human {
     let huntRange = Infinity;
 
     for (const actor of [game.player, ...game.humans]) {
+      if (actor === game.player && game.system.debug.invisible) continue;
       if (actor.dead || actor instanceof Zombie) continue;
 
       const range = distance(this.position, actor.position);
@@ -104,7 +106,9 @@ export class Zombie extends Human {
 
     const victim = this.prey(game);
     if (!victim) {
-      this.follow(game, game.hall.exit, false);
+      this.target = undefined;
+      this.remaining = 0;
+      if (game.zombieMadness) this.follow(game, game.hall.exit, false);
       return;
     }
 

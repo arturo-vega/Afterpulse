@@ -121,6 +121,7 @@ export class RentDue {
     if (this.entered || game.player.position.x <= apartmentDoor.x) return;
 
     this.entered = true;
+    if (game.system.debug.invisible) return;
 
     if (this.tenant.dead) {
       game.log("Gandere's dead. Grab the Rent Money [$].");

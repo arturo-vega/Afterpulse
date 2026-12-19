@@ -144,6 +144,29 @@ export class Human extends Player {
     return this.name + " hit in the " + part.name.toLowerCase() + ".";
   }
 
+  // discard pursuit and search paths immediately without interrupting faction combat.
+  forgetPlayer(player: Player) {
+    this.threatenedByPlayer = false;
+
+    if (this.assignment && this.opponent !== player) return;
+
+    if (this.hostile) {
+      this.opponent = undefined;
+      this.target = undefined;
+      this.lastContact = undefined;
+      this.route = [];
+      this.nextLook = 0;
+      this.previousLight = -1;
+      this.combatMovement.reset();
+      if (this.name !== "Zombie") this.state = "patrolling";
+    }
+
+    if (this.state === "frightened") {
+      this.noiseOrigin = undefined;
+      this.calmAt = 0;
+    }
+  }
+
   // give guards a place to investigate and send bystanders running.
   hear(tick: number, origin: Point) {
     if (this.assignment) return;
@@ -222,7 +245,11 @@ export class Human extends Player {
       if (!(enemy instanceof Dummy)) consider(enemy.position);
     }
 
-    if (this.threatenedByPlayer && !game.player.dead)
+    if (
+      !game.system.debug.invisible &&
+      this.threatenedByPlayer &&
+      !game.player.dead
+    )
       consider(game.player.position);
 
     return dangers;
@@ -267,6 +294,21 @@ export class Human extends Player {
     return best.steps ? best.first : undefined;
   }
 
+  // civilians suspend treatment near a visible player. guards also roll to detect.
+  private noticesPlayer(game: Game) {
+    if (game.system.debug.invisible) return false;
+    if (this.hostile) return this.spot(game);
+
+    const p = game.player.position;
+    const range = distance(this.position, p);
+
+    return (
+      range <= 13 &&
+      (range < 2 || game.sight.level(p) > 0) &&
+      game.hall.visibleBetween(this.position, p)
+    );
+  }
+
   // space out perception checks while the lighting stays the same.
   private spot(game: Game) {
     const p = game.player.position;
@@ -275,7 +317,7 @@ export class Human extends Player {
       this.endurance.collapsed ||
       !inView(p, this.position) ||
       (game.examine && !inView(game.examine, this.position)) ||
-      !game.hall.clear(this.position, p)
+      !game.hall.visibleBetween(this.position, p)
     ) {
       this.nextLook = 0;
       return false;
@@ -384,7 +426,8 @@ export class Human extends Player {
         ? h.name === "Zombie"
         : h.assignment && h.assignment.side !== this.assignment?.side,
     );
-    if (this.hostile) candidates.push(game.player);
+    if (this.hostile && !game.system.debug.invisible)
+      candidates.push(game.player);
 
     // once on station, close distant gaps between squads on opposite rims.
     const onStation = distance(this.position, this.home) <= 2;
@@ -394,7 +437,7 @@ export class Human extends Player {
       !actor.dead &&
       distance(this.position, actor.position) <=
         (actor === game.player ? 13 : scanRange) &&
-      game.hall.clear(this.position, actor.position);
+      game.hall.visibleBetween(this.position, actor.position);
 
     if (!requireShot && game.tick < this.nextLook) {
       if (
@@ -596,8 +639,13 @@ export class Human extends Player {
 
     this.state = "patrolling";
 
-    if (distance(this.position, this.home) > 2)
-      return this.follow(game, this.home, false);
+    const destination =
+      this.name === "Guard" && game.security
+        ? game.security.destination(this, this.home)
+        : this.home;
+
+    if (distance(this.position, destination) > 2)
+      return this.follow(game, destination, false);
 
     this.route = [];
     this.wander(game);
@@ -621,8 +669,6 @@ export class Human extends Player {
   act(game: Game) {
     if (this.dead) return;
 
-    const range = distance(this.position, game.player.position);
-
     const armed = !!this.inventory.active;
     const dangers = armed ? [] : this.visibleDangers(game);
     const threats = !armed
@@ -642,13 +688,7 @@ export class Human extends Player {
     const opponent = this.assignment ? this.findOpponent(game) : undefined;
     this.opponent = opponent;
 
-    const seesThreat = this.assignment
-      ? !!opponent
-      : this.hostile
-        ? this.spot(game)
-        : range <= 13 &&
-          (range < 2 || game.sight.level(game.player.position) > 0) &&
-          game.hall.clear(this.position, game.player.position);
+    const seesThreat = this.assignment ? !!opponent : this.noticesPlayer(game);
 
     if ((nearby || seesThreat) && !this.endurance.collapsed) {
       this.health.care = undefined;
@@ -721,7 +761,9 @@ export class Human extends Player {
     if (this.state !== "frightened") return this.wander(game);
     if (!this.readyToMove(game.tick)) return;
 
-    this.flee(game, [this.noiseOrigin ?? game.player.position]);
+    if (this.noiseOrigin) this.flee(game, [this.noiseOrigin]);
+    else if (!game.system.debug.invisible)
+      this.flee(game, [game.player.position]);
   }
 
   // sprint through doors and around obstacles as soon as a stride is available.

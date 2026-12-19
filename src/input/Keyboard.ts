@@ -81,6 +81,7 @@ export class Keyboard {
       this.game.player.target ? freeAim : this.game.sprintSelected,
     );
 
+    if (this.game.terminal.open) return this.reset();
     if (this.game.examine) this.repeat = 3;
     else if (this.game.player.target)
       this.repeat = this.game.targeting.tracking ? 8 : 3;
@@ -162,6 +163,7 @@ export class Keyboard {
 
     if (
       this.game.menu.open ||
+      this.game.terminal.open ||
       this.game.medical.open ||
       this.game.adjacentPickup
     ) {

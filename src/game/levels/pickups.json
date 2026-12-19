@@ -48,6 +48,7 @@
     { "x": 12, "y": 25, "id": "Painkillers" },
     { "x": 12, "y": 25, "id": "Stimpack" }
   ],
+  "station": [],
   "ship": [],
   "conflict": [
     { "x": 55, "y": 49, "id": "rifle" },

@@ -110,12 +110,32 @@ export class MapView extends Drawing {
 
         const tile = game.hall.at(p);
         const symbol = reveal ? sight.symbol(tile) : sight.remembered(p);
-        if (!symbol || symbol === " ") continue;
+        if (!symbol) continue;
+
+        // anchor stars to vacuum tiles so they stay still while the camera moves.
+        if (symbol === " ") {
+          if (game.level === "station" && (reveal || game.canSee(p))) {
+            const hash = (p.x * 31 + p.y * 53) % 17;
+            if (hash < 4)
+              this.rect(x * 8 + 10 + hash, y * 10 + 12 + hash, 1, 1, "#97aca9");
+          }
+
+          continue;
+        }
 
         const visible = !!edit || game.canSee(p);
         const level = reveal ? Math.max(2, sight.level(p)) : sight.level(p);
         const flash = visible && sight.highlight(p);
-        const deck = flash ? glow[flash] : visible ? decks[level] : "#070707";
+        const emergency = visible && sight.emergencyAt(p);
+        const deck = emergency
+          ? level === 2
+            ? "#531419"
+            : "#2d0e12"
+          : flash
+            ? glow[flash]
+            : visible
+              ? decks[level]
+              : "#070707";
         const px = (x + 1) * 8,
           py = (y + 1) * 10;
 
@@ -129,13 +149,9 @@ export class MapView extends Drawing {
           }
 
           if (visible && tile.room) {
-            const plate = [
-              "#101517",
-              "#151f23",
-              "#233136",
-              "#304348",
-              "#40565a",
-            ][level];
+            const plate = emergency
+              ? "#691f22"
+              : ["#101517", "#151f23", "#233136", "#304348", "#40565a"][level];
 
             this.rect(px, py, 7, 1, plate);
             this.rect(px, py, 1, 9, plate);
@@ -205,7 +221,11 @@ export class MapView extends Drawing {
         this.glyph(
           { x, y },
           symbol,
-          visible ? (colors[symbol] ?? wall[level]) : "#595959",
+          emergency
+            ? Red
+            : visible
+              ? (colors[symbol] ?? wall[level])
+              : "#595959",
           deck,
         );
       }

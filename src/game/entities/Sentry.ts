@@ -37,6 +37,11 @@ export class Sentry {
 
   step(game: Game) {
     game.reloadEnemy(this, this.weapon);
+    if (game.system.debug.invisible) {
+      this.combatMovement.reset();
+      return;
+    }
+
     const { player, hall, tick } = game;
     const range = distance(this.position, player.position);
 
